@@ -11,7 +11,7 @@ const MEDIA = { "image/jpeg": 5, "image/png": 5, "video/mp4": 16, "application/p
 const mediaName = (url) => decodeURIComponent(url.split("/").pop() ?? "");
 
 // Upload a photo, MP4 video or PDF from this computer/phone and use it as the message's top media.
-function MediaPicker({ value, onChange }) {
+export function MediaPicker({ value, onChange }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   async function upload(e) {
@@ -106,7 +106,7 @@ export function Retry({ id }) {
 export function MessageForm({ message }) {
   const [t, setT] = useState({
     title: message?.title ?? "", campaign: message?.campaign ?? "", language: message?.language ?? "kn",
-    category: message?.category ?? "marketing", params: message?.params?.length ? message.params : ["{parent_name}"],
+    header_type:message?.header_type || "none",variable_options: message?.variable_options || [],body: message?.body ?? "", category: message?.category ?? "marketing", params: message?.params ?? ["{parent_name}"],
     media_url: message?.media_url ?? "", active: message?.active ?? true,
   });
   const [open, setOpen] = useState(!message);
@@ -122,7 +122,7 @@ export function MessageForm({ message }) {
       const key = message?.key ?? keyFrom(t.campaign);
       if (!key) return setMsg("Type the AiSensy campaign name.");
       start(async () => {
-        const r = await saveTemplate({ ...t, key, body: message?.body ?? "", params: t.params.filter(Boolean) });
+        const r = await saveTemplate({ ...t, key, body: t.body, params: t.params.filter(Boolean) });
         setMsg(r.ok ? "Saved" : r.error);
         if (r.ok && message) setOpen(false);
       });
@@ -137,6 +137,8 @@ export function MessageForm({ message }) {
         <div><label className="label" htmlFor="m-cat">Type (as in AiSensy)</label>
           <select id="m-cat" className="input" value={t.category} onChange={(e) => set("category", e.target.value)}><option value="marketing">Marketing</option><option value="utility">Utility</option></select></div>
       </div>
+      <label className="label">Message header<select className="input" value={t.header_type} onChange={e=>set("header_type",e.target.value)}>{["none","image","video","document"].map(v=><option key={v}>{v}</option>)}</select></label>
+      <label className="label">Approved AiSensy text<textarea className="input" rows={4} maxLength={1500} value={t.body} onChange={e=>set("body",e.target.value)}/></label>
       <fieldset className="space-y-2">
         <legend className="label">What fills each blank in the AiSensy template</legend>
         {t.params.map((p, i) => {
@@ -149,7 +151,9 @@ export function MessageForm({ message }) {
                 <option value="__fixed">Same text for everyone…</option>
               </select>
               {fixed && <input className="input min-w-0 flex-1" value={p} maxLength={200} onChange={(e) => setBlank(i, e.target.value)} placeholder="e.g. 15 Nov" aria-label={`Text for blank ${i + 1}`} />}
-              <button type="button" className="text-xs text-muted underline" onClick={() => set("params", t.params.filter((_, j) => j !== i))}>Remove</button>
+              <details className="w-full"><summary>Fallback and length</summary>
+              {["fallback_en","fallback_kn","max_len"].map(key=><label className="label" key={key}>{{fallback_en:"If empty (English)",fallback_kn:"If empty (Kannada)",max_len:"Character limit"}[key]}<input className="input" type={key==="max_len"?"number":"text"} min={1} max={60} maxLength={60} value={t.variable_options[i]?.[key]??(key==="max_len"?60:"")} onChange={e=>set("variable_options",t.params.map((_,j)=>j===i?{...t.variable_options[j],[key]:key==="max_len"?Number(e.target.value):e.target.value}:t.variable_options[j]||{}))}/></label>)}</details>
+              <button type="button" className="text-xs text-muted underline" onClick={() => setT({...t,params:t.params.filter((_,j)=>j!==i),variable_options:t.variable_options.filter((_,j)=>j!==i)})}>Remove</button>
             </div>
           );
         })}
