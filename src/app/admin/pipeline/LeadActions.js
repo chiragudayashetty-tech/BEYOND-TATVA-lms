@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { CopyX, FlaskConical, Merge, RotateCcw, Trash2 } from "lucide-react";
-import { clearLeads, dedupeLeads, deleteLeads, mergeLeads, restoreLead, setTestAccount } from "@/app/admin/actions";
+import { clearLeads, dedupeLeads, deleteLeads, mergeLeads, resolveNameDuplicate, restoreLead, setTestAccount } from "@/app/admin/actions";
 
 function useAction() {
   const [pending, start] = useTransition();
@@ -73,6 +73,25 @@ export function MergeIntoButton({ keepId, mergeIds, name }) {
       </button>
       {msg && <span role="status" className="text-[11px] text-muted">{msg}</span>}
     </>
+  );
+}
+
+// Held lead (same name, different phone): one button per suggested lead, plus "Different children".
+export function NameDuplicateButtons({ leadId, candidates }) {
+  const { pending, msg, go } = useAction();
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {candidates.map((c) => (
+        <button key={c.id} type="button" disabled={pending} className="btn-primary min-h-11 px-3"
+          onClick={() => { if (confirm(`Same child as "${c.label}"? The new lead is merged into it (restorable from the trash for 30 days).`)) go(() => resolveNameDuplicate(leadId, c.id)); }}>
+          <Merge size={16} /> Same child{candidates.length > 1 ? `: ${c.label}` : ""}
+        </button>
+      ))}
+      <button type="button" disabled={pending} className="btn-secondary min-h-11 px-3" onClick={() => go(() => resolveNameDuplicate(leadId, null))}>
+        Different children
+      </button>
+      {msg && <span role="status" className="text-[11px] text-muted">{msg}</span>}
+    </div>
   );
 }
 
