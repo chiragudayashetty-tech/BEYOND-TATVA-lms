@@ -1551,3 +1551,35 @@ set role authenticated; select pg_temp.as_user('c1000000-0000-0000-0000-00000000
 select 'U804 after a real code sign-in it unlocks' t, public.claim_purchases() = 1 as pass;
 select 'U805 course open' t, public.has_course_access('ai-for-students') as pass;
 reset role;
+
+-- 20261129000001: same child, two leads (form number vs payment number). Held for Studio, never auto-merged.
+reset role;
+insert into public.leads (course_id, reference, phone, student_name, parent_name, grade, school_name, source, updated_source)
+values ('ai-for-students', 'nd-w1', '+919741000001', 'Prathvin', 'Harish', 9, 'SVVN Heradi', 'workshop-form', 'sheet');
+select public.record_lead('nd-pay1', '9815100001', 'pay-page');
+select 'N801 a /pay lead without a name is not held' t, (select not dup_hold from public.leads where reference = 'nd-pay1') as pass;
+update public.leads set student_name = 'prathvin', grade = 9 where reference = 'nd-pay1';
+select 'N802 when the same name appears with another phone, it is held with the older lead as the suggestion' t,
+  (select dup_hold and dup_candidates = array[(select id from public.leads where reference = 'nd-w1')] from public.leads where reference = 'nd-pay1') as pass;
+select 'N803 held leads are not sent to the Leads Tracker' t,
+  not exists (select 1 from jsonb_array_elements(public.tracker_snapshot(null) -> 'leads') e where e ->> 'id' = (select id::text from public.leads where reference = 'nd-pay1'))
+  and exists (select 1 from jsonb_array_elements(public.tracker_snapshot(null) -> 'leads') e where e ->> 'id' = (select id::text from public.leads where reference = 'nd-w1')) as pass;
+insert into public.leads (course_id, reference, phone, student_name, grade, school_name, source, updated_source)
+values ('ai-for-students', 'nd-sheet', '+919815100002', 'Prathvin', 9, 'SVVN Heradi', 'sheet', 'sheet');
+select 'N804 a row typed in the sheet is never held' t, (select not dup_hold from public.leads where reference = 'nd-sheet') as pass;
+select public.record_lead('nd-pay2', '9815100003', 'pay-page', p_student_name => 'Prathvin', p_grade => 8::smallint);
+select 'N805 same name but another class is a different child' t, (select not dup_hold from public.leads where reference = 'nd-pay2') as pass;
+select public.record_lead('nd-pay3', '9815100004', 'loki', p_student_name => 'Prathvin');
+set role authenticated; select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+select 'N806 Studio lists the held leads' t, jsonb_array_length(public.admin_name_duplicates()) >= 2 as pass;
+select public.admin_resolve_name_duplicate((select id from public.leads where reference = 'nd-pay3'));
+select public.admin_resolve_name_duplicate((select id from public.leads where reference = 'nd-pay1'), (select id from public.leads where reference = 'nd-w1'));
+reset role;
+select 'N807 "Same child" merges it into the chosen lead' t,
+  not exists (select 1 from public.leads where reference = 'nd-pay1') and exists (select 1 from public.leads_trash t where t.lead ->> 'reference' = 'nd-pay1') as pass;
+select 'N808 "Different children" releases it for good' t,
+  (select not dup_hold and dup_reviewed from public.leads where reference = 'nd-pay3') as pass;
+set role authenticated; select pg_temp.as_user('eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee');
+do $$ begin perform public.admin_name_duplicates(); raise exception 'N809 FAIL';
+exception when others then if sqlerrm like 'N809%' then raise; end if; raise notice 'N809 pass: students cannot see held leads'; end $$;
+reset role;

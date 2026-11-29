@@ -5,7 +5,7 @@ import { Badge, Card, Empty, PageTitle } from "@/components/ui";
 import { COURSE_ID } from "@/lib/catalog";
 import { createClient } from "@/lib/supabase/server";
 import PersonLink from "../../PersonLink";
-import { DedupeButton, DeleteLeadButton, MergeIntoButton } from "../LeadActions";
+import { DedupeButton, DeleteLeadButton, MergeIntoButton, NameDuplicateButtons } from "../LeadActions";
 
 export const metadata = { title: "Duplicates · Studio · Beyond Tatva" };
 
@@ -14,6 +14,9 @@ const date = (t) => new Date(t).toLocaleString("en-IN", { day: "numeric", month:
 export default async function DuplicatesPage() {
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("admin_duplicates", { p_course: COURSE_ID });
+  // Same name, different phone: held out of the Leads Tracker until someone decides (not until the migration is applied).
+  const { data: held } = await supabase.rpc("admin_name_duplicates", { p_course: COURSE_ID });
+  const who = (l) => [l.student_name, l.grade && `Class ${l.grade}`, l.school_name || "no school", l.parent_name, l.phone, l.source && `from ${l.source}`, date(l.created_at)].filter(Boolean).join(" · ");
   const groups = new Map();
   for (const r of data ?? []) {
     const key = `${r.match}:${r.match_key}`;
@@ -27,6 +30,24 @@ export default async function DuplicatesPage() {
         <Link href="/admin/pipeline" className="btn-secondary"><ArrowLeft size={16} /> Pipeline</Link>
       </PageTitle>
       {error && <p role="alert" className="mb-4 rounded-xl bg-danger-soft p-3 text-sm text-danger">Couldn&apos;t check duplicates: {error.message}</p>}
+
+      {Array.isArray(held) && held.length > 0 && (
+        <Card className="mb-4" title={`Same name, different phone (${held.length})`}>
+          <p className="mb-3 text-xs text-muted">A new lead (usually a payment on /pay) has the same student name as an older lead but another phone number. It stays out of the Leads Tracker until you decide. Check school, class and parent: two children can share a name.</p>
+          <ul className="space-y-4">
+            {held.map(({ lead, candidates }) => (
+              <li key={lead.id} className="rounded-xl border border-border p-3 text-sm">
+                <div className="font-medium">New: <PersonLink leadId={lead.id}>{lead.student_name || lead.phone}</PersonLink></div>
+                <div className="mb-2 text-xs text-muted">{who(lead)}</div>
+                {candidates.map((c) => (
+                  <div key={c.id} className="mb-2 text-xs"><span className="font-medium">Maybe:</span> <PersonLink leadId={c.id}>{c.student_name}</PersonLink> <span className="text-muted">· {who(c)}</span></div>
+                ))}
+                <NameDuplicateButtons leadId={lead.id} candidates={candidates.map((c) => ({ id: c.id, label: [c.student_name, c.parent_name, c.phone].filter(Boolean).join(", ") }))} />
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
 
       <div className="mb-4 flex flex-wrap items-start gap-3">
         <DedupeButton count={leadCopies} />

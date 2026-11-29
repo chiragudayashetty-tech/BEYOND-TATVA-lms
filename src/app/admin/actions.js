@@ -334,6 +334,16 @@ export async function mergeLeads(keepId, mergeIds) {
   return { ok: true, message: `Merged ${mergeIds.length} lead${mergeIds.length === 1 ? "" : "s"} into this one.` };
 }
 
+// Same child, two leads (name match, different phone): "Same child" merges into keepId; no keepId = different children.
+export async function resolveNameDuplicate(leadId, keepId = null) {
+  if (!leadId) return { ok: false, error: "Nothing selected." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("admin_resolve_name_duplicate", { p_lead: leadId, p_keep: keepId });
+  if (error) return { ok: false, error: error.message };
+  revalidatePath("/admin/pipeline", "layout");
+  return { ok: true, message: data === "merged" ? "Merged. The sheet updates within an hour." : "Kept as a separate child." };
+}
+
 export async function restoreLead(id) {
   const supabase = await createClient();
   const { error } = await supabase.rpc("admin_restore_lead", { p_id: id });

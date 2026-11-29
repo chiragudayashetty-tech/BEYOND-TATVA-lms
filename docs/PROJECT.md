@@ -158,6 +158,18 @@ Not before launch: WhatsApp automations, certificates/QR, Bunny signed video, in
   answer no longer says "never shared".
 - Coupons can't be ₹0 (database: price 1–100000), so "100% coupon" in tests means a ₹1 coupon.
 
+## Same child, two leads (2026-11-29)
+- Cause of the Leads Tracker flood (Prathvin, 28 Nov): workshop form with one number, payment on /pay with another
+  → two leads; the /pay one had no school and kept being re-added to the sheet. Live data fixed by hand (merged,
+  pay-page lead in the trash).
+- **Waiting for "apply":** `20261129000001_lead_name_duplicates` (tests N801–N809). A lead from /pay, the website
+  chat or the schools form whose student name (when it first appears) matches an OLDER lead with another phone,
+  same class and school or blank, is **held**: not sent to the Leads Tracker, shown in Studio → Pipeline →
+  Duplicates → "Same name, different phone". **Same child** = merge (admin_merge_leads), **Different children** =
+  release for good. Never merged automatically (two Dhanyas at SVVN). Rows typed in the sheet or Studio are never held.
+- Sheet script: a lead whose ID went missing is matched by parent phone + student name; one add per run; leftover
+  cells below the data don't count as rows.
+
 ## Tomorrow (2026-11-28)
 **Chirag**
 1. Get the 1 paid-but-stuck family through sign-up (message them, or give Claude the details to set it up).
