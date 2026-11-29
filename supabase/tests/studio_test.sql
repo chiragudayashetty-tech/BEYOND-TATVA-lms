@@ -1,6 +1,8 @@
 -- Behaviour tests for onboarding, Studio admins, website enrollments, quizzes and assignments.
 -- Every line starting with a test id must end in "| t"; NOTICE lines report expected refusals.
 \set ON_ERROR_STOP 1
+-- Pin the India-time hour to noon so quiet-hours tests give the same result at any time of day.
+create or replace function public.wa_ist_hour() returns int language sql stable set search_path='' as $$ select 12 $$;
 
 -- Users. 33 = admin by allowlist; 11, 44 = students; 66, 77 = siblings sharing a parent phone.
 insert into auth.users (id, email, phone, raw_user_meta_data) values
@@ -1199,6 +1201,10 @@ select public.admin_set_automation('student_welcome', ' ', false);
 do $$ begin perform public.admin_set_automation('student_welcome', '', true); raise exception 'M111 FAIL';
 exception when check_violation then raise notice 'M111 pass: cannot switch on without a campaign'; end $$;
 reset role;
+-- Quiet hours: at 11pm India time nothing is handed to the sender.
+create or replace function public.wa_ist_hour() returns int language sql stable set search_path='' as $$ select 23 $$;
+select 'M111q quiet hours hold messages' t, count(*) = 0 as pass from public.automation_claim(10);
+create or replace function public.wa_ist_hour() returns int language sql stable set search_path='' as $$ select 12 $$;
 select 'M112 claim gives campaign and marks sending' t, count(*) = 2 and bool_and(campaign = 'welcome_v1') as pass from public.automation_claim(10);
 select 'M113 second claim gets nothing' t, count(*) = 0 as pass from public.automation_claim(10);
 select 'M114 sent' t, public.automation_done(id, true) = 'sent' as pass from public.message_queue where rule_key = 'lead_welcome' and phone = '+919845000002';
@@ -1428,11 +1434,11 @@ insert into public.lessons (id, course_id, chapter_id, title, position) values
 insert into public.quizzes (id, chapter_id, title, published) values ('a7e00000-0000-0000-0000-000000000001', 'a7c00000-0000-0000-0000-000000000001', 'Quiz old', true);
 insert into public.quiz_questions (quiz_id, prompt, options, correct_index) values ('a7e00000-0000-0000-0000-000000000001', 'Q', array['a', 'b'], 0);
 select public.automation_tick();
-select 'W8 module out: student gets number, title, XP and rank' t,
-  (select params ->> 1 = '4' and params ->> 2 = 'Wk new' and (params ->> 4)::int >= 1
+select 'W8 module out: student gets approved name, number and title variables' t,
+  (select params ->> 1 = '4' and params ->> 2 = 'Wk new' and jsonb_array_length(params) = 3
    from public.message_queue where rule_key = 'j_module_open_s' and dedupe = 'o:a7000000-0000-0000-0000-000000000001:a7c00000-0000-0000-0000-000000000002') as pass;
 select 'W8b module out: parent gets what they learn' t,
-  (select params ->> 3 = 'Make posters' from public.message_queue where rule_key = 'j_module_open_p' and student_id = 'a7000000-0000-0000-0000-000000000001') as pass;
+  (select params ->> 2 = 'Make posters' and jsonb_array_length(params) = 3 from public.message_queue where rule_key = 'j_module_open_p' and student_id = 'a7000000-0000-0000-0000-000000000001') as pass;
 select 'W9 quiz not passed: module state says quiz pending with 10 XP' t,
   (select not quiz_ok and asg_ok and xp_left = 10 from public.journey_module_state('a7000000-0000-0000-0000-000000000001', 'a7c00000-0000-0000-0000-000000000001')) as pass;
 -- Previous module fully done → "module complete" version instead of "module out".
@@ -1473,11 +1479,14 @@ select 'Z9103 include past: not-enrolled student gets it once; enrolled and test
   (select count(*) filter (where student_id = 'a7000000-0000-0000-0000-000000000003' and phone = '+919845066603' and params = '["Own"]'::jsonb) = 1
       and count(*) filter (where student_id::text like 'a7000000-%' and student_id <> 'a7000000-0000-0000-0000-000000000003') = 0
    from public.message_queue where rule_key = (select key from public.automation_rules where title = 'CT signup')) as pass;
--- Outside the send window nothing is queued.
+-- Quiet hours retain due messages, but the sender cannot claim them yet.
 delete from public.message_queue where rule_key = (select key from public.automation_rules where title = 'CT signup');
 update public.automation_rules set from_hour = (extract(hour from now() at time zone 'Asia/Kolkata')::int + 2) % 22,
   to_hour = (extract(hour from now() at time zone 'Asia/Kolkata')::int + 2) % 22 + 1 where title = 'CT signup';
-select 'Z9104 outside the send window: nothing queued' t, public.automation_custom_tick() = 0 as pass;
+select public.automation_custom_tick();
+select 'Z9104 outside the send window: queued with original due time, never claimed' t,
+ exists(select from public.message_queue where rule_key=(select key from public.automation_rules where title='CT signup') and due_at is not null)
+ and not exists(select from public.automation_claim(200) where rule_key=(select key from public.automation_rules where title='CT signup')) as pass;
 -- A fixed date + time to one class, once.
 set role authenticated; select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
 do $$ begin perform public.admin_save_custom_rule('{"title":"CT past","trigger":"date","run_at":"2020-01-01T10:00:00+05:30","template_key":"ct_hello"}');
@@ -1552,7 +1561,7 @@ select 'U804 after a real code sign-in it unlocks' t, public.claim_purchases() =
 select 'U805 course open' t, public.has_course_access('ai-for-students') as pass;
 reset role;
 
--- 20261129000001: same child, two leads (form number vs payment number). Held for Studio, never auto-merged.
+-- 20261129000002: same child, two leads (form number vs payment number). Held for Studio, never auto-merged.
 reset role;
 insert into public.leads (course_id, reference, phone, student_name, parent_name, grade, school_name, source, updated_source)
 values ('ai-for-students', 'nd-w1', '+919741000001', 'Prathvin', 'Harish', 9, 'SVVN Heradi', 'workshop-form', 'sheet');
@@ -1583,3 +1592,54 @@ set role authenticated; select pg_temp.as_user('eeeeeeee-eeee-eeee-eeee-eeeeeeee
 do $$ begin perform public.admin_name_duplicates(); raise exception 'N809 FAIL';
 exception when others then if sqlerrm like 'N809%' then raise; end if; raise notice 'N809 pass: students cannot see held leads'; end $$;
 reset role;
+-- WhatsApp Studio. All fixtures stay in this disposable database.
+set role authenticated;
+select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+update public.wa_settings set test_mode=true,test_phone='+919000000000';
+select public.admin_save_custom_rule(jsonb_build_object('title','WS weekly','trigger','weekly','run_at',now(),'template_key','bt_offer_ends'));
+select public.admin_save_custom_rule(jsonb_build_object('title','WS monthly','trigger','monthly','run_at',now(),'template_key','bt_offer_ends'));
+select 'Z9201 calendar rules retain their start time and begin off' t,
+ (select count(*)=2 and bool_and(run_at is not null and not enabled and delay_minutes=0) from public.automation_rules where title in ('WS weekly','WS monthly')) as pass;
+select public.wa_queue_test('bt_offer_ends','["Test","499","799"]');
+select 'Z9202 explicit tests are tagged and addressed only to the test number' t,
+ exists(select from public.message_queue where name='Studio test' and phone='+919000000000' and test_send and params='["Test","499","799"]') as pass;
+do $$ begin perform public.wa_queue_test('bt_offer_ends','["Test"]'); raise exception 'Z9203 FAIL';
+exception when others then if sqlerrm like 'Z9203%' then raise; end if; raise notice 'Z9203 pass: wrong variable count rejected'; end $$;
+select public.admin_wa_duplicate((select key from public.automation_rules where title='WS weekly'));
+select 'Z9204 copied calendar rule keeps its settings and starts off' t,
+ exists(select from public.automation_rules where title='Copy of WS weekly' and trigger='weekly' and run_at is not null and not enabled) as pass;
+select pg_temp.as_user('eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee');
+select 'Z9205 students cannot see settings or audiences' t,
+ not exists(select from public.wa_settings) and not exists(select from public.wa_segments) as pass;
+do $$ begin perform public.wa_queue_test('bt_offer_ends','["Test","499","799"]'); raise exception 'Z9206 FAIL';
+exception when others then if sqlerrm like 'Z9206%' then raise; end if; raise notice 'Z9206 pass: students cannot queue tests'; end $$;
+reset role;
+-- Fill the shared dispatch budget, then verify that another worker must wait.
+insert into public.message_queue(template_key,dedupe,phone,name,params,status,dispatch_at)
+ select 'bt_offer_ends','rate-fixture-'||n,'+919000000000','Rate fixture','[]','sent',clock_timestamp() from generate_series(1,40) n;
+insert into public.message_queue(template_key,dedupe,phone,name,params,status,attempts)
+ values('bt_offer_ends','rate-blocked','+919000000000','Rate fixture','[]','sending',1);
+select public.wa_dispatch((select id from public.message_queue where dedupe='rate-blocked'));
+select 'Z9207 shared 40 per minute limit requeues without consuming a retry' t,
+ (select status='queued' and next_try>now() and attempts=0 from public.message_queue where dedupe='rate-blocked') as pass;
+delete from public.message_queue where name='Rate fixture';
+insert into public.message_queue(template_key,dedupe,phone,name,params,status,attempts)
+ values('bt_offer_ends','retry-fixture','+919000000000','Retry fixture','[]','sending',1);
+select public.automation_done((select id from public.message_queue where dedupe='retry-fixture'),false,'AiSensy 503: unavailable');
+select 'Z9208 temporary failures wait five minutes before retrying' t,
+ (select status='queued' and next_try>=now()+interval '4 minutes' from public.message_queue where dedupe='retry-fixture') as pass;
+update public.message_queue set status='sending',attempts=2 where dedupe='retry-fixture';
+select public.automation_done((select id from public.message_queue where dedupe='retry-fixture'),false,'Invalid phone');
+select 'Z9209 invalid phone failures are permanent' t,
+ (select status='failed' from public.message_queue where dedupe='retry-fixture') as pass;
+delete from public.message_queue where name='Retry fixture';
+insert into public.wa_templates(key,title,campaign,body,params,variable_options,language)
+ values('ws_render','Render fixture','ws_render','{{1}} {{2}}',array[E'  Hello\n\tworld  ','field:missing'],
+ '[{"max_len":8},{"fallback_en":"friend","max_len":20}]','en');
+select 'Z9210 rendering cleans whitespace, limits length and uses the language fallback' t,
+ public.wa_render_params((select t from public.wa_templates t where key='ws_render'),'{}','[]',null,null,null)='["Hello wo","friend"]'::jsonb as pass;
+insert into public.message_queue(template_key,dedupe,phone,name,params,status,attempts)
+ values('ws_render','reply-fixture','+919000000000','Reply fixture','["Hello","friend"]','sending',1);
+select public.wa_complete((select id from public.message_queue where dedupe='reply-fixture'),true,null,repeat('x',300));
+select 'Z9211 provider response and sent outcome are saved together with a 200 character limit' t,
+ (select status='sent' and length(provider_reply)=200 from public.message_queue where dedupe='reply-fixture') as pass;

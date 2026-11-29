@@ -43,13 +43,14 @@ export async function sendAisensy(msg, { apiKey = process.env.AISENSY_API_KEY, f
       signal: AbortSignal.timeout(10_000),
     });
     const text = await res.text();
-    if (res.ok) return { ok: true };
+    const reply = text.replaceAll(apiKey, "[redacted]").slice(0, 200);
+    if (res.ok) return { ok: true, reply };
     let reason = text;
     try {
       const j = JSON.parse(text);
       reason = j.message || j.errorMessage || j.error || text;
     } catch {}
-    return { ok: false, error: `AiSensy ${res.status}: ${String(reason).slice(0, 200)}` };
+    return { ok: false, error: `AiSensy ${res.status}: ${String(reason).replaceAll(apiKey, "[redacted]").slice(0, 200)}`, reply };
   } catch (e) {
     return { ok: false, error: `AiSensy not reachable: ${e.message}`.slice(0, 200) };
   }
@@ -66,7 +67,8 @@ const waEvent = (track, outcome, msg, error) => track(`whatsapp_${outcome}`, `wh
 });
 
 export async function runAutomations(db, { now = new Date(), force = false, send = sendAisensy, track = trackServer } = {}) {
-  if (!force && !inSendWindow(now)) return { waiting: true, sent: 0, failed: 0 };
+  const minuteIST = (now.getUTCHours() * 60 + now.getUTCMinutes() + 330) % 1440;
+  if (!force && (minuteIST < 480 || minuteIST >= 1260)) return { waiting: true, sent: 0, failed: 0 };
   if (!process.env.AISENSY_API_KEY && send === sendAisensy) return { off: true, sent: 0, failed: 0 };
   // Queue the time-based course messages that are due now (m0 nudges, weekly modules, reports…). A failure here
   // must not stop the sending of messages already queued.
@@ -79,19 +81,20 @@ export async function runAutomations(db, { now = new Date(), force = false, send
   if (error) throw new Error(error.message);
   let sent = 0, failed = 0;
   for (const msg of batch ?? []) {
-    const r = await send(msg);
-    if (!r.ok && isOptOutError(r.error)) {
+    const { data: dispatch, error: guardError } = await db.rpc("wa_dispatch", { p_id: msg.id });
+    if (guardError) throw new Error("Could not verify sending permissions");
+    if (!dispatch?.phone) continue;
+    const outbound = dispatch.test ? { ...msg, phone: dispatch.phone, name: "Studio test", tags: [], attributes: {} } : { ...msg, phone: dispatch.phone };
+    const r = await send(outbound);
+    if (!dispatch.test && !r.ok && isOptOutError(r.error)) {
       // The parent opted out in AiSensy (STOP etc.): record it and mark them Do not contact. Not a failure.
-      const { error: optError } = await db.rpc("automation_opted_out", { p_id: msg.id, p_reason: "Opted out on WhatsApp" });
-      if (optError) console.error("automation_opted_out failed", msg.id, optError.message);
+      const { error: optoutError } = await db.rpc("wa_complete", { p_id: msg.id, p_ok: false, p_error: "Opted out on WhatsApp", p_reply: r.reply ?? null, p_optout: true });
+      if (optoutError) throw new Error("Could not record the opt-out");
       await waEvent(track, "opted_out", msg);
       continue;
     }
-    // If saving the result fails, the message stays "sending" and is sent again in 10 minutes: try once more,
-    // and say so loudly (a duplicate WhatsApp costs money and annoys the parent).
-    let { error: doneError } = await db.rpc("automation_done", { p_id: msg.id, p_ok: r.ok, p_error: r.ok ? null : r.error });
-    if (doneError) ({ error: doneError } = await db.rpc("automation_done", { p_id: msg.id, p_ok: r.ok, p_error: r.ok ? null : r.error }));
-    if (doneError) console.error("automation_done failed: message may be sent twice", msg.id, doneError.message);
+    const { error: recordError } = await db.rpc("wa_complete", { p_id: msg.id, p_ok: r.ok, p_error: r.ok ? null : r.error, p_reply: r.reply ?? null, p_optout: false });
+    if (recordError) throw new Error("Could not record the message outcome");
     await waEvent(track, r.ok ? "sent" : "failed", msg, r.ok ? null : r.error);
     if (r.ok) sent++;
     else {

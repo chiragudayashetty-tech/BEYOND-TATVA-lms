@@ -4,8 +4,8 @@
 --    sign up with a parent's number before the parent does. They get a Studio suggestion instead (one click
 --    in Reconciliation), and unlock by themselves after their first WhatsApp code / Google / email-code sign-in
 --    (that clears the flag, src/lib/password-accounts.js).
--- 2. automation_claim: messages picked up again after an interrupted send are re-checked against
---    Do not contact (before, only queued ones were).
+-- 2. automation_claim: superseded by 20261129000001_whatsapp_studio (runs later and also re-checks Do not contact
+--    for interrupted sends). On live this file briefly replaced it on 2026-11-29; restored the same night.
 -- 3. submit_quiz: two tries at once (two tabs) could both pass the "2 tries" check. One lock per student + quiz.
 
 create or replace function public._login_unverified(p_user uuid) returns boolean
