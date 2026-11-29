@@ -140,7 +140,7 @@ Not before launch: WhatsApp automations, certificates/QR, Bunny signed video, in
 - Finding: AiSensy delivers the codes but Android shows **no notification** (Chirag tested); parents asked for 5–7 codes each, each new one cancels the last.
 
 ## Review fixes (2026-11-28, branch `claude/nice-knuth-4gpt5w`, both repos)
-- **Waiting for "apply":** `20261128000003_review_fixes` (tests U801–U805): password sign-ups (`password_unverified`)
+- **Applied 2026-11-29 after "apply":** `20261128000003_review_fixes` (tests U801–U805): password sign-ups (`password_unverified`)
   no longer unlock a waiting purchase by themselves, they leave a Studio suggestion; they unlock after the first
   WhatsApp code / Google / email-code sign-in. `automation_claim` re-checks Do not contact for interrupted sends.
   `submit_quiz` locks per student + quiz (two tabs can't get a 3rd try).
@@ -162,7 +162,7 @@ Not before launch: WhatsApp automations, certificates/QR, Bunny signed video, in
 - Cause of the Leads Tracker flood (Prathvin, 28 Nov): workshop form with one number, payment on /pay with another
   → two leads; the /pay one had no school and kept being re-added to the sheet. Live data fixed by hand (merged,
   pay-page lead in the trash).
-- **Waiting for "apply":** `20261129000001_lead_name_duplicates` (tests N801–N809). A lead from /pay, the website
+- **Applied 2026-11-29 after "apply":** `20261129000001_lead_name_duplicates` (tests N801–N809). A lead from /pay, the website
   chat or the schools form whose student name (when it first appears) matches an OLDER lead with another phone,
   same class and school or blank, is **held**: not sent to the Leads Tracker, shown in Studio → Pipeline →
   Duplicates → "Same name, different phone". **Same child** = merge (admin_merge_leads), **Different children** =
