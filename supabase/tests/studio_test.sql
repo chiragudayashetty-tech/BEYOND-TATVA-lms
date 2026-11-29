@@ -1,6 +1,8 @@
 -- Behaviour tests for onboarding, Studio admins, website enrollments, quizzes and assignments.
 -- Every line starting with a test id must end in "| t"; NOTICE lines report expected refusals.
 \set ON_ERROR_STOP 1
+-- Pin the India-time hour to noon so quiet-hours tests give the same result at any time of day.
+create or replace function public.wa_ist_hour() returns int language sql stable set search_path='' as $$ select 12 $$;
 
 -- Users. 33 = admin by allowlist; 11, 44 = students; 66, 77 = siblings sharing a parent phone.
 insert into auth.users (id, email, phone, raw_user_meta_data) values
@@ -1199,6 +1201,10 @@ select public.admin_set_automation('student_welcome', ' ', false);
 do $$ begin perform public.admin_set_automation('student_welcome', '', true); raise exception 'M111 FAIL';
 exception when check_violation then raise notice 'M111 pass: cannot switch on without a campaign'; end $$;
 reset role;
+-- Quiet hours: at 11pm India time nothing is handed to the sender.
+create or replace function public.wa_ist_hour() returns int language sql stable set search_path='' as $$ select 23 $$;
+select 'M111q quiet hours hold messages' t, count(*) = 0 as pass from public.automation_claim(10);
+create or replace function public.wa_ist_hour() returns int language sql stable set search_path='' as $$ select 12 $$;
 select 'M112 claim gives campaign and marks sending' t, count(*) = 2 and bool_and(campaign = 'welcome_v1') as pass from public.automation_claim(10);
 select 'M113 second claim gets nothing' t, count(*) = 0 as pass from public.automation_claim(10);
 select 'M114 sent' t, public.automation_done(id, true) = 'sent' as pass from public.message_queue where rule_key = 'lead_welcome' and phone = '+919845000002';

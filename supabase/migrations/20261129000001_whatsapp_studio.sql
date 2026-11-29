@@ -4,6 +4,10 @@ alter table public.message_queue add column due_at timestamptz;
 alter table public.automation_rules add column priority smallint not null default 0, add column test_only boolean not null default false, add column expiry_hours int not null default 24 check(expiry_hours between 1 and 168);
 alter table public.automation_rules add column media_url text check(media_url ~ '^https://');
 alter table public.wa_templates add column header_type text not null default 'none' check(header_type in ('none','image','video','document')), add column buttons_preview text not null default '';
+-- Current hour in India time. One place for the quiet-hours clock, so SQL tests can pin it in a throwaway database.
+create function public.wa_ist_hour() returns int language sql stable set search_path='' as $$ select extract(hour from now() at time zone 'Asia/Kolkata')::int $$;
+revoke execute on function public.wa_ist_hour() from public, anon;
+
 create table public.wa_segments (
  id uuid primary key default gen_random_uuid(), name text not null check(length(trim(name)) between 1 and 80),
  filters jsonb not null default '{}', recipient text not null check(recipient in ('parent','student')), school uuid references public.schools on delete restrict,
@@ -86,7 +90,7 @@ begin
  elsif r.custom and not exists(select from public.custom_targets(r) x where x.student_id is not distinct from q.student_id and x.lead_id is not distinct from q.lead_id and public.automation_phone(x.phone)=q.phone) then reason:='Audience changed';
  elsif t.key is not null and (not t.active or cardinality(t.params)<>jsonb_array_length(q.params) or exists(select from jsonb_array_elements_text(q.params) v where trim(v)='' or v ~ '^(event:|input:|\{.+\}$)') or (t.header_type<>'none' and q.media_url is null)) then reason:='Check template mapping';
  elsif 'field:classmates'=any(t.params) and coalesce((select count(*) from public.profiles me join public.profiles peer on peer.school_id=me.school_id and peer.id<>me.id and not peer.is_test and peer.duplicate_of is null where me.id=q.student_id and public.journey_module_pct(peer.id,case when split_part(q.dedupe,':',3) ~ '^[0-9a-f-]{36}$' then split_part(q.dedupe,':',3)::uuid end)>=90),0)<3 then reason:='Fewer than three classmates finished';
- elsif extract(hour from now() at time zone 'Asia/Kolkata') not between greatest(8,coalesce(r.from_hour,9)) and least(21,coalesce(r.to_hour,21))-1 then
+ elsif public.wa_ist_hour() not between greatest(8,coalesce(r.from_hour,9)) and least(21,coalesce(r.to_hour,21))-1 then
  update public.message_queue set status='queued',attempts=greatest(0,attempts-1) where id=p_id; return null;
  elsif (cfg.test_mode or coalesce(r.test_only,false) or q.test_send) and cfg.test_phone is null then reason:='Set test number';
  elsif not cfg.test_mode and not coalesce(r.test_only,false) and not q.test_send and coalesce(t.category,'marketing')='marketing' and
@@ -228,7 +232,7 @@ begin
     select q.id from public.message_queue q
     left join public.automation_rules r on r.key = q.rule_key
     where (q.rule_key is null or r.enabled)
-      and coalesce(q.next_try,now())<=now() and extract(hour from now() at time zone 'Asia/Kolkata') >= greatest(8,coalesce(r.from_hour,9)) and extract(hour from now() at time zone 'Asia/Kolkata') < least(21,coalesce(r.to_hour,21)) and (q.status = 'queued' or (q.status = 'sending' and q.claimed_at < now() - interval '10 minutes'))
+      and coalesce(q.next_try,now())<=now() and public.wa_ist_hour() >= greatest(8,coalesce(r.from_hour,9)) and public.wa_ist_hour() < least(21,coalesce(r.to_hour,21)) and (q.status = 'queued' or (q.status = 'sending' and q.claimed_at < now() - interval '10 minutes'))
     order by r.priority desc nulls last,q.created_at
     limit least(greatest(coalesce(p_limit, 50), 1), 200)
     for update of q skip locked
