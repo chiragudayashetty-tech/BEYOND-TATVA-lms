@@ -75,3 +75,17 @@ test("safety net: never mass-delete on a bad answer", () => {
   assert.equal(safeToDelete_(4, 4, 0), false);
   assert.equal(safeToDelete_(30, 100, 70), false);
 });
+
+test("same lead = same parent phone + student name, so a lost ID doesn't make a new row", () => {
+  const k = api.leadKey_(head, ["", "", "  Prathvin ", "", "", "+91 81510 27110"]);
+  assert.equal(k, "8151027110|prathvin");
+  assert.equal(api.leadKey_(head, null, { phone: "8151027110", student: "prathvin" }), k);
+  assert.equal(api.leadKey_(head, null, { phone: "8151027110", student: "Sister" }) === k, false, "siblings stay separate");
+  assert.equal(api.leadKey_(head, ["", "", "", "", "", ""]), "", "empty rows never match");
+});
+
+test("formula-like text is written as plain text", () => {
+  assert.equal(api.safe_("=HYPERLINK(1)"), "'=HYPERLINK(1)");
+  assert.equal(api.safe_("Ria"), "Ria");
+  assert.equal(api.safe_(9), 9);
+});

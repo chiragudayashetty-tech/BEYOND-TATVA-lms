@@ -97,6 +97,17 @@ function newRow_(head, rec) {
   return head.map(function (h) { var x = v[h]; return x === null || x === undefined ? '' : safe_(x); });
 }
 
+// Same lead? Parent phone (last 10 digits) + student name, ignoring case and spaces. From a sheet row or a record.
+function leadKey_(head, values, rec) {
+  var phone, name;
+  if (rec) { phone = rec.phone; name = rec.student; }
+  else { phone = values[head.indexOf('Parent phone')]; name = values[head.indexOf('Student name')]; }
+  phone = text_(phone).replace(/\D/g, '').slice(-10); name = text_(name).toLowerCase().replace(/\s+/g, ' ');
+  return phone.length === 10 && name ? phone + '|' + name : '';
+}
+// Is this ID one the LMS still has? (Incremental answers have no id list: then assume yes.)
+function live_(data, id) { return !data.ids || data.ids.indexOf(id) >= 0; }
+
 // Never let a bad answer wipe the sheet.
 function safeToDelete_(gone, linked, received) {
   if (!gone) return true;
@@ -116,7 +127,13 @@ function table_() {
   var head = sh.getRange(1, 1, 1, width).getValues()[0].map(function (h) { return String(h).trim(); });
   var missing = REQUIRED.filter(function (h) { return head.indexOf(h) < 0; });
   if (missing.length) throw new Error('Column "' + missing.join('", "') + '" not found in Leads. Was it renamed? Rename it back.');
-  return { sheet: sh, head: head, width: width, last: Math.max(1, sh.getLastRow()) };
+  // Last row with a student, phone or ID (cells left over below, e.g. a dragged "Yes", don't count).
+  var last = sh.getLastRow(), keys = ['Student name', 'Parent phone', 'ID'].map(function (h) { return head.indexOf(h); }).filter(function (i) { return i >= 0; });
+  if (last > 1) {
+    var vals = sh.getRange(2, 1, last - 1, width).getValues();
+    while (last > 1 && keys.every(function (i) { return text_(vals[last - 2][i]) === ''; })) last--;
+  }
+  return { sheet: sh, head: head, width: width, last: Math.max(1, last) };
 }
 
 function col_(t, h) { return t.head.indexOf(h); }
@@ -259,10 +276,27 @@ function pull_(forceFull) {
   var at = {};
   ids.forEach(function (v, i) { var id = text_(v[0]); if (id && at[id] === undefined) at[id] = i + 2; });
 
+  // A lead whose ID isn't in the sheet (ID cell cleared, rows sorted without the hidden ID column…) is first
+  // matched by parent phone + student name; only a really new lead becomes a new row, and only once per run.
+  var byKey = null, added = {};
+  var findByKey = function (rec) {
+    if (!byKey) {
+      byKey = {};
+      if (t.last > 1) t.sheet.getRange(2, 1, t.last - 1, t.width).getValues().forEach(function (v, i) {
+        var k = leadKey_(t.head, v); if (k && byKey[k] === undefined) byKey[k] = { row: i + 2, id: text_(v[idCol]) };
+      });
+    }
+    var hit = byKey[leadKey_(t.head, null, rec)];
+    return hit && (!hit.id || !live_(data, hit.id)) ? hit.row : 0;
+  };
   var adds = [];
   data.leads.forEach(function (rec) {
     var row = at[rec.id];
-    if (!row) { adds.push(newRow_(t.head, rec)); return; }
+    if (!row && !added[rec.id]) {
+      row = findByKey(rec);
+      if (row) { t.sheet.getRange(row, idCol + 1).setValue(rec.id); at[rec.id] = row; }
+    }
+    if (!row) { if (!added[rec.id]) { added[rec.id] = true; adds.push(newRow_(t.head, rec)); } return; }
     var values = t.sheet.getRange(row, 1, 1, t.width).getValues()[0];
     changes_(t.head, values, rec, Number(props.getProperty('e_' + rec.id) || 0), fmt_).forEach(function (c) {
       t.sheet.getRange(row, c[0] + 1).setValue(c[1]);
@@ -353,4 +387,4 @@ function checkSync() {
 }
 
 // Node tests load this file; Apps Script ignores this.
-if (typeof module !== 'undefined') module.exports = { safe_: safe_, payload_: payload_, problem_: problem_, changes_: changes_, newRow_: newRow_, safeToDelete_: safeToDelete_, sourceLabel_: sourceLabel_ };
+if (typeof module !== 'undefined') module.exports = { leadKey_: leadKey_, safe_: safe_, payload_: payload_, problem_: problem_, changes_: changes_, newRow_: newRow_, safeToDelete_: safeToDelete_, sourceLabel_: sourceLabel_ };
