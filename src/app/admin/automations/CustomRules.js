@@ -8,10 +8,10 @@ const HOURS = Array.from({ length: 25 }, (_, h) => h);
 const hourLabel = (h) => `${h % 12 || 12}${h < 12 || h === 24 ? " am" : " pm"}`;
 
 // Build or edit one rule: when it fires, how long after, which hours, who gets it, which message.
-export function CustomRuleForm({ rule, messages, schools }) {
+export function CustomRuleForm({ rule, messages, schools, segments=[] }) {
   const start = splitDelay(rule?.delay_minutes ?? 0);
   const [t, setT] = useState({
-    title: rule?.title ?? "", trigger: rule?.trigger ?? "signup", amount: start.amount, unit: start.unit,
+    segment: rule?.segment_id || "", title: rule?.title ?? "", trigger: rule?.trigger ?? "signup", amount: start.amount, unit: start.unit,
     runAt: isoToIst(rule?.run_at), from: rule?.from_hour ?? 9, to: rule?.to_hour ?? 21, recipient: rule?.recipient ?? "parent",
     stage: rule?.aud_stage ?? "any", school: rule?.aud_school ?? "", grade: rule?.aud_grade ?? "", module: rule?.aud_module ?? "",
     m0: rule?.aud_m0 ?? "", past: rule?.include_past ?? false, template: rule?.template_key ?? "",
@@ -21,7 +21,7 @@ export function CustomRuleForm({ rule, messages, schools }) {
   const [pending, start_] = useTransition();
   const set = (k, v) => setT((x) => ({ ...x, [k]: v }));
   const isLead = t.trigger === "lead_added";
-  const isDate = t.trigger === "date";
+  const isDate = ["date","daily","weekly","monthly"].includes(t.trigger);
 
   if (!open) return <button type="button" className="text-sm font-medium text-primary underline" onClick={() => setOpen(true)}>Edit</button>;
   return (
@@ -30,10 +30,10 @@ export function CustomRuleForm({ rule, messages, schools }) {
       if (isDate && !istToIso(t.runAt)) return setMsg("Pick the date and time.");
       start_(async () => {
         const r = await saveCustomRule({
-          key: rule?.key ?? null, title: t.title, trigger: t.trigger, delay_minutes: joinDelay(t.amount, t.unit),
+          segment_id:t.segment||null,key: rule?.key ?? null, title: t.title, trigger: t.trigger, delay_minutes: joinDelay(t.amount, t.unit),
           run_at: isDate ? istToIso(t.runAt) : null, from_hour: Number(t.from), to_hour: Number(t.to), recipient: isLead ? "parent" : t.recipient,
           aud_stage: isLead && t.stage === "enrolled" ? "any" : t.stage, aud_school: t.school || null, aud_grade: t.grade || null,
-          aud_module: t.trigger === "module_open" ? t.module || null : null, aud_m0: isLead || isDate ? null : t.m0 || null,
+          aud_module: t.trigger === "module_open" ? t.module || null : null, aud_m0: isLead ? null : t.m0 || null,
           include_past: t.past, template_key: t.template || null,
         });
         setMsg(r.ok ? "Saved. New rules start Off: switch it On when you are ready." : r.error);
@@ -41,6 +41,7 @@ export function CustomRuleForm({ rule, messages, schools }) {
         if (r.ok && !rule) setT((x) => ({ ...x, title: "" }));
       });
     }}>
+      <label className="label">Saved audience<select className="input" value={t.segment} onChange={e=>{const a=segments.find(v=>v.id===e.target.value);setT({...t,segment:e.target.value,recipient:a?.recipient||t.recipient,school:a?.school||"",grade:a?.grade||"",stage:a?.stage||"any",m0:a?.m0||""});}}><option value="">Choose filters below</option>{segments.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
       <div><label className="label" htmlFor="r-title">Name (for you)</label>
         <input id="r-title" className="input" required maxLength={80} value={t.title} onChange={(e) => set("title", e.target.value)} placeholder="Day-2 reminder for Class 9" /></div>
 
@@ -67,10 +68,10 @@ export function CustomRuleForm({ rule, messages, schools }) {
         )}
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-sm text-muted">Only send between</span>
-          <select className="input w-28" value={t.from} onChange={(e) => set("from", e.target.value)} aria-label="From hour">{HOURS.slice(0, 24).map((h) => <option key={h} value={h}>{hourLabel(h)}</option>)}</select>
+          <select className="input w-28" value={t.from} onChange={(e) => set("from", e.target.value)} aria-label="From hour">{HOURS.slice(8, 21).map((h) => <option key={h} value={h}>{hourLabel(h)}</option>)}</select>
           <span className="text-sm text-muted">and</span>
-          <select className="input w-28" value={t.to} onChange={(e) => set("to", e.target.value)} aria-label="To hour">{HOURS.slice(1).map((h) => <option key={h} value={h}>{hourLabel(h)}</option>)}</select>
-          <span className="text-xs text-muted">(India time; the sender only runs 9 am–9 pm)</span>
+          <select className="input w-28" value={t.to} onChange={(e) => set("to", e.target.value)} aria-label="To hour">{HOURS.slice(9, 22).map((h) => <option key={h} value={h}>{hourLabel(h)}</option>)}</select>
+          <span className="text-xs text-muted">(India time; allowed hours are 8 am–9 pm)</span>
         </div>
       </fieldset>
 
@@ -91,7 +92,7 @@ export function CustomRuleForm({ rule, messages, schools }) {
           <div><label className="label" htmlFor="r-grade">Class</label>
             <select id="r-grade" className="input" value={t.grade} onChange={(e) => set("grade", e.target.value)}>
               <option value="">Any class</option>{[8, 9, 10].map((g) => <option key={g} value={g}>Class {g}</option>)}</select></div>
-          {!isLead && !isDate && (
+          {!isLead && (
             <div><label className="label" htmlFor="r-m0">Module 0 progress</label>
               <select id="r-m0" className="input" value={t.m0} onChange={(e) => set("m0", e.target.value)}>{M0.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
           )}

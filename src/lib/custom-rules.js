@@ -5,6 +5,7 @@ export const TRIGGERS = [
   ["access", "After someone gets the course"],
   ["module_open", "When a module opens for a student"],
   ["lead_added", "After a new lead is added (no account yet)"],
+  ...Object.entries({quiz_passed:"After a student passes a quiz",assignment_submitted:"After an assignment is submitted",payment:"After a payment is linked",course_done:"After a certificate is issued",newsletter:"When a newsletter is uploaded",m0_started:"After starting Module 0",m0_done:"After finishing Module 0",daily:"Every day",weekly:"Every week",monthly:"Every month"}),
   ["date", "On a fixed date and time"],
 ];
 export const STAGES = [["any", "Anyone"], ["not_enrolled", "Not enrolled yet"], ["enrolled", "Enrolled"]];
@@ -46,6 +47,6 @@ export function describeRule(r, schoolName = "") {
     module_open: `${delayText(r.delay_minutes)} ${r.aud_module ? `Module ${r.aud_module}` : "a module"} opens for a student`,
     lead_added: `${delayText(r.delay_minutes)} a new lead is added`,
     date: `on ${r.run_at ? new Date(r.run_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }) : "…"}`,
-  }[r.trigger] ?? "";
+  }[r.trigger] ?? TRIGGERS.find(([key])=>key===r.trigger)?.[1] ?? "";
   return `${to}: ${when}${who ? ` (${who})` : ""}, sent ${window}.`;
 }
