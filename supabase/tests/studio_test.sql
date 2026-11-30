@@ -1643,3 +1643,50 @@ insert into public.message_queue(template_key,dedupe,phone,name,params,status,at
 select public.wa_complete((select id from public.message_queue where dedupe='reply-fixture'),true,null,repeat('x',300));
 select 'Z9211 provider response and sent outcome are saved together with a 200 character limit' t,
  (select status='sent' and length(provider_reply)=200 from public.message_queue where dedupe='reply-fixture') as pass;
+
+-- ===== WhatsApp journey rules (phase 2 + 3) =====
+select 'Y101 time of day: same day if still ahead, next day if already past' t,
+  public.wa_at_time('2026-12-02 10:00 Asia/Kolkata', '18:00') = '2026-12-02 18:00 Asia/Kolkata'::timestamptz
+  and public.wa_at_time('2026-12-02 20:00 Asia/Kolkata', '18:00') = '2026-12-03 18:00 Asia/Kolkata'::timestamptz
+  and public.wa_at_time('2026-12-02 20:00 Asia/Kolkata', null) = '2026-12-02 20:00 Asia/Kolkata'::timestamptz as pass;
+select 'Y102 v3 rules are seeded, custom and Off' t,
+  (select count(*) = 44 and bool_and(custom and not enabled and template_key is not null) from public.automation_rules where key like 'v3\_%') as pass;
+select 'Y103 v3 templates map their blanks' t,
+  (select params = array['{student_first}','field:watched'] and header_type = 'none' and variable_options -> 1 ->> 'fallback_en' = '0%'
+   from public.wa_templates where key = 'bt_rem_m3a')
+  and (select count(*) = 53 from public.wa_templates where key in (select template_key from public.automation_rules where key like 'v3\_%')
+       or key in ('bt_wsfollow1','bt_wsfollow2','bt_wsfollow3','bt_wsfollow1kn' ,'bt_wsfollow2kn','bt_wsfollow3kn','bt_callback','bt_callback_kn',
+                  'bt_optout','bt_optout_kn','bt_unlock_m0','bt_unlock_m0kn','bt_nudge_d2')) as pass;
+set role authenticated; select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+do $$ begin perform public.admin_save_custom_rule('{"title":"Y bad","trigger":"signup","conditions":{"mood":"happy"}}'); raise exception 'Y104 FAIL';
+exception when others then if sqlerrm like 'Y104%' then raise; end if; raise notice 'Y104 pass: unknown conditions are refused'; end $$;
+do $$ begin perform public.admin_save_custom_rule('{"title":"Y days","trigger":"module_weekday"}'); raise exception 'Y105 FAIL';
+exception when others then if sqlerrm like 'Y105%' then raise; end if; raise notice 'Y105 pass: a weekly module check needs a weekday'; end $$;
+select public.admin_save_custom_rule('{"title":"Y weekly","trigger":"module_weekday","recipient":"student","aud_stage":"enrolled","days":[7,1,2,3,4,5,6,3],
+  "at_time":"18:00","conditions":{"video_below":100},"max_sends":2,"template_key":"ct_hello"}');
+reset role;
+select 'Y106 new rule fields are saved' t,
+  (select trigger = 'module_weekday' and days = array[1,2,3,4,5,6,7]::smallint[] and at_time = '18:00' and conditions = '{"video_below":100}'
+     and max_sends = 2 and per_event from public.automation_rules where title = 'Y weekly') as pass;
+select 'Y107 weekly check finds enrolled students on their current module, once per day' t,
+  (select count(*) >= 1 and count(*) = count(distinct dedupe) and bool_and(dedupe ~ '^c:[0-9a-f-]{36}:[0-9a-f-]{36}:[0-9-]{10}$')
+   from public.custom_targets((select r from public.automation_rules r where title = 'Y weekly'))) as pass;
+update public.automation_rules set conditions = '{"video_below":0}' where title = 'Y weekly';
+select 'Y108 a condition nobody meets leaves nobody' t,
+  (select count(*) = 0 from public.custom_targets((select r from public.automation_rules r where title = 'Y weekly'))) as pass;
+update public.automation_rules set per_event = false where title = 'CT module';
+select 'Y109 once per person: one target per student whatever the event' t,
+  (select count(*) = count(distinct coalesce(student_id, lead_id)) and bool_and(dedupe !~ ':.*:')
+   from public.custom_targets((select r from public.automation_rules r where title = 'CT module'))) as pass;
+update public.automation_rules set per_event = true where title = 'CT module';
+select 'Y110 watched field shows a percentage' t,
+  public.wa_student_field('watched', 'a7000000-0000-0000-0000-000000000003', null) ~ '^[0-9]{1,3}%$' as pass;
+set role authenticated; select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+select public.admin_set_wa_person('a7000000-0000-0000-0000-000000000003', null, array[' Topper','topper','SVVN'], 'kn');
+reset role;
+select 'Y111 tags are cleaned and saved with the language' t,
+  (select wa_tags = array['svvn','topper'] and wa_language = 'kn' from public.profiles where id = 'a7000000-0000-0000-0000-000000000003') as pass;
+set role authenticated; select pg_temp.as_user('a7000000-0000-0000-0000-000000000003');
+do $$ begin perform public.admin_set_wa_person('a7000000-0000-0000-0000-000000000003', null, array['x'], 'en'); raise exception 'Y112 FAIL';
+exception when others then if sqlerrm like 'Y112%' then raise; end if; raise notice 'Y112 pass: students cannot tag people'; end $$;
+reset role;
