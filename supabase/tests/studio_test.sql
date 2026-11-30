@@ -1690,3 +1690,16 @@ set role authenticated; select pg_temp.as_user('a7000000-0000-0000-0000-00000000
 do $$ begin perform public.admin_set_wa_person('a7000000-0000-0000-0000-000000000003', null, array['x'], 'en'); raise exception 'Y112 FAIL';
 exception when others then if sqlerrm like 'Y112%' then raise; end if; raise notice 'Y112 pass: students cannot tag people'; end $$;
 reset role;
+update public.automation_rules set days = '{1,2,3,4,5,6,7}', conditions = '{}' where title = 'Y weekly';
+select 'Y113 weekly check: one message per student per module, never yesterday and today together' t,
+  (select count(*) = count(distinct (student_id, split_part(dedupe, ':', 3))) and count(*) >= 1
+   from public.custom_targets((select r from public.automation_rules r where title = 'Y weekly'))) as pass;
+insert into public.message_queue(template_key,dedupe,phone,name,params,status,attempts,claimed_at,dispatch_at)
+ values('bt_offer_ends','stuck-sent','+919000000000','Stuck fixture','[]','sending',1,now()-interval '20 minutes',now()-interval '19 minutes'),
+       ('bt_offer_ends','stuck-unsent','+919000000000','Stuck fixture','[]','sending',1,now()-interval '20 minutes',null);
+create temp table y114 as select id from public.automation_claim(200);
+select 'Y114 a message already handed to AiSensy is never claimed again; an unsent stuck one is' t,
+  not exists(select from y114 c where c.id=(select id from public.message_queue where dedupe='stuck-sent'))
+  and (select status='skipped' and error like 'Outcome unknown%' from public.message_queue where dedupe='stuck-sent')
+  and (select status='sending' and claimed_at > now()-interval '1 minute' from public.message_queue where dedupe='stuck-unsent') as pass;
+delete from public.message_queue where name='Stuck fixture';

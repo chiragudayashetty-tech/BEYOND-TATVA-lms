@@ -7,6 +7,7 @@ import { MessageForm, Retry, RuleSwitch, SendNow } from "./AutomationControls";
 import { blankLabel } from "@/lib/wa-blanks";
 import Outreach, { DeliveryOptions } from "./Outreach";
 import TemplatePreview from "./TemplatePreview";
+import ApprovedText from "./ApprovedText";
 import { CustomRuleForm, DeleteRule, RulePreview } from "./CustomRules";
 import { describeRule } from "@/lib/custom-rules";
 
@@ -104,6 +105,7 @@ export default async function WhatsAppPage({ searchParams }) {
             <Card key={m.key} title={m.title} action={<Badge tone={m.active ? "success" : "neutral"}>{m.active ? "Ready" : "Off"}</Badge>}>
               <p className="text-sm">AiSensy campaign <code className="rounded bg-surface-2 px-1">{m.campaign}</code> · {m.language === "kn" ? "Kannada" : "English"} · {m.category}{m.media_url ? " · with photo/video" : ""}</p>
               <TemplatePreview message={m} />
+              {m.key.startsWith("bt_") && <ApprovedText message={m}/>}
               <p className="mt-1 text-sm text-muted">{m.params?.length ? m.params.map((p, i) => `{{${i + 1}}} ${blankLabel(p)}`).join(" · ") : "No blanks"}</p>
               <p className="mt-1 text-xs text-muted">This week: {count("sent", m.key)} sent · {count("failed", m.key)} failed</p>
               <div className="mt-2"><MessageForm message={m} /></div>
@@ -132,14 +134,19 @@ export default async function WhatsAppPage({ searchParams }) {
             <p className="text-sm text-muted">Build your own automatic messages: choose <b>when</b> it fires, <b>how long after</b>, <b>which hours</b>, <b>who</b> gets it and <b>which message</b>.
               New rules start Off. Each person gets a rule&apos;s message once. The built-in journey stays in the <Link href="/admin/automations?tab=auto" className="text-primary underline">Auto-send</Link> tab; switch a built-in Off if your rule replaces it.</p>
           </Card>
-          {customRules.map((r) => (
+          {[...customRules.filter(r=>r.key.startsWith("v3_" )).sort((a,b)=>a.position-b.position),...customRules.filter(r=>!r.key.startsWith("v3_"))].map((r,i) => (
+            <div key={r.key} className="space-y-3">
+            {(i===0 || (i===customRules.filter(x=>x.key.startsWith("v3_")).length)) && <h2 className="text-lg font-semibold">{r.key.startsWith("v3_")?"Course journey (v3)":"Your rules"}</h2>}
             <Card key={r.key} title={r.title} action={<Badge tone={r.enabled ? "success" : "neutral"}>{r.enabled ? "On" : "Off"}</Badge>}>
               <p className="mb-2 text-sm">{describeRule(r, (schools ?? []).find((s) => s.id === r.aud_school)?.name)}</p>
+              <p className="mb-2 text-sm">Template: {(messages ?? []).find(m=>m.key===r.template_key)?.title || "Choose a template"}</p>
+              {r.description && <p className="mb-2 text-xs text-muted">{r.description}</p>}
               <RuleSwitch rule={r} messages={active} />
               {settings && <DeliveryOptions rule={r} />}
               <div className="mt-2 flex flex-wrap items-center gap-3"><RulePreview ruleKey={r.key} /><DeleteRule ruleKey={r.key} /></div>
               <div className="mt-2"><CustomRuleForm segments={segments || []} rule={r} messages={active} schools={schools ?? []} /></div>
             </Card>
+            </div>
           ))}
           {!notReady && <Card title="Add a rule"><CustomRuleForm segments={segments || []} messages={active} schools={schools ?? []} /></Card>}
         </div>
