@@ -58,7 +58,7 @@ export function RuleSwitch({ rule, messages }) {
   const save = (t, enabled) =>
     start(async () => {
       const selected = messages.find((m) => m.key === t);
-      if (enabled && selected?.header_type !== "none" && !selected?.media_url && !rule.media_url) {
+      if (enabled && selected && (selected.header_type ?? "none") !== "none" && !selected?.media_url && !rule.media_url) {
         setMsg("Attach the header first"); return;
       }
       const r = await saveAutomation(rule.key, "", enabled, t);

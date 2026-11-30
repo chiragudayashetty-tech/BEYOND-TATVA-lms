@@ -101,11 +101,11 @@ export default async function WhatsAppPage({ searchParams }) {
             <p className="text-sm text-muted">For each approved template in AiSensy: make an <b>API campaign</b>, set it <b>Live</b>, then add it here with the same campaign name.
               Send messages by hand from <Link href="/admin/pipeline" className="text-primary underline">Pipeline</Link> (a whole filter) or a lead&apos;s page.</p>
           </Card>
-          {(messages ?? []).filter(m=>m.key.startsWith("bt_")).map((m) => (
+          {(messages ?? []).map((m) => (
             <Card key={m.key} title={m.title} action={<Badge tone={m.active ? "success" : "neutral"}>{m.active ? "Ready" : "Off"}</Badge>}>
               <p className="text-sm">AiSensy campaign <code className="rounded bg-surface-2 px-1">{m.campaign}</code> · {m.language === "kn" ? "Kannada" : "English"} · {m.category}{m.media_url ? " · with photo/video" : ""}</p>
               <TemplatePreview message={m} />
-              <ApprovedText message={m}/>
+              {m.key.startsWith("bt_") && <ApprovedText message={m}/>}
               <p className="mt-1 text-sm text-muted">{m.params?.length ? m.params.map((p, i) => `{{${i + 1}}} ${blankLabel(p)}`).join(" · ") : "No blanks"}</p>
               <p className="mt-1 text-xs text-muted">This week: {count("sent", m.key)} sent · {count("failed", m.key)} failed</p>
               <div className="mt-2"><MessageForm message={m} /></div>
