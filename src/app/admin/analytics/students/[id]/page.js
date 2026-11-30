@@ -5,6 +5,7 @@ import { Badge, Card, Empty, PageTitle, Progress, StatCard } from "@/components/
 import { createClient, requireRole } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import LeadDetails from "../../../LeadDetails";
+import WhatsAppPerson from "../../../WhatsAppPerson";
 
 export const metadata = { title: "Student activity · Analytics · Beyond Tatva" };
 
@@ -16,6 +17,7 @@ export default async function StudentActivityPage({ params }) {
   await requireRole(["admin"]);
   const supabase = await createClient();
   const details = await studentDetails(supabase, id);
+  const {data:waPerson}=await supabase.from("profiles").select("wa_tags,wa_language").eq("id",id).maybeSingle();
   const [{ data, error }, { data: duplicateGroups }, { data: leads }, { data: watchRows }, { data: lessonRows }] = await Promise.all([
     supabase.rpc("admin_student_activity", { p_student_id: id }),
     supabase.rpc("admin_duplicate_candidates"),
@@ -48,6 +50,7 @@ export default async function StudentActivityPage({ params }) {
       <Link className="btn-secondary" href="/admin/analytics/students">All students</Link>
     </PageTitle>
     {extraLogin?.email && <p className="mb-5 rounded-xl border border-primary/20 bg-primary-soft p-3 text-sm"><span className="font-semibold">Also logs in with:</span> <span className="break-all">{extraLogin.email}</span></p>}
+    <Card title="WhatsApp details" className="mb-5"><WhatsAppPerson studentId={id} tags={waPerson?.wa_tags} language={waPerson?.wa_language}/></Card>
     <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
       <StatCard label="Learning score" value={`${summary.score ?? 0}/100`} hint="Watching, quizzes, assignments, resources" />
       <StatCard label="Lessons finished" value={`${summary.lessons_completed}/${summary.lessons_total}`} hint={`${summary.watch_minutes ?? 0} minutes watched`} />
