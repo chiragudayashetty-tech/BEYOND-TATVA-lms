@@ -89,3 +89,16 @@ test("formula-like text is written as plain text", () => {
   assert.equal(api.safe_("Ria"), "Ria");
   assert.equal(api.safe_(9), 9);
 });
+
+test("ID-less copies of one lead are found; the row with the ID is kept, siblings and other leads stay", () => {
+  const head = ["School", "Student name", "Parent phone", "ID"];
+  const rows = [
+    ["SVVN", "Likhith poojary", "9481516442", ""],
+    ["SVVN", "Likhith poojary", "9481516442", "id-1"],
+    ["SVVN", "likhith  Poojary", "+91 94815 16442", ""],
+    ["SVVN", "Sister", "9481516442", ""],
+    ["SVVN", "Other", "9000000000", ""],
+    ["SVVN", "Other", "9000000000", ""],
+  ];
+  assert.equal(JSON.stringify(api.copyRows_(head, rows)), "[2,4,7]");
+});
