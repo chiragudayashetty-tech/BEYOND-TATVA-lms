@@ -161,6 +161,9 @@ function ensureColumns_() {
     t = table_();
   });
   t.sheet.getRange(1, col_(t, 'ID') + 1, t.sheet.getMaxRows(), 1).setNumberFormat('@');
+  // Columns the LMS fills must never carry a dropdown (one copied across the row blocked the ID of a new lead,
+  // so every run added that lead again). Clearing a rule that isn't there costs nothing.
+  SYSTEM.forEach(function (h) { t.sheet.getRange(2, col_(t, h) + 1, Math.max(1, t.sheet.getMaxRows() - 1), 1).clearDataValidations(); });
   t.sheet.hideColumns(col_(t, 'ID') + 1);
   return table_();
 }
@@ -339,15 +342,18 @@ function pull_(forceFull) {
       at = {}; ids.forEach(function (v, i) { var id = text_(v[0]); if (id && at[id] === undefined) at[id] = i + 2; });
     }
     var live = {}; (data.ids || []).forEach(function (id) { live[id] = true; });
-    var drop = [], seen = {};
+    var drop = [], twins = [], seen = {};
     ids.forEach(function (v, i) {
       var id = text_(v[0]); if (!id) return;
-      if (!live[id] || seen[id]) drop.push(i + 2);
+      if (seen[id]) twins.push(i + 2); else if (!live[id]) drop.push(i + 2);
       seen[id] = true;
     });
+    // Second copies of one ID are always safe to remove (the first copy stays); only rows whose lead is gone
+    // from the LMS go through the safety check.
     if (safeToDelete_(drop.length, Object.keys(at).length, (data.ids || []).length)) {
-      drop.sort(function (a, b) { return b - a; }).forEach(function (r) { t.sheet.deleteRow(r); });
+      drop.concat(twins).sort(function (a, b) { return b - a; }).forEach(function (r) { t.sheet.deleteRow(r); });
     } else {
+      twins.sort(function (a, b) { return b - a; }).forEach(function (r) { t.sheet.deleteRow(r); });
       throw new Error('Skipped removing ' + drop.length + ' rows (LMS sent ' + (data.ids || []).length + '). Check Studio, then tell Claude.');
     }
     schools_(data.schools || []);
