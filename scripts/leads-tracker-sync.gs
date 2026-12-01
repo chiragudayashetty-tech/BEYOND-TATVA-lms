@@ -108,6 +108,19 @@ function leadKey_(head, values, rec) {
 // Is this ID one the LMS still has? (Incremental answers have no id list: then assume yes.)
 function live_(data, id) { return !data.ids || data.ids.indexOf(id) >= 0; }
 
+// Extra copies of one lead left by a broken run: rows with no ID whose parent phone + student name match
+// another row. Keeps the row that has an ID (else the first). Returns sheet row numbers (2 = first data row).
+function copyRows_(head, rows) {
+  var idCol = head.indexOf('ID'), keep = {}, out = [];
+  rows.forEach(function (v, i) { var k = leadKey_(head, v); if (k && text_(v[idCol]) && keep[k] === undefined) keep[k] = i; });
+  rows.forEach(function (v, i) {
+    var k = leadKey_(head, v);
+    if (!k || text_(v[idCol])) return;
+    if (keep[k] === undefined) keep[k] = i; else if (keep[k] !== i) out.push(i + 2);
+  });
+  return out;
+}
+
 // Never let a bad answer wipe the sheet.
 function safeToDelete_(gone, linked, received) {
   if (!gone) return true;
@@ -316,6 +329,15 @@ function pull_(forceFull) {
 
   if (data.full) {
     // Rows deleted in Studio (and duplicate copies of one ID) leave the sheet, with the safety net.
+    // First remove ID-less copies of a lead (left by runs that crashed half-way). They are copies, so no safety limit.
+    var all = t.last > 1 ? t.sheet.getRange(2, 1, t.last - 1, t.width).getValues() : [];
+    var copies = copyRows_(t.head, all);
+    copies.sort(function (a, b) { return b - a; }).forEach(function (r) { t.sheet.deleteRow(r); });
+    if (copies.length) {
+      t = ensureColumns_();
+      ids = t.last > 1 ? t.sheet.getRange(2, idCol + 1, t.last - 1, 1).getValues() : [];
+      at = {}; ids.forEach(function (v, i) { var id = text_(v[0]); if (id && at[id] === undefined) at[id] = i + 2; });
+    }
     var live = {}; (data.ids || []).forEach(function (id) { live[id] = true; });
     var drop = [], seen = {};
     ids.forEach(function (v, i) {
@@ -411,4 +433,4 @@ function checkSync() {
 }
 
 // Node tests load this file; Apps Script ignores this.
-if (typeof module !== 'undefined') module.exports = { leadKey_: leadKey_, safe_: safe_, payload_: payload_, problem_: problem_, changes_: changes_, newRow_: newRow_, safeToDelete_: safeToDelete_, sourceLabel_: sourceLabel_ };
+if (typeof module !== 'undefined') module.exports = { leadKey_: leadKey_, copyRows_: copyRows_, safe_: safe_, payload_: payload_, problem_: problem_, changes_: changes_, newRow_: newRow_, safeToDelete_: safeToDelete_, sourceLabel_: sourceLabel_ };
