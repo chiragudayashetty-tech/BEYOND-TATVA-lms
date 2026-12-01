@@ -162,7 +162,11 @@ function state_(err) {
   var c = SpreadsheetApp.getActive().getSheetByName(TAB).getRange(1, 1);
   var now = Utilities.formatDate(new Date(), 'Asia/Kolkata', 'dd MMM HH:mm');
   if (err) c.setBackground('#f4cccc').setNote('❌ SYNC BROKEN (' + now + '): ' + String(err.message || err).slice(0, 300) + '\nFix: Beyond Tatva sync → Check sync. Still broken? Tell Claude.');
-  else c.setBackground(null).setNote('✅ Synced with the LMS ' + now);
+  else {
+    var skip = PropertiesService.getDocumentProperties().getProperty('skipped_note');
+    if (skip) c.setBackground('#fff2cc').setNote('⚠️ Synced ' + now + ', but these LMS values are not in their dropdown and were skipped:\n' + skip + '\nFix: add the value to the dropdown list, or change it in Studio.');
+    else c.setBackground(null).setNote('✅ Synced with the LMS ' + now);
+  }
 }
 
 function key_() { return PropertiesService.getScriptProperties().getProperty('KEY'); }
@@ -289,7 +293,7 @@ function pull_(forceFull) {
     var hit = byKey[leadKey_(t.head, null, rec)];
     return hit && (!hit.id || !live_(data, hit.id)) ? hit.row : 0;
   };
-  var adds = [];
+  var adds = [], skipped = [];
   data.leads.forEach(function (rec) {
     var row = at[rec.id];
     if (!row && !added[rec.id]) {
@@ -299,10 +303,16 @@ function pull_(forceFull) {
     if (!row) { if (!added[rec.id]) { added[rec.id] = true; adds.push(newRow_(t.head, rec)); } return; }
     var values = t.sheet.getRange(row, 1, 1, t.width).getValues()[0];
     changes_(t.head, values, rec, Number(props.getProperty('e_' + rec.id) || 0), fmt_).forEach(function (c) {
-      t.sheet.getRange(row, c[0] + 1).setValue(c[1]);
+      safeSet_(t.sheet.getRange(row, c[0] + 1), c[1], t.head[c[0]], skipped);
     });
   });
-  if (adds.length) t.sheet.getRange(t.last + 1, 1, adds.length, t.width).setValues(adds);
+  if (adds.length) {
+    try { t.sheet.getRange(t.last + 1, 1, adds.length, t.width).setValues(adds); }
+    catch (err) {
+      // One value broke a dropdown rule: write the new rows cell by cell so only that cell is skipped.
+      adds.forEach(function (r, i) { r.forEach(function (v, j) { if (v !== '' && v !== null) safeSet_(t.sheet.getRange(t.last + 1 + i, j + 1), v, t.head[j], skipped); }); });
+    }
+  }
 
   if (data.full) {
     // Rows deleted in Studio (and duplicate copies of one ID) leave the sheet, with the safety net.
@@ -325,6 +335,20 @@ function pull_(forceFull) {
     Object.keys(all).forEach(function (k) { if (k.indexOf('e_') === 0 && Number(all[k]) < old) props.deleteProperty(k); });
   }
   props.setProperty('last_at', data.at);
+  if (skipped.length) {
+    // The sync still finished; these cells kept their old value. Shown in A1 (yellow), not as a breakage.
+    PropertiesService.getDocumentProperties().setProperty('skipped_note', skipped.slice(0, 5).join('\n') + (skipped.length > 5 ? '\n…and ' + (skipped.length - 5) + ' more' : ''));
+  } else PropertiesService.getDocumentProperties().deleteProperty('skipped_note');
+}
+
+// Write one cell. If the value breaks the column's dropdown rule, leave the cell, mark it, and carry on.
+function safeSet_(cell, value, header, skipped) {
+  try { cell.setValue(value); }
+  catch (err) {
+    if (!/validation/i.test(String(err.message || err))) throw err;
+    cell.setNote('LMS value not in this dropdown: "' + String(value).slice(0, 80) + '". Add it to the list or change it in Studio.');
+    skipped.push(cell.getA1Notation() + ' (' + header + '): "' + String(value).slice(0, 40) + '"');
+  }
 }
 
 // Options column A = the School list from School Outreach (so every name matches the LMS).
