@@ -11,20 +11,35 @@ const PROVEN = new Set(["oauth", "otp", "magiclink", "email/signup", "recovery",
 export async function settleUnverifiedPassword(supabase) {
   const { data } = await supabase.auth.getClaims();
   const c = data?.claims;
-  if (!c?.sub || !c.app_metadata?.password_unverified) return false;
+  const meta = c?.app_metadata ?? {};
+  if (!c?.sub || (!meta.password_unverified && !meta.phone_unproven)) return false;
   const methods = (c.amr ?? []).map((a) => a?.method);
-  if (!methods.some((m) => PROVEN.has(m))) return false;
+  const proven = methods.some((m) => PROVEN.has(m));
+  // A WhatsApp code (phone OTP) for this very number proves the login phone.
+  const phoneProven = methods.includes("otp") && Boolean(c.phone);
+  if (!proven && !phoneProven) return false;
   const admin = createAdminClient();
-  // Read the live flag (the token can be older than a change made a moment ago).
+  // Read the live flags (the token can be older than a change made a moment ago).
   const { data: live } = await admin.auth.admin.getUserById(c.sub);
-  if (!live?.user?.app_metadata?.password_unverified) return false;
-  const { error } = await admin.auth.admin.updateUserById(c.sub, {
-    password: randomBytes(24).toString("base64url"),
-    app_metadata: { ...live.user.app_metadata, password_unverified: false },
-  });
-  if (error) console.error("password settle failed", error.message);
+  const u = live?.user;
+  if (!u) return false;
+  const changes = { app_metadata: { ...u.app_metadata } };
+  let changed = false;
+  if (proven && u.app_metadata?.password_unverified) {
+    changes.password = randomBytes(24).toString("base64url");
+    changes.app_metadata.password_unverified = false;
+    changed = true;
+  }
+  if (phoneProven && u.app_metadata?.phone_unproven && tenDigits(c.phone) && tenDigits(c.phone) === tenDigits(u.phone)) {
+    changes.app_metadata.phone_unproven = false;
+    changed = true;
+  }
+  if (!changed) return false;
+  const { error } = await admin.auth.admin.updateUserById(c.sub, changes);
+  if (error) console.error("account settle failed", error.message);
   return !error;
 }
+const tenDigits = (p) => String(p || "").replace(/\D/g, "").slice(-10);
 
 // A temporary password Studio reads out to a parent (forgot password on a phone account, until WhatsApp codes).
 export function tempPassword() {

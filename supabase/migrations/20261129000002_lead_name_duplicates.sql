@@ -1,5 +1,5 @@
 -- Same child, two leads (2026-11-29). A parent fills the workshop form with one number and pays on /pay with
--- another (Prathvin: Harish 9741054475 / Praveela 8151027110). The second lead has no school and reached the
+-- another (e.g. father's number on the form, mother's number when paying). The second lead has no school and reached the
 -- Leads Tracker as a new row, again and again. Names alone can't decide (two Dhanyas in one school), so:
 --   • a lead from the website or /pay (not one typed in the sheet or Studio) whose student name, when it first
 --     appears, matches an OLDER lead with a different phone (grade and school not in conflict)
@@ -39,7 +39,7 @@ begin
     and (public.lead_name_key_(o.school_name) is null or public.lead_name_key_(new.school_name) is null
          or public.lead_name_key_(o.school_name) = public.lead_name_key_(new.school_name))
     and (public.lead_name_key_(o.student_name) = v_name
-         -- one of them typed only a first name ("Prathvin" vs "Prathvin K")
+         -- one of them typed only a first name ("Ravi" vs "Ravi K")
          or (position(' ' in v_name) = 0 and split_part(public.lead_name_key_(o.student_name), ' ', 1) = v_name)
          or (position(' ' in coalesce(public.lead_name_key_(o.student_name), 'x y')) = 0 and split_part(v_name, ' ', 1) = public.lead_name_key_(o.student_name)));
   if v_ids is not null then

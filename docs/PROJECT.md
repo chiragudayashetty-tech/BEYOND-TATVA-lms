@@ -160,7 +160,7 @@ Not before launch: WhatsApp automations, certificates/QR, Bunny signed video, in
 - Coupons can't be ₹0 (database: price 1–100000), so "100% coupon" in tests means a ₹1 coupon.
 
 ## Same child, two leads (2026-11-29)
-- Cause of the Leads Tracker flood (Prathvin, 28 Nov): workshop form with one number, payment on /pay with another
+- Cause of the Leads Tracker flood (one paid student, 28 Nov): workshop form with one number, payment on /pay with another
   → two leads; the /pay one had no school and kept being re-added to the sheet. Live data fixed by hand (merged,
   pay-page lead in the trash).
 - **Applied 2026-11-29 after "apply":** `20261129000002_lead_name_duplicates` (tests N801–N809). A lead from /pay, the website
