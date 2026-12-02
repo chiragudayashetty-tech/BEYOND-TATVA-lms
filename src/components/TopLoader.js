@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-import FactLoader from "@/components/FactLoader";
 
 // Code that moves to another page with router.push/replace calls this, so the loader shows there too.
 export function startNavLoader() {
@@ -17,9 +16,6 @@ export default function TopLoader() {
   const [visible, setVisible] = useState(false);
   const timer = useRef(null);
   const slowTimer = useRef(null);
-  // If the new page hasn't appeared after 400 ms (not prefetched yet, slow network), show the centred
-  // loader with facts, so a slow tap never looks like nothing is happening.
-  const [slow, setSlow] = useState(false);
 
   useEffect(() => {
     function start(event) {
@@ -33,7 +29,8 @@ export default function TopLoader() {
     function begin() {
       clearInterval(timer.current);
       clearTimeout(slowTimer.current);
-      slowTimer.current = setTimeout(() => { setSlow(true); slowTimer.current = setTimeout(() => setSlow(false), 15000); }, 400); // never stuck for good
+      // Never stuck for good: hide the bar if no page change happens (e.g. the server redirected back here).
+      slowTimer.current = setTimeout(() => { clearInterval(timer.current); setVisible(false); setWidth(0); }, 15000);
       setVisible(true);
       setWidth(8);
       // Creeps towards 90% and slows down, like a real progress bar.
@@ -50,13 +47,12 @@ export default function TopLoader() {
   useEffect(() => {
     clearInterval(timer.current);
     clearTimeout(slowTimer.current);
-    const done = setTimeout(() => setSlow(false), 0);
     const finish = setTimeout(() => setWidth((w) => (w ? 100 : 0)), 0);
     const hide = setTimeout(() => { setVisible(false); setWidth(0); }, 350);
-    return () => { clearTimeout(done); clearTimeout(finish); clearTimeout(hide); };
+    return () => { clearTimeout(finish); clearTimeout(hide); };
   }, [pathname]);
 
-  return <>{slow && <FactLoader label="page" />}<div aria-hidden="true" className={`pointer-events-none fixed inset-x-0 top-0 z-[60] h-[3px] transition-opacity duration-300 ${visible ? "opacity-100" : "opacity-0"}`}>
+  return <><div aria-hidden="true" className={`pointer-events-none fixed inset-x-0 top-0 z-[60] h-[3px] transition-opacity duration-300 ${visible ? "opacity-100" : "opacity-0"}`}>
     <div className="bt-bar h-full rounded-r-full transition-[width] duration-200 ease-out" style={{ width: `${width}%` }} />
   </div></>;
 }

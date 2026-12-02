@@ -1,14 +1,21 @@
-import FactLoader from "@/components/FactLoader";
-
-// Shared by every loading.js: a thin top progress bar plus one light, centred loader with rotating
-// facts, study tips and nudges (no heavy skeleton grids to render while the page streams in).
+// Shared by every loading.js. Like YouTube or Instagram: a thin top bar plus a calm, page-shaped skeleton
+// (no full-screen overlay). It fades in after a short delay, so fast pages never flash a loader at all.
 export function LoadingState({ label = "page" }) {
+  const block = "bt-skeleton rounded-2xl bg-border/50";
   return (
-    <div className="min-h-screen">
+    <div className="bt-loading-in min-h-screen" role="status" aria-live="polite">
+      <span className="sr-only">Loading {label}…</span>
       <div className="fixed inset-x-0 top-0 z-50 h-0.5 overflow-hidden bg-primary/15">
         <div className="bt-bar h-full w-2/5 animate-[nav-progress_1s_ease-in-out_infinite]" />
       </div>
-      <FactLoader label={label} />
+      <div aria-hidden="true" className="mx-auto w-full max-w-5xl px-4 py-6">
+        <div className={`${block} h-14`} />
+        <div className={`${block} mt-6 h-8 w-2/3 max-w-sm`} />
+        <div className={`${block} mt-2 h-4 w-1/2 max-w-xs`} />
+        <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {[0, 1, 2, 3, 4, 5].map((i) => <div key={i} className={`${block} h-36`} />)}
+        </div>
+      </div>
     </div>
   );
 }
