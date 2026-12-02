@@ -4,6 +4,7 @@ import { useActionState, useState, useTransition } from "react";
 import { ArrowRight, CircleCheck, KeyRound, Plus } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { createClass, createSchool, deleteStudent, resetStudentPassword, exportStudent, grantAccess, moveAccess, setTeacherRevoked } from "../actions";
+import { ActionButton } from "../StudioAction";
 
 function Status({ state }) {
   if (!state) return null;
@@ -128,22 +129,22 @@ export function StudentDataButtons({ studentId, name }) {
 }
 
 export function TeacherRevoke({ teacherId, name, revoked }) {
-  const [pending, start] = useTransition();
   return (
-    <button disabled={pending}
-      onClick={() => (revoked || confirm(`Remove ${name}'s teacher access? They lose the course and their class list.`)) && start(() => setTeacherRevoked(teacherId, !revoked))}
+    <ActionButton action={setTeacherRevoked} args={[teacherId, !revoked]} busy="Saving…" hideSuccess
+      confirm={revoked ? `Give ${name} teacher access again?` : `Remove ${name}'s teacher access? They lose the course and their class list.`}
       className={revoked ? "btn-secondary px-3 py-1 text-xs" : "btn-ghost px-3 py-1 text-xs text-danger"}>
-      {pending ? "Saving…" : revoked ? "Restore" : "Revoke"}
-    </button>
+      {revoked ? "Restore" : "Revoke"}
+    </ActionButton>
   );
 }
 
-export function GrantButton({ studentId }) {
-  const [pending, start] = useTransition();
+// Free full course access. Asks first: it is the paid course, so one stray tap shouldn't give it away.
+export function GrantButton({ studentId, name }) {
   return (
-    <button disabled={pending} onClick={() => start(() => grantAccess(studentId))} className="btn-secondary px-3 py-1.5 text-xs">
-      <KeyRound className="h-3.5 w-3.5" /> {pending ? "Granting…" : "Give access"}
-    </button>
+    <ActionButton action={grantAccess} args={[studentId]} busy="Giving…" className="btn-secondary px-3 py-1.5 text-xs"
+      confirm={`Give ${name || "this student"} the full course for free? Use this for school deals, guests, or a payment made outside the app (then add it in Enrollments).`}>
+      <KeyRound className="h-3.5 w-3.5" /> Give access
+    </ActionButton>
   );
 }
 

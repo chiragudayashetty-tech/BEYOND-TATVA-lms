@@ -4,7 +4,8 @@ import { ArrowLeft, Check, X } from "lucide-react";
 import Shell from "@/components/shell/Shell";
 import { Badge, Card, Empty, PageTitle, Progress, StatCard } from "@/components/ui";
 import { QUIZ_TRIES, XP_RULES } from "@/lib/catalog";
-import { createClient } from "@/lib/supabase/server";
+import { adminPage } from "@/lib/supabase/server";
+import { fetchAll } from "@/lib/fetch-all";
 import ResetTries from "./ResetTries";
 
 export const metadata = { title: "Quiz results · Studio · Beyond Tatva" };
@@ -16,35 +17,39 @@ const when = (t) => new Date(t).toLocaleString("en-IN", { day: "numeric", month:
 // questions the class finds hard, and a button to give a student their tries back.
 export default async function QuizResultsPage({ params }) {
   const { id } = await params;
-  const supabase = await createClient();
-  const [{ data: quiz }, { data: questionRows }, { data: attemptRows }] = await Promise.all([
-    supabase.from("quizzes").select("id, title, pass_percent, published").eq("id", id).maybeSingle(),
-    supabase.rpc("studio_quiz_questions", { p_quiz: id }),
-    supabase.from("quiz_attempts").select("id, student_id, answers, score, total, passed, created_at").eq("quiz_id", id).order("created_at"),
-  ]);
+  // Each try comes with its student (name, grade, test/duplicate flag) in the same request: no second round trip.
+  const { quiz, questions, attempts } = await adminPage(async (supabase) => {
+    const [{ data: quiz }, { data: questions }, { data: attempts }] = await Promise.all([
+      supabase.from("quizzes").select("id, title, pass_percent, published").eq("id", id).maybeSingle(),
+      supabase.rpc("studio_quiz_questions", { p_quiz: id }),
+      fetchAll((a, b) => supabase.from("quiz_attempts").select("id, student_id, answers, score, total, passed, created_at, profiles(full_name, grade, is_test, duplicate_of)").eq("quiz_id", id).order("created_at").order("id").range(a, b)),
+    ]);
+    return { quiz, questions: questions ?? [], attempts: attempts ?? [] };
+  });
   if (!quiz) notFound();
-  const questions = questionRows ?? [];
-  const attempts = attemptRows ?? [];
   const ids = [...new Set(attempts.map((a) => a.student_id))];
-  const { data: people } = ids.length ? await supabase.from("profiles").select("id, full_name, grade").in("id", ids) : { data: [] };
-  const person = Object.fromEntries((people ?? []).map((p) => [p.id, p]));
 
-  const students = ids.map((sid) => {
+  const everyone = ids.map((sid) => {
     const tries = attempts.filter((a) => a.student_id === sid);
+    const who = tries[0].profiles;
     const avg = tries.reduce((n, t) => n + t.score, 0) / tries.length;
-    return { id: sid, name: person[sid]?.full_name ?? "Deleted student", grade: person[sid]?.grade, tries, avg, xp: Math.round(avg * XP_RULES.quizAnswer), passed: tries.some((t) => t.passed) };
-  }).sort((a, b) => b.avg - a.avg || a.name.localeCompare(b.name));
+    return { id: sid, name: who?.full_name ?? "Deleted student", grade: who?.grade, test: Boolean(who?.is_test || who?.duplicate_of), tries, avg, xp: Math.round(avg * XP_RULES.quizAnswer), passed: tries.some((t) => t.passed) };
+  }).sort((a, b) => a.test - b.test || b.avg - a.avg || a.name.localeCompare(b.name));
+  // The numbers at the top count real students only; test and duplicate accounts are listed (marked) below.
+  const students = everyone.filter((s) => !s.test);
+  const realIds = new Set(students.map((s) => s.id));
 
   // Per question: how often it was answered right, and the wrong option picked most.
   const perQuestion = questions.map((q, i) => {
-    const picks = attempts.map((a) => a.answers?.[i]).filter((v) => v != null);
+    const picks = attempts.filter((a) => realIds.has(a.student_id)).map((a) => a.answers?.[i]).filter((v) => v != null);
     const right = picks.filter((v) => v === q.correct_index).length;
     const wrong = {};
     for (const v of picks) if (v !== q.correct_index) wrong[v] = (wrong[v] ?? 0) + 1;
     const top = Object.entries(wrong).sort((a, b) => b[1] - a[1])[0];
     return { ...q, answered: picks.length, right, trap: top ? { text: q.options[Number(top[0])], n: top[1] } : null };
   });
-  const allScores = attempts.map((a) => pct(a.score, a.total));
+  const realTries = attempts.filter((a) => realIds.has(a.student_id));
+  const allScores = realTries.map((a) => pct(a.score, a.total));
 
   return (
     <Shell roles={["admin"]}>
@@ -52,7 +57,7 @@ export default async function QuizResultsPage({ params }) {
       <PageTitle title={quiz.title} subtitle={`Results. Students get ${QUIZ_TRIES} tries; AI points are ${XP_RULES.quizAnswer} for each right answer, on the average of their tries. Pass mark ${quiz.pass_percent}%.`} />
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-        <StatCard label="Students who tried" value={students.length} hint={`${attempts.length} tries in total`} />
+        <StatCard label="Students who tried" value={students.length} hint={`${realTries.length} tries in total${everyone.length > students.length ? ` · ${everyone.length - students.length} test account${everyone.length - students.length === 1 ? "" : "s"} not counted` : ""}`} />
         <StatCard label="Average score" value={allScores.length ? `${Math.round(allScores.reduce((a, b) => a + b, 0) / allScores.length)}%` : "–"} hint="Across every try" />
         <StatCard label="Passed" value={`${students.filter((s) => s.passed).length}/${students.length}`} hint="On either try" />
         <StatCard label="Used both tries" value={students.filter((s) => s.tries.length >= QUIZ_TRIES).length} hint="Cannot try again" />
@@ -79,7 +84,7 @@ export default async function QuizResultsPage({ params }) {
 
         <Card title={`Students (${students.length})`} className="mt-6" pad={false}>
           <ul className="divide-y divide-border">
-            {students.map((s) => (
+            {everyone.map((s) => (
               <li key={s.id}>
                 <details className="group">
                   <summary className="flex min-h-14 cursor-pointer list-none flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3 hover:bg-surface-2 [&::-webkit-details-marker]:hidden">
@@ -89,6 +94,7 @@ export default async function QuizResultsPage({ params }) {
                     </span>
                     <span className="text-sm text-muted">Average {Math.round(s.avg * 10) / 10}/{s.tries[0].total}</span>
                     <Badge tone="warning">{s.xp} AI points</Badge>
+                    {s.test && <Badge tone="warning">Test account</Badge>}
                     <Badge tone={s.passed ? "success" : "neutral"}>{s.passed ? "Passed" : "Not passed"}</Badge>
                     <span className="text-xs font-medium text-primary group-open:hidden">See answers</span>
                     <span className="hidden text-xs font-medium text-primary group-open:inline">Hide</span>

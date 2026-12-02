@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Badge, Empty } from "@/components/ui";
+import { downloadCsv } from "@/lib/csv";
 
 const fields = [
   ["full_name", "Student"], ["school", "School"], ["grade", "Grade"], ["score", "Score"],
@@ -10,16 +11,6 @@ const fields = [
   ["resources_opened", "PDFs opened"], ["assignments_submitted", "Assignments"], ["watched_pct", "Watched"], ["last_active", "Last active"], ["paid", "Paid"],
 ];
 
-export function downloadCsv(filename, rows) {
-  const csv = rows.map((row) => row.map((value) => {
-    let text = String(value ?? "");
-    if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
-    return `"${text.replaceAll('"', '""')}"`;
-  }).join(",")).join("\r\n");
-  const url = URL.createObjectURL(new Blob(["\ufeff", csv], { type: "text/csv;charset=utf-8" }));
-  const anchor = Object.assign(document.createElement("a"), { href: url, download: filename });
-  anchor.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
 
 export default function StudentTable({ students, schoolOptions = [], initialSchool = "", inactiveCutoff }) {
   const [search, setSearch] = useState("");

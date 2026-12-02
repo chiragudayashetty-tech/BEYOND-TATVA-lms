@@ -4,9 +4,10 @@ import Shell from "@/components/shell/Shell";
 import { Badge, Card, IconTile, StatCard } from "@/components/ui";
 import { iconFor } from "@/components/course";
 import { fmtPremiere, isReleased, nextPremiere } from "@/lib/catalog";
-import { getCourse } from "@/lib/data";
-import { createClient, isPreview } from "@/lib/supabase/server";
+import { getStudioCourse } from "@/lib/data";
+import { adminPage, isPreview } from "@/lib/supabase/server";
 import PriceEditor from "./PriceEditor";
+import { StudioLink } from "@/components/shell/NavLinks";
 
 export const metadata = { title: "Studio · Beyond Tatva" };
 
@@ -21,17 +22,21 @@ const sections = [
   { href: "/admin/pipeline", icon: Contact, title: "Pipeline", body: "Leads to paid: who signed in, watched Module 0 and bought" },
   { href: "/admin/outreach", icon: School, title: "School outreach", body: "Schools to approach: calls, visits and the next follow-up" },
   { href: "/admin/races", icon: Flag, title: "Races and batches", body: "After a workshop: school batch start date and class competition" },
-  { href: "/admin/analytics", icon: ChartLine, title: "Analytics", body: "Funnel, revenue, student scores and school results" },
+  { href: "/admin/analytics", icon: ChartLine, title: "Analytics", body: "Funnel, each module (started, finished, stopped), students and schools" },
   { href: "/admin/automations", icon: Workflow, title: "WhatsApp", body: "Messages through AiSensy: auto-send, history, failed" },
 ];
 
 export default async function AdminPage() {
-  const [course, supabase] = await Promise.all([getCourse(), createClient()]);
-  const [{ data: s }, { count: withVideo }, { data: dueNotes }] = await Promise.all([
-    supabase.rpc("admin_stats"),
-    supabase.from("lesson_media").select("lesson_id", { count: "exact", head: true }),
-    supabase.from("crm_notes").select("id, student_id, lead_id, body, follow_up_at").is("done_at", null).lte("follow_up_at", new Date().toISOString()).order("follow_up_at").limit(8),
-  ]);
+  // Everything at once, side by side with the admin check: one database round trip instead of three.
+  const { course, stats: s, withVideo, dueNotes } = await adminPage(async (supabase) => {
+    const [course, { data: stats }, { count: withVideo }, { data: dueNotes }] = await Promise.all([
+      getStudioCourse(),
+      supabase.rpc("admin_stats"),
+      supabase.from("lesson_media").select("lesson_id", { count: "exact", head: true }),
+      supabase.from("crm_notes").select("id, student_id, lead_id, body, follow_up_at").is("done_at", null).lte("follow_up_at", new Date().toISOString()).order("follow_up_at").limit(8),
+    ]);
+    return { course, stats, withVideo, dueNotes };
+  });
   const stats = s ?? {};
   const next = nextPremiere(course);
 
@@ -96,14 +101,14 @@ export default async function AdminPage() {
           <ul className="card divide-y divide-border overflow-hidden">
             {sections.map((x) => (
               <li key={x.href}>
-                <Link href={x.href} className="flex items-center gap-3 p-4 transition hover:bg-surface-2">
+                <StudioLink href={x.href} className="flex items-center gap-3 p-4 transition hover:bg-surface-2">
                   <IconTile icon={x.icon} size="sm" tone="neutral" />
                   <div className="min-w-0 flex-1">
                     <div className="text-sm font-semibold">{x.title}</div>
                     <div className="truncate text-xs text-muted">{x.body}</div>
                   </div>
                   <ArrowRight className="h-4 w-4 text-subtle" />
-                </Link>
+                </StudioLink>
               </li>
             ))}
           </ul>

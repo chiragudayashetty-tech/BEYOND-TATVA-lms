@@ -2,9 +2,8 @@ import Link from "next/link";
 import { CheckCircle2, Clock, MessageCircle, XCircle } from "lucide-react";
 import Shell from "@/components/shell/Shell";
 import { Badge, Card, Empty, PageTitle, StatCard } from "@/components/ui";
-import { createClient, isPreview, requireRole } from "@/lib/supabase/server";
+import { requireAdmin } from "@/lib/supabase/server";
 import { Retry, RuleSwitch, SendNow } from "./AutomationControls";
-
 import Outreach, { DeliveryOptions } from "./Outreach";
 
 import Templates from "./Templates";
@@ -33,11 +32,7 @@ export default async function WhatsAppPage({ searchParams }) {
   const sp = await searchParams;
   const tab = ["rules","auto"].includes(sp?.tab) ? "auto" : sp?.tab === "history" ? "messages" : TABS.some(([t]) => t === sp?.tab) ? sp.tab : "auto";
   const filter = FILTERS.some(([f]) => f === sp?.status) ? sp.status : "";
-  if (!isPreview) {
-    const { profile } = await requireRole(["admin"]);
-    if (profile?.role !== "admin") return null;
-  }
-  const supabase = await createClient();
+  const { supabase } = await requireAdmin();
   let history = supabase.from("message_queue")
     .select("id, test_send, status, name, phone, error, provider_reply, created_at, sent_at, lead_id, attributes, template_key, wa_templates(title), automation_rules(title)")
     .order("created_at", { ascending: false }).limit(100);

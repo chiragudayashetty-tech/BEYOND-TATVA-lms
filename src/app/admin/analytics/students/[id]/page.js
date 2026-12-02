@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import Shell from "@/components/shell/Shell";
 import { Badge, Card, Empty, PageTitle, Progress, StatCard } from "@/components/ui";
-import { createClient, requireRole } from "@/lib/supabase/server";
+import { requireAdmin } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import LeadDetails from "../../../LeadDetails";
 import WhatsAppPerson from "../../../WhatsAppPerson";
@@ -14,11 +14,12 @@ const date = (value) => value ? new Date(value).toLocaleDateString("en-IN", { ti
 
 export default async function StudentActivityPage({ params }) {
   const { id } = await params;
-  await requireRole(["admin"]);
-  const supabase = await createClient();
-  const details = await studentDetails(supabase, id);
-  const {data:waPerson}=await supabase.from("profiles").select("wa_tags,wa_language").eq("id",id).maybeSingle();
-  const [{ data, error }, { data: duplicateGroups }, { data: leads }, { data: watchRows }, { data: lessonRows }] = await Promise.all([
+  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+  // The login email/phone come from the service role, so the real admin check (is_admin) runs first.
+  // Then every read at once: one round trip instead of three.
+  const { supabase } = await requireAdmin();
+  const [{ details, profile: waPerson }, { data, error }, { data: duplicateGroups }, { data: leads }, { data: watchRows }, { data: lessonRows }] = await Promise.all([
+    studentDetails(supabase, id),
     supabase.rpc("admin_student_activity", { p_student_id: id }),
     supabase.rpc("admin_duplicate_candidates"),
     supabase.from("leads").select("*").eq("student_id", id).order("updated_at", { ascending: false }),
@@ -99,7 +100,7 @@ async function studentDetails(supabase, id) {
   ]);
   const u = auth?.data?.user;
   const when = (v) => v ? new Date(v).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }) : null;
-  return [
+  const details = [
     ["Full name", p?.full_name], ["Login email", u?.email], ["Login phone", u?.phone && `+${u.phone}`],
     ["Signs in with", u?.app_metadata?.providers?.join(", ")], ["Last sign-in", when(u?.last_sign_in_at)],
     ["Grade", p?.grade], ["School", p?.school_name], ["Parent WhatsApp", p?.guardian_phone], ["Student phone", p?.student_phone],
@@ -108,5 +109,7 @@ async function studentDetails(supabase, id) {
     ["Course access", (access ?? []).map((a) => `${a.source}${a.reference ? ` (${a.reference})` : ""} · ${when(a.granted_at)}`).join("; ")],
     ["Payments", (purchases ?? []).map((e) => `₹${(e.amount_paise ?? 0) / 100} · ${e.status} · ${when(e.created_at)}`).join("; ")],
     ["Leaderboard", p?.leaderboard_hidden ? "Hidden" : "Shown"], ["Account created", when(p?.created_at ?? u?.created_at)],
+    ["Test account", p?.is_test ? "Yes: left out of every Studio number" : null],
   ];
+  return { details, profile: p };
 }

@@ -1,3 +1,5 @@
+import { csvCell } from "./csv.js";
+
 // Funnel stages shown in Studio → Pipeline (computed by the admin_pipeline database function).
 export const STAGES = [
   { id: 1, label: "Lead", body: "Gave details on the website, never signed in", tone: "neutral" },
@@ -8,11 +10,8 @@ export const STAGES = [
 ];
 export const STALL_HOURS = 24;
 
-const cell = (v) => {
-  const s = v == null ? "" : String(v);
-  // Quote everything; neutralise spreadsheet formulas (but keep phone numbers like +9198… as they are).
-  return `"${(/^[=@]|^[+-](?!\d+$)/.test(s) ? "'" + s : s).replace(/"/g, '""')}"`;
-};
+// Quote everything; neutralise spreadsheet formulas (phone numbers like +9198… stay as they are).
+const cell = csvCell;
 
 export function toCsv(rows) {
   const cols = ["stage", "outcome", "status", "stalled", "name", "parent_name", "phone", "grade", "section", "school", "siblings", "next_step", "next_date", "source", "lead_at", "signed_up_at", "last_watch_at", "seconds_watched", "module0_done_at", "bought_at"];

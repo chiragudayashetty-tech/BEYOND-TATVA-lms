@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Copy, Download, KeyRound } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { downloadCsv } from "@/lib/csv";
 
 const fakeCode = () => `BT-${Math.random().toString(16).slice(2, 6).toUpperCase()}-${Math.random().toString(16).slice(2, 6).toUpperCase()}`;
 
@@ -29,13 +30,7 @@ export default function KeyGenerator({ courseId, preview }) {
     setCodes(data ?? []);
   }
 
-  const csv = () => {
-    const rows = ["Access key,Batch", ...codes.map((c) => `${c},"${label.replaceAll('"', '""')}"`)];
-    const url = URL.createObjectURL(new Blob([rows.join("\n")], { type: "text/csv" }));
-    const a = Object.assign(document.createElement("a"), { href: url, download: `access-keys-${label.replace(/\W+/g, "-")}.csv` });
-    a.click();
-    URL.revokeObjectURL(url);
-  };
+  const csv = () => downloadCsv(`access-keys-${label.replace(/\W+/g, "-")}.csv`, [["Access key", "Batch"], ...codes.map((c) => [c, label])]);
 
   return (
     <div>

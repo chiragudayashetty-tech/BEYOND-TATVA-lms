@@ -56,6 +56,13 @@ export const getCourse = cache(async (courseId = COURSE_ID) => {
   return buildCourse(course, chapters, lessons, done, progressRows);
 });
 
+// Studio: the live catalog (drafts included) without anyone's progress. Doesn't wait for the session, so a
+// Studio page can load it side by side with its other reads. RLS shows drafts to admins only.
+export const getStudioCourse = cache(async (courseId = COURSE_ID) => {
+  const { course, chapters, lessons } = await loadCatalog(await createClient(), courseId);
+  return buildCourse(course, chapters, lessons, new Set(), []);
+});
+
 // The video link for a lesson, or null when the viewer may not watch it (enforced by RLS).
 export async function getLessonVideo(lessonId) {
   const supabase = await createClient();

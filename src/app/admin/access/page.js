@@ -3,21 +3,24 @@ import PersonLink from "../PersonLink";
 import Shell from "@/components/shell/Shell";
 import { Badge, Card, Empty, PageTitle } from "@/components/ui";
 import { COURSE_ID } from "@/lib/catalog";
-import { createClient, isPreview } from "@/lib/supabase/server";
+import { adminPage, isPreview } from "@/lib/supabase/server";
+import { fetchAll } from "@/lib/fetch-all";
 import KeyGenerator from "../KeyGenerator";
 import RosterUpload from "./RosterUpload";
 
 export const metadata = { title: "Access keys · Admin · Beyond Tatva" };
 
 export default async function AccessPage() {
-  const supabase = await createClient();
-  const [{ data: keys }, { data: schools }] = await Promise.all([
-    supabase.from("access_keys").select("code, label, created_at, redeemed_at, redeemed_by").order("created_at", { ascending: false }).limit(500),
-    supabase.rpc("admin_schools"),
-  ]);
-  const ids = [...new Set((keys ?? []).map((k) => k.redeemed_by).filter(Boolean))];
-  const { data: people } = ids.length ? await supabase.from("profiles").select("id, full_name").in("id", ids) : { data: [] };
-  const names = Object.fromEntries((people ?? []).map((p) => [p.id, p.full_name]));
+  // Every key (not only the newest 500, so each batch's "used / total" is right), each with the name of
+  // who used it in the same request.
+  const { keys, schools } = await adminPage(async (supabase) => {
+    const [{ data: keys }, { data: schools }] = await Promise.all([
+      fetchAll((a, b) => supabase.from("access_keys").select("code, label, created_at, redeemed_at, redeemed_by, redeemer:profiles!access_keys_redeemed_by_fkey(full_name)").order("created_at", { ascending: false }).order("code").range(a, b)),
+      supabase.rpc("admin_schools"),
+    ]);
+    return { keys, schools };
+  });
+  const names = Object.fromEntries((keys ?? []).filter((k) => k.redeemed_by).map((k) => [k.redeemed_by, k.redeemer?.full_name]));
 
   const batches = Object.entries(
     (keys ?? []).reduce((acc, k) => ((acc[k.label ?? "No batch name"] ??= []).push(k), acc), {}),

@@ -1,7 +1,7 @@
 import { Flag } from "lucide-react";
 import Shell from "@/components/shell/Shell";
 import { Badge, Card, Empty, PageTitle } from "@/components/ui";
-import { createClient } from "@/lib/supabase/server";
+import { adminPage } from "@/lib/supabase/server";
 import { EndRaceButton, SchoolBatchRow, StartRaceForm } from "./RaceForms";
 
 export const metadata = { title: "Class races · Admin · Beyond Tatva" };
@@ -11,8 +11,10 @@ const TONE = { live: "success", upcoming: "primary", ended: "neutral" };
 const LABEL = { live: "Live", upcoming: "Upcoming", ended: "Ended (result shown 3 days)" };
 
 export default async function RacesPage() {
-  const supabase = await createClient();
-  const [{ data: races, error }, { data: schools }, { data: batches }] = await Promise.all([supabase.rpc("admin_races"), supabase.rpc("admin_schools"), supabase.rpc("admin_school_batches")]);
+  const { races, error, schools, batches } = await adminPage(async (supabase) => {
+    const [{ data: races, error }, { data: schools }, { data: batches }] = await Promise.all([supabase.rpc("admin_races"), supabase.rpc("admin_schools"), supabase.rpc("admin_school_batches")]);
+    return { races, error, schools, batches };
+  });
   return (
     <Shell roles={["admin"]}>
       <PageTitle title="Races and batches" subtitle="After a workshop: set the school&apos;s batch start and start a class race. Its students see which class leads on Module 0 watched and on enrolments." />

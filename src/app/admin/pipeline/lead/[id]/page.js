@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, UserRound } from "lucide-react";
 import Shell from "@/components/shell/Shell";
 import { Card, PageTitle } from "@/components/ui";
-import { createClient, requireRole } from "@/lib/supabase/server";
+import { requireAdmin } from "@/lib/supabase/server";
 import LeadDetails from "../../../LeadDetails";
 import { NotesButton } from "../../CrmNotes";
 import { Badge } from "@/components/ui";
@@ -17,8 +17,7 @@ const when = (t) => new Date(t).toLocaleString("en-IN", { day: "numeric", month:
 export default async function LeadPage({ params }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  await requireRole(["admin"]);
-  const supabase = await createClient();
+  const { supabase } = await requireAdmin();
   const [{ data: lead }, { data: notes }, { data: templates }, { data: messages }] = await Promise.all([
     supabase.from("leads").select("*").eq("id", id).maybeSingle(),
     supabase.from("crm_notes").select("*").eq("lead_id", id).order("created_at", { ascending: false }),

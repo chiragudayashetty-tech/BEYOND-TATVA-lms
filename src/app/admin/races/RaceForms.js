@@ -1,8 +1,9 @@
 "use client";
 
-import { useActionState, useTransition } from "react";
+import { useActionState } from "react";
 import { CircleCheck, Flag, Square } from "lucide-react";
 import { endRace, setSchoolBatch, startRace } from "../actions";
+import { ActionButton } from "../StudioAction";
 
 const LENGTHS = [[24, "24 hours"], [48, "48 hours"], [72, "3 days"], [168, "1 week"]];
 
@@ -32,12 +33,11 @@ export function StartRaceForm({ schools }) {
 }
 
 export function EndRaceButton({ schoolId, live }) {
-  const [pending, start] = useTransition();
   return (
-    <button type="button" className="btn-secondary" disabled={pending}
-      onClick={() => { if (confirm(live ? "End this race now? Students see the final result for 3 days." : "Remove this race?")) start(() => endRace(schoolId)); }}>
-      <Square className="h-4 w-4" /> {pending ? "…" : live ? "End now" : "Remove"}
-    </button>
+    <ActionButton action={endRace} args={[schoolId]} busy="Ending…" hideSuccess
+      confirm={live ? "End this race now? Students see the final result for 3 days." : "Remove this race?"}>
+      <Square className="h-4 w-4" /> {live ? "End now" : "Remove"}
+    </ActionButton>
   );
 }
 

@@ -2,7 +2,8 @@ import { ReceiptText } from "lucide-react";
 import PersonLink from "../PersonLink";
 import Shell from "@/components/shell/Shell";
 import { Badge, Card, Empty, PageTitle, StatCard } from "@/components/ui";
-import { createClient } from "@/lib/supabase/server";
+import { adminPage } from "@/lib/supabase/server";
+import { fetchAll } from "@/lib/fetch-all";
 import { DownloadCsv, MonthPicker } from "./reconcile-controls";
 
 export const metadata = { title: "Reconciliation · Studio · Beyond Tatva" };
@@ -25,10 +26,12 @@ function monthRange(value) {
 export default async function ReconcilePage({ searchParams }) {
   const params = await searchParams;
   const range = monthRange(params?.month);
-  const supabase = await createClient();
-  const { data, error } = await supabase.from("purchases").select("*")
-    .gte("created_at", range.start).lt("created_at", range.end)
-    .order("created_at", { ascending: false }).limit(2000);
+  const { data, error } = await adminPage(async (supabase) => {
+    const { data, error } = await fetchAll((a, b) => supabase.from("purchases").select("*")
+      .gte("created_at", range.start).lt("created_at", range.end)
+      .order("created_at", { ascending: false }).order("id").range(a, b));
+    return { data, error };
+  });
   const rows = data ?? [];
   const count = (status) => rows.filter((row) => row.status === status).length;
   // Money received = everything not refunded (waiting payments are paid, just not linked to an account yet).

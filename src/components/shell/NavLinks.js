@@ -30,6 +30,14 @@ function NavLink({ href, ...props }) {
   return <Link href={href} prefetch={intent ? true : null} onMouseEnter={warm} onFocus={warm} onTouchStart={warm} {...props} />;
 }
 
+// Studio links outside the sidebar (Studio home list, analytics tabs and tables): nothing is fetched just
+// because the link is on screen; the whole page is prefetched once the admin shows intent.
+export function StudioLink({ href, ...props }) {
+  const [intent, setIntent] = useState(false);
+  const warm = () => setIntent(true);
+  return <Link href={href} prefetch={intent} onMouseEnter={warm} onFocus={warm} onTouchStart={warm} {...props} />;
+}
+
 const isActive = (pathname, href) => {
   const path = href.split("#")[0];
   if (href.includes("#")) return false;
