@@ -4,6 +4,7 @@ import Shell from "@/components/shell/Shell";
 import { Badge, Card, Empty, PageTitle, StatCard } from "@/components/ui";
 import { requireAdmin } from "@/lib/supabase/server";
 import { Retry, RuleSwitch, SendNow } from "./AutomationControls";
+import Audiences from "./Audiences";
 import Outreach, { DeliveryOptions } from "./Outreach";
 
 import Templates from "./Templates";
@@ -90,7 +91,8 @@ export default async function WhatsAppPage({ searchParams }) {
         ))}
       </div>
 
-      {["broadcast","audiences"].includes(tab) && (settings ? <Outreach tab={tab} segments={segments || []} settings={settings} schools={schools || []} messages={active} broadcasts={customRules.filter(r=>r.segment_id)} configured={Boolean(process.env.AISENSY_API_KEY)} /> : <Card title="Setup required">Apply the WhatsApp Studio database update to use this tab.</Card>)}
+      {tab === "audiences" && <Audiences segments={segments || []} />}
+      {tab === "broadcast" && (settings ? <Outreach tab={tab} segments={segments || []} settings={settings} schools={schools || []} messages={active} broadcasts={customRules.filter(r=>r.segment_id)} configured={Boolean(process.env.AISENSY_API_KEY)} /> : <Card title="Setup required">Apply the WhatsApp Studio database update to use this tab.</Card>)}
       {tab === "templates" && <Templates messages={messages ?? []} catalog={Array.isArray(fillerCatalog) ? fillerCatalog : []} catalogReady={!fillerError && Array.isArray(fillerCatalog)} />}
 
       {tab === "auto" && (
