@@ -2,14 +2,13 @@
 
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import bodies from "./starter-previews.json";
 import { blankLabel } from "@/lib/wa-blanks";
 
 export default function TemplatePreview({ message }) {
   const [values, setValues] = useState({});
   const [busy,setBusy] = useState(false);
   const [status,setStatus] = useState("");
-  const copy = message.body || bodies[message.campaign] || bodies[message.key];
+  const copy = message.body;
   if (!copy) return null;
   const [body, inlineButtons] = copy.split(/\nButtons: ?/);
   const buttons = message.buttons_preview || inlineButtons;

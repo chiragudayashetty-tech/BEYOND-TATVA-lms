@@ -3,11 +3,10 @@ import { CheckCircle2, Clock, MessageCircle, XCircle } from "lucide-react";
 import Shell from "@/components/shell/Shell";
 import { Badge, Card, Empty, PageTitle, StatCard } from "@/components/ui";
 import { requireAdmin } from "@/lib/supabase/server";
-import { MessageForm, Retry, RuleSwitch, SendNow } from "./AutomationControls";
-import { blankLabel } from "@/lib/wa-blanks";
+import { Retry, RuleSwitch, SendNow } from "./AutomationControls";
 import Outreach, { DeliveryOptions } from "./Outreach";
-import TemplatePreview from "./TemplatePreview";
-import ApprovedText from "./ApprovedText";
+
+import Templates from "./Templates";
 import { CustomRuleForm, DeleteRule, RulePreview } from "./CustomRules";
 import { describeRule } from "@/lib/custom-rules";
 
@@ -16,7 +15,7 @@ import { describeRule } from "@/lib/custom-rules";
 export const metadata = { title: "WhatsApp · Studio · Beyond Tatva" };
 export const dynamic = "force-dynamic";
 
-const TABS = [["auto", "Automations"], ["broadcast", "Broadcast"], ["audiences", "Audiences"], ["messages", "Templates & History"]];
+const TABS = [["auto", "Automations"], ["broadcast", "Broadcast"], ["audiences", "Audiences"], ["templates", "Templates"], ["messages", "History"]];
 const STATUS = { sent: ["success", "Sent"], failed: ["danger", "Failed"], skipped: ["neutral", "Not sent"], optout: ["warning", "Opted out"], queued: ["warning", "Waiting"], sending: ["primary", "Sending"] };
 const FILTERS = [["", "All"], ["sent", "Sent"], ["failed", "Failed"], ["optout", "Opted out"], ["waiting", "Waiting"], ["skipped", "Not sent"]];
 const TRIGGER = {
@@ -57,6 +56,7 @@ export default async function WhatsAppPage({ searchParams }) {
   const opt = optin?.[0] ?? { opted_in: 0, opted_out: 0, opted_out_whatsapp: 0 };
   const notReady = Boolean(setupError || audienceError || settingsError);
   const count = (s, key) => (week ?? []).filter((m) => (Array.isArray(s) ? s.includes(m.status) : m.status === s) && (!key || m.template_key === key)).length;
+  const { data: fillerCatalog, error: fillerError } = await supabase.rpc("wa_filler_catalog");
   const active = (messages ?? []).filter((m) => m.active);
 
   return (
@@ -91,25 +91,7 @@ export default async function WhatsAppPage({ searchParams }) {
       </div>
 
       {["broadcast","audiences"].includes(tab) && (settings ? <Outreach tab={tab} segments={segments || []} settings={settings} schools={schools || []} messages={active} broadcasts={customRules.filter(r=>r.segment_id)} configured={Boolean(process.env.AISENSY_API_KEY)} /> : <Card title="Setup required">Apply the WhatsApp Studio database update to use this tab.</Card>)}
-      {tab === "messages" && (
-        <div className="space-y-3">
-          <Card>
-            <p className="text-sm text-muted">For each approved template in AiSensy: make an <b>API campaign</b>, set it <b>Live</b>, then add it here with the same campaign name.
-              Send messages by hand from <Link href="/admin/pipeline" className="text-primary underline">Pipeline</Link> (a whole filter) or a lead&apos;s page.</p>
-          </Card>
-          {(messages ?? []).map((m) => (
-            <Card key={m.key} title={m.title} action={<Badge tone={m.active ? "success" : "neutral"}>{m.active ? "Ready" : "Off"}</Badge>}>
-              <p className="text-sm">AiSensy campaign <code className="rounded bg-surface-2 px-1">{m.campaign}</code> · {m.language === "kn" ? "Kannada" : "English"} · {m.category}{m.media_url ? " · with photo/video" : ""}</p>
-              <TemplatePreview message={m} />
-              {m.key.startsWith("bt_") && <ApprovedText message={m}/>}
-              <p className="mt-1 text-sm text-muted">{m.params?.length ? m.params.map((p, i) => `{{${i + 1}}} ${blankLabel(p)}`).join(" · ") : "No blanks"}</p>
-              <p className="mt-1 text-xs text-muted">This week: {count("sent", m.key)} sent · {count("failed", m.key)} failed</p>
-              <div className="mt-2"><MessageForm message={m} /></div>
-            </Card>
-          ))}
-          {!notReady && <Card title="Add a message"><MessageForm /></Card>}
-        </div>
-      )}
+      {tab === "templates" && <Templates messages={messages ?? []} catalog={Array.isArray(fillerCatalog) ? fillerCatalog : []} catalogReady={!fillerError && Array.isArray(fillerCatalog)} />}
 
       {tab === "auto" && (
         <div className="space-y-3">
