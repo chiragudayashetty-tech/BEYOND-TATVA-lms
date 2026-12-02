@@ -8,7 +8,7 @@ import { phoneVariants, pickAccount } from "@/lib/phone-account";
 // existing account that has no login phone yet, it's added there (see lib/phone-account).
 // Only accounts made before WhatsApp login (16 Nov 2026 IST): newer ones typed their numbers without proving
 // them, so linking would let a stranger take a parent's number. The linked phone is marked phone_unproven
-// until a WhatsApp code sign-in proves it (lib/password-accounts); until then it unlocks no payment. Always answers
+// until a WhatsApp code sign-in proves it (/api/auth/phone-accounts verify); until then it unlocks no payment. Always answers
 // { ok: true } so nobody can use it to find out which numbers have accounts.
 export const dynamic = "force-dynamic";
 const ok = () => NextResponse.json({ ok: true });

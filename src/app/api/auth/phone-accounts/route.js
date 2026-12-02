@@ -116,8 +116,17 @@ async function verifyCode(body) {
   const token = String(body?.token ?? "").replace(/\D/g, "");
   if (!phone || token.length < 4) return say(400, "That code didn't work. Check it, or send a new one.");
   const supabase = await createClient();
-  const { error } = await supabase.auth.verifyOtp({ phone: `+${phone}`, token, type: "sms" });
+  const { data: signed, error } = await supabase.auth.verifyOtp({ phone: `+${phone}`, token, type: "sms" });
   if (error) return say(400, error.message);
+  // The WhatsApp code proved this login phone: lift phone_unproven (set by /api/auth/phone-account). Done here,
+  // not from the token's amr, because an email code also shows up as "otp".
+  const u = signed?.user;
+  if (u?.app_metadata?.phone_unproven && String(u.phone ?? "").replace(/\D/g, "").slice(-10) === phone.slice(-10)) {
+    const { error: e2 } = await createAdminClient().auth.admin.updateUserById(u.id, {
+      app_metadata: { ...u.app_metadata, phone_unproven: false },
+    });
+    if (e2) console.error("phone proof save failed", e2.message);
+  }
   (await cookies()).set(PROOF_COOKIE, signProof(phone, secret()), {
     httpOnly: true, secure: true, sameSite: "lax", path: "/api/auth/phone-accounts", maxAge: PROOF_SECONDS,
   });
