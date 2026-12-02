@@ -1721,3 +1721,19 @@ select 'S803 once a WhatsApp code proves it, it unlocks' t, public.claim_purchas
 reset role;
 insert into auth.users (id, email, raw_user_meta_data) values ('c2000000-0000-0000-0000-000000000002', 'pwkid@x.in', '{"signup_phone":"+919722200055"}');
 select 'S804 forgot password by mobile finds a password account by its signup phone' t, public.email_for_phone('9722200055') = 'pwkid@x.in' as pass;
+
+-- 20261202000001: delete test accounts (one, or all with DELETE).
+insert into auth.users (id, email) values ('d1000000-0000-0000-0000-000000000001', 'dt1@x.in'), ('d1000000-0000-0000-0000-000000000002', 'dt2@x.in'), ('d1000000-0000-0000-0000-000000000003', 'dt3@x.in');
+insert into public.profiles (id, role, full_name, grade, guardian_name, guardian_phone, guardian_consent_at, consent_by, is_test)
+select ('d1000000-0000-0000-0000-00000000000' || n)::uuid, 'student', 'DT', 9, 'Parent', '91984500000' || n, now(), 'student', n < 3 from generate_series(1, 3) n
+on conflict (id) do update set role = excluded.role, full_name = excluded.full_name, grade = 9, guardian_name = 'Parent', guardian_phone = excluded.guardian_phone, guardian_consent_at = now(), consent_by = 'student', is_test = excluded.is_test;
+set role authenticated; select pg_temp.as_user('99999999-9999-9999-9999-999999999999');
+do $$ begin perform public.admin_delete_test_accounts(null, 'DELETE'); raise exception 'D901 FAIL'; exception when insufficient_privilege then raise notice 'D901 pass: only admins delete test accounts'; end $$;
+select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+do $$ begin perform public.admin_delete_test_accounts('d1000000-0000-0000-0000-000000000003'); raise exception 'D902 FAIL'; exception when others then if sqlerrm like 'D902%' then raise; end if; raise notice 'D902 pass: a real student cannot be deleted here'; end $$;
+do $$ begin perform public.admin_delete_test_accounts(null, 'yes'); raise exception 'D903 FAIL'; exception when others then if sqlerrm like 'D903%' then raise; end if; raise notice 'D903 pass: delete all needs DELETE'; end $$;
+select 'D904 delete one test account' t, public.admin_delete_test_accounts('d1000000-0000-0000-0000-000000000001') = array['d1000000-0000-0000-0000-000000000001'::uuid] as pass;
+select 'D905 delete all returns the deleted ids' t, 'd1000000-0000-0000-0000-000000000002'::uuid = any(public.admin_delete_test_accounts(null, 'delete')) as pass;
+select 'D907 no test students left' t, not exists (select 1 from public.profiles where is_test and role = 'student') as pass;
+select 'D906 real student kept' t, exists (select 1 from public.profiles where id = 'd1000000-0000-0000-0000-000000000003') as pass;
+reset role;

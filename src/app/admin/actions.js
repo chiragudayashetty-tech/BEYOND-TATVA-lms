@@ -189,13 +189,17 @@ export async function deleteStudent(studentId, confirmName) {
   const supabase = await createClient();
   const { data: files, error } = await supabase.rpc("admin_delete_student", { p_student: studentId, p_confirm_name: confirmName });
   if (error) return { ok: false, error: error.message };
-  let filesNote = "";
-  // Every file in the student's own folder (not only the ones still attached: an upload that was never handed in
-  // stays there too). Payment proofs are payment records and are kept.
+  const filesNote = await removeStudentFiles(studentId, files ?? []);
+  revalidatePath("/", "layout");
+  return { ok: true, message: `Deleted.${filesNote}` };
+}
+
+// Removes every file in a deleted student's upload folder (plus listed paths). Returns a note if some were left.
+async function removeStudentFiles(studentId, files = []) {
   try {
     const { createAdminClient } = await import("@/lib/supabase/admin");
     const bucket = createAdminClient().storage.from("submissions");
-    const all = new Set(files ?? []);
+    const all = new Set(files);
     const walk = async (prefix, depth) => {
       for (let offset = 0; ; offset += 1000) {
         const { data, error: listError } = await bucket.list(prefix, { limit: 1000, offset });
@@ -208,16 +212,27 @@ export async function deleteStudent(studentId, confirmName) {
       }
     };
     if (/^[0-9a-f-]{36}$/i.test(String(studentId))) await walk(String(studentId), 0);
-    const paths = [...all].filter((p) => String(p).startsWith(`${studentId}/`) || (files ?? []).includes(p));
+    const paths = [...all].filter((p) => String(p).startsWith(`${studentId}/`) || files.includes(p));
     for (let i = 0; i < paths.length; i += 100) {
       const { error: rmError } = await bucket.remove(paths.slice(i, i + 100));
       if (rmError) throw rmError;
     }
+    return "";
   } catch (e) {
-    filesNote = ` Uploaded files were not all removed (${e?.message || "storage error"}); remove the folder ${studentId}/ in Supabase Storage.`;
+    return ` Uploaded files were not all removed (${e?.message || "storage error"}); remove the folder ${studentId}/ in Supabase Storage.`;
   }
+}
+
+// Test accounts: delete one (studentId) or all of them (confirm = "DELETE"). Leads and payments stay.
+export async function deleteTestAccounts(studentId = null, confirmText = null) {
+  const supabase = await createClient();
+  const { data: ids, error } = await supabase.rpc("admin_delete_test_accounts", { p_student: studentId, p_confirm: confirmText });
+  if (error) return { ok: false, error: error.message };
+  let notes = "";
+  for (const id of ids ?? []) notes += await removeStudentFiles(id);
   revalidatePath("/", "layout");
-  return { ok: true, message: `Deleted.${filesNote}` };
+  const n = ids?.length ?? 0;
+  return { ok: true, message: `Deleted ${n} test account${n === 1 ? "" : "s"}.${notes}` };
 }
 
 // Teachers: revoke or restore access (ends course access and student visibility).

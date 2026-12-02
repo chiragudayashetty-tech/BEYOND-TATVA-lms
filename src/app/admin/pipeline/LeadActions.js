@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { CopyX, FlaskConical, Merge, RotateCcw, Trash2 } from "lucide-react";
-import { clearLeads, dedupeLeads, deleteLeads, mergeLeads, resolveNameDuplicate, restoreLead, setTestAccount } from "@/app/admin/actions";
+import { clearLeads, dedupeLeads, deleteLeads, mergeLeads, resolveNameDuplicate, restoreLead, setTestAccount, deleteTestAccounts } from "@/app/admin/actions";
 
 function useAction() {
   const [pending, start] = useTransition();
@@ -119,5 +119,35 @@ export function TestAccountButton({ studentId, isTest, name }) {
       </button>
       {msg && <span role="status" className="text-[11px] text-muted">{msg}</span>}
     </>
+  );
+}
+
+// Test accounts tab: delete one test account for good (account, progress, uploads; its lead stays).
+export function DeleteTestAccountButton({ studentId, name }) {
+  const { pending, msg, go } = useAction();
+  if (!studentId) return null;
+  return (
+    <>
+      <button type="button" disabled={pending} className="btn-secondary min-h-11 px-3 text-red-700"
+        onClick={() => { if (confirm(`Delete the test account "${name}" for good? Its progress and uploads are removed. This can't be undone.`)) go(() => deleteTestAccounts(studentId)); }}>
+        <Trash2 size={16} /> {pending ? "Deleting…" : "Delete"}
+      </button>
+      {msg && <span role="status" className="text-[11px] text-muted">{msg}</span>}
+    </>
+  );
+}
+
+// Test accounts tab: delete every test account at once (type DELETE).
+export function DeleteAllTestAccountsButton({ count }) {
+  const { pending, msg, go } = useAction();
+  if (!count) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <button type="button" disabled={pending} className="btn-secondary min-h-11 px-3 text-red-700"
+        onClick={() => { const t = prompt(`Delete all ${count} test accounts for good? Their progress and uploads are removed; leads stay. Type DELETE to confirm.`); if (t) go(() => deleteTestAccounts(null, t)); }}>
+        <Trash2 size={16} /> {pending ? "Deleting…" : `Delete all test accounts (${count})`}
+      </button>
+      {msg && <span role="status" className="text-xs text-muted">{msg}</span>}
+    </div>
   );
 }

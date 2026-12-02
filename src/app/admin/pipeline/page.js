@@ -8,7 +8,7 @@ import { OUTCOMES, applyFilters, classSections, facets, filterQuery, groupByScho
 import { todayIST } from "@/lib/outreach";
 import { createClient } from "@/lib/supabase/server";
 import { NotesButton } from "./CrmNotes";
-import { ClearLeadsButton, DeleteLeadButton, TestAccountButton } from "./LeadActions";
+import { ClearLeadsButton, DeleteAllTestAccountsButton, DeleteLeadButton, DeleteTestAccountButton, TestAccountButton } from "./LeadActions";
 import AddLeads from "./AddLeads";
 import SendWhatsApp from "@/components/whatsapp/SendWhatsApp";
 import PersonLink from "../PersonLink";
@@ -144,6 +144,12 @@ export default async function PipelinePage({ searchParams }) {
         </div>
       )}
 
+      {tab === "test" && (
+        <div className="mb-4">
+          <DeleteAllTestAccountsButton count={new Set(testRows.map((r) => r.student_id).filter(Boolean)).size} />
+        </div>
+      )}
+
       <div className="mb-4 flex flex-wrap gap-2">
         <Link href={href(followups ? "" : "followups=1")} className="btn-secondary min-h-11">Follow-ups due ({dueCount}){followups ? " · Show all" : ""}</Link>
         <Link href={href("", { group: f.group ? null : "school", school: null })} className={`${f.group ? "btn-primary" : "btn-secondary"} min-h-11`}>Group by school</Link>
@@ -248,6 +254,7 @@ export default async function PipelinePage({ searchParams }) {
                       {r.source && <span className="text-[11px] text-subtle">from {r.source}</span>}
                       <NotesButton person={r} notes={notesFor(r)} />
                       <TestAccountButton studentId={r.student_id} isTest={r.is_test} name={r.name} />
+                      {r.is_test && <DeleteTestAccountButton studentId={r.student_id} name={r.name} />}
                       <DeleteLeadButton leadId={r.lead_id} name={r.name} />
                     </div>
                   </li>
