@@ -14,6 +14,8 @@ export const metadata = {
   title: "Beyond Tatva",
   description: "AI education for Grades 8–10",
   metadataBase: new URL("https://learn.beyondtatva.in"),
+  // The app is for signed-in students; search traffic belongs on www.beyondtatva.in.
+  robots: { index: false, follow: true },
   openGraph: {
     type: "website",
     siteName: "Beyond Tatva",
