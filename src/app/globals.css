@@ -21,6 +21,13 @@
   --danger: #e11d48;
   --danger-soft: #fdecf0;
   --accent: #facc15;
+  /* Studio section colours (sidebar, top bar, Studio home). Text colours pass 4.5:1 on white and on their -soft. */
+  --teach: #6d28d9;
+  --teach-soft: #f3edff;
+  --people: #047857;
+  --people-soft: #e3f6ee;
+  --grow: #c2410c;
+  --grow-soft: #fff0e6;
   color-scheme: light;
 }
 
@@ -42,6 +49,12 @@
   --danger: #fb7185;
   --danger-soft: #2e1720;
   --accent: #facc15;
+  --teach: #b79cfb;
+  --teach-soft: #251b3f;
+  --people: #4ade9f;
+  --people-soft: #10291f;
+  --grow: #fb9a5b;
+  --grow-soft: #2e1c10;
   color-scheme: dark;
 }
 
@@ -63,6 +76,12 @@
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
   --color-accent: var(--accent);
+  --color-teach: var(--teach);
+  --color-teach-soft: var(--teach-soft);
+  --color-people: var(--people);
+  --color-people-soft: var(--people-soft);
+  --color-grow: var(--grow);
+  --color-grow-soft: var(--grow-soft);
   --font-sans: var(--font-inter);
   --font-display: var(--font-poppins);
 }
@@ -224,3 +243,18 @@ html:not(.in-app) .app-only { display: none !important; }
 @keyframes bt-loading-in { from { opacity: 0; } }
 .bt-loading-in { animation: bt-loading-in 0.25s ease-out 0.15s both; }
 @media (prefers-reduced-motion: reduce) { .bt-loading-in { animation: none; } }
+
+/* ---- A bit of life (2026-12-02) ---- */
+/* Each page's content rises in gently on open. */
+@keyframes bt-page-in { from { opacity: 0; transform: translateY(8px); } }
+.bt-page-in { animation: bt-page-in 0.35s cubic-bezier(.2,.8,.2,1) both; }
+/* Tappable cards lift a little under the pointer. */
+@utility lift {
+  @apply transition duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-black/5;
+}
+/* Studio sidebar: the active link's colour bar slides in. */
+@keyframes bt-bar-in { from { transform: scaleY(0); } }
+.bt-active-bar { animation: bt-bar-in 0.25s ease-out; transform-origin: center; }
+@media (prefers-reduced-motion: reduce) {
+  .bt-page-in, .bt-active-bar { animation: none; }
+}

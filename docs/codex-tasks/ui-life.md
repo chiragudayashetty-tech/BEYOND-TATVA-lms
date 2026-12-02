@@ -1,0 +1,116 @@
+# Codex tasks: colour + life pass (LMS and website), 2026-12-02
+
+Foundation is merged by Claude on `claude/nice-shannon-kuy74j` (branch `main` once merged). **Use it, don't rebuild it.**
+
+## What already exists (use these)
+- **Studio section colours** (CSS tokens in `src/app/globals.css`, light + dark): `teach` (violet), `people` (green),
+  `grow` (orange), `overview` (= brand indigo). Tailwind classes: `bg-teach`, `text-teach`, `bg-teach-soft`,
+  `border-teach/40`, same for `people` and `grow`.
+- `src/components/ui.js`: `IconTile`, `Badge`, `Progress` accept `tone="teach" | "people" | "grow" | "overview"`.
+  `toneClass(tone)` = soft background + text; `toneFill[tone]` = solid fill.
+- `src/lib/nav.js`: every Studio link has `section` + `tone`; `studioSectionFor(pathname)` returns the link a page belongs to.
+- Shell: dark Studio sidebar, colour strip + section label in the top bar, page content rises in (`bt-page-in`).
+- `lift` utility: hover lift for tappable cards. Use on cards that are links, never on static cards.
+- Section map: Teach = Content, Quizzes, Assignments · Students and payments = Enrollments, Reconciliation,
+  Schools & people, School keys, Races and batches · Grow = Pipeline, Outreach, Analytics, Live tracking, WhatsApp.
+
+## Rules for every task
+- UI only. Don't touch `supabase/**`, `src/app/api/**`, `src/lib/supabase/*`, `src/proxy.js` (AGENTS.md).
+- One task = one PR, branch `codex/<task>` from latest `main`. `npm run lint`, `npm test`, `npm run build`.
+  Screenshots at **375px and 1280px, light and dark** in the PR. End with "Ready for Claude's review."
+- Colour carries meaning, it isn't decoration: a page uses **its own section tone** plus success/warning/danger for
+  status. No new hex colours in components; use tokens. Text on a tone must stay readable (use `text-<tone>` on
+  `bg-<tone>-soft`, or white on `bg-<tone>`).
+- Motion: short (≤ 300 ms), only `transform`/`opacity`, and every animation off under `prefers-reduced-motion`.
+- Copy: plain English for 13–15 year olds and parents. No new features, no fake numbers.
+
+---
+
+## Part A — Studio (admin), page by page
+
+### A1 `codex/studio-tones-teach`: Content, Quizzes, Assignments
+- Stat cards / icon tiles on these pages use `tone="teach"` (status badges keep success/warning/danger).
+- Primary action buttons stay `btn-primary` (brand). Section headers inside cards: small `teach` dot like Studio home.
+- Assignments marking queue: "To mark" count as a `teach` badge; marked rows fade to muted.
+- Done when: the three pages read as one violet family next to the sidebar.
+
+### A2 `codex/studio-tones-people`: Enrollments, Reconciliation, Schools & people, School keys, Races
+- `tone="people"` for tiles/stats. Reconciliation mismatches stay `danger`.
+- Races: the live race card gets a thin `people` progress line for time left.
+
+### A3 `codex/studio-tones-grow`: Pipeline, School outreach, Analytics, Live tracking, WhatsApp
+- `tone="grow"` for tiles/stats and the active tab pill in Analytics tabs (`AnalyticsNav.js`) and WhatsApp tabs.
+- Pipeline stage cards (1. Lead … 5. Bought): one colour ramp from muted → `grow` → `success` for Bought, so the funnel
+  is readable at a glance. Same ramp in the Analytics "Student journey" bars.
+- Outreach status chips: Not contacted = neutral, in progress (Called…Workshop confirmed) = `grow`, Workshop done /
+  Partner = success, Dropped/Closed = muted. Keep the exact status words.
+
+### A4 `codex/studio-today`: Today page
+- Group the day into three coloured blocks with the section dot: "Teach" (to mark), "Students" (paid not signed in),
+  "Grow" (follow-ups due, schools due). Empty block = one muted line "Nothing here today", not hidden.
+- Overdue items get a `danger` left border.
+
+### A5 `codex/studio-empty-loading`: empty and loading states
+- Every Studio list uses `Empty` with the page's tone icon tile instead of plain text.
+- `loading.js` skeletons for admin pages that lack one (people, outreach, content, analytics/*).
+
+---
+
+## Part B — Student app ("add life", kids aged 13–15)
+
+### B1 `codex/student-module-colours`: one colour per module
+- Give modules 0–5 a fixed accent (already on the website module cards: amber, orange, pink, teal, blue, purple).
+  Put the map in `src/components/course.js` (one object, static Tailwind classes).
+- Use it on: module cards (left border + "Module N" label), course page header, lesson page breadcrumb, progress
+  ring on Progress page per module. Same module = same colour everywhere, website included.
+
+### B2 `codex/student-celebrations`: small wins feel like wins
+- Lesson complete / quiz passed / module finished: a short confetti or star burst (pure CSS, ≤ 1 s, no new
+  dependency) + the existing message. Quiz pass shows AI points gained counting up.
+- Under reduced motion: no burst, message only.
+
+### B3 `codex/student-dashboard-polish`
+- Dashboard hero: keep the indigo card, add a soft gradient (indigo → violet) and the module accent on the
+  "next step" button row. AI points ring animates from 0 on first view of the day only.
+- Top learners: the student's own row highlighted; top 3 get gold/silver/bronze dots.
+- Remove the large empty right card when "All modules are out" has nothing else to say (merge into the hero).
+
+### B4 `codex/student-micro-motion`
+- Cards that are links get `lift`. Buttons already scale on press; add the same to tabs and chips.
+- Module list items stagger in (40 ms apart, max 6) on the Course page.
+
+---
+
+## Part C — Website (`BEYOND-TATVA-web`, static HTML + `assets/css/*.css`, `assets/js/*.js`)
+
+Claude reviews these too. Never add a root-level `.md`/`.js` file to the website without checking `.vercelignore`
+(root `*.js`/`*.md` are excluded from deploys; `docs/` folders are **not**, so don't add one there).
+Test at 375px and 1280px, check Lighthouse mobile before/after (paste both scores).
+
+### C1 `codex/web-mobile-hero` (highest priority: most parents arrive on a phone from WhatsApp)
+- At 375px the sticky "₹499 / Join now" bar covers the hero cards ("modules, one payment", "7 day refund").
+  Show the sticky bar only after the hero has scrolled out of view.
+- The Loki chat card in the hero takes a full phone screen. On mobile, collapse it to one row
+  ("Ask Loki · 4 quick taps → unlock Module 0") that opens the chat in a bottom sheet.
+- Don't open the Loki popup on first page load. Open it on a tap, or after 25 s / 50% scroll, at most once per visitor.
+  A modal before the parent has read anything costs sign-ups.
+
+### C2 `codex/web-proof`: real proof section (no fake content)
+- New section after the stats strip: "Real classes in Udupi". Photos from `website images/` / `assets/photos`
+  (workshop photos only with Chirag's OK for minors' faces; blur or crop faces otherwise),
+  plus mentor intro (photo, name, one line). Leave a slot for testimonials; **ship it hidden until Chirag supplies real
+  quotes**. Never invent quotes or numbers.
+
+### C3 `codex/web-tools-section`: "Not just ChatGPT"
+- The floating tool logos leave a large empty area on desktop. Use a tidy grid (4 × 2 desktop, 2 × 4 phone): logo,
+  name, one line "what it's best for". Keep the "not linked to these companies" note.
+
+### C4 `codex/web-consistency`
+- Section widths differ (FAQ is narrower than the rest). One max width and one heading style across sections.
+- Module cards: reuse the same module colours as the LMS (B1).
+- Pricing card: add the module accent strip on top and keep it the only gradient button on the page, so "Join now"
+  is the obvious action.
+
+### C5 `codex/web-speed`
+- Hero character image and module thumbnails: serve WebP/AVIF at the shown size, `loading="lazy"` below the fold,
+  width/height set (no layout shift). Target: LCP < 2.5 s on Lighthouse mobile.
