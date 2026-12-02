@@ -1564,21 +1564,21 @@ reset role;
 -- 20261129000002: same child, two leads (form number vs payment number). Held for Studio, never auto-merged.
 reset role;
 insert into public.leads (course_id, reference, phone, student_name, parent_name, grade, school_name, source, updated_source)
-values ('ai-for-students', 'nd-w1', '+919741000001', 'Prathvin', 'Harish', 9, 'SVVN Heradi', 'workshop-form', 'sheet');
+values ('ai-for-students', 'nd-w1', '+919741000001', 'Zorvin', 'Parent A', 9, 'Test School', 'workshop-form', 'sheet');
 select public.record_lead('nd-pay1', '9815100001', 'pay-page');
 select 'N801 a /pay lead without a name is not held' t, (select not dup_hold from public.leads where reference = 'nd-pay1') as pass;
-update public.leads set student_name = 'prathvin', grade = 9 where reference = 'nd-pay1';
+update public.leads set student_name = 'zorvin', grade = 9 where reference = 'nd-pay1';
 select 'N802 when the same name appears with another phone, it is held with the older lead as the suggestion' t,
   (select dup_hold and dup_candidates = array[(select id from public.leads where reference = 'nd-w1')] from public.leads where reference = 'nd-pay1') as pass;
 select 'N803 held leads are not sent to the Leads Tracker' t,
   not exists (select 1 from jsonb_array_elements(public.tracker_snapshot(null) -> 'leads') e where e ->> 'id' = (select id::text from public.leads where reference = 'nd-pay1'))
   and exists (select 1 from jsonb_array_elements(public.tracker_snapshot(null) -> 'leads') e where e ->> 'id' = (select id::text from public.leads where reference = 'nd-w1')) as pass;
 insert into public.leads (course_id, reference, phone, student_name, grade, school_name, source, updated_source)
-values ('ai-for-students', 'nd-sheet', '+919815100002', 'Prathvin', 9, 'SVVN Heradi', 'sheet', 'sheet');
+values ('ai-for-students', 'nd-sheet', '+919815100002', 'Zorvin', 9, 'Test School', 'sheet', 'sheet');
 select 'N804 a row typed in the sheet is never held' t, (select not dup_hold from public.leads where reference = 'nd-sheet') as pass;
-select public.record_lead('nd-pay2', '9815100003', 'pay-page', p_student_name => 'Prathvin', p_grade => 8::smallint);
+select public.record_lead('nd-pay2', '9815100003', 'pay-page', p_student_name => 'Zorvin', p_grade => 8::smallint);
 select 'N805 same name but another class is a different child' t, (select not dup_hold from public.leads where reference = 'nd-pay2') as pass;
-select public.record_lead('nd-pay3', '9815100004', 'loki', p_student_name => 'Prathvin');
+select public.record_lead('nd-pay3', '9815100004', 'loki', p_student_name => 'Zorvin');
 set role authenticated; select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
 select 'N806 Studio lists the held leads' t, jsonb_array_length(public.admin_name_duplicates()) >= 2 as pass;
 select public.admin_resolve_name_duplicate((select id from public.leads where reference = 'nd-pay3'));
@@ -1703,3 +1703,21 @@ select 'Y114 a message already handed to AiSensy is never claimed again; an unse
   and (select status='skipped' and error like 'Outcome unknown%' from public.message_queue where dedupe='stuck-sent')
   and (select status='sending' and claimed_at > now()-interval '1 minute' from public.message_queue where dedupe='stuck-unsent') as pass;
 delete from public.message_queue where name='Stuck fixture';
+
+-- 20261201000001: an unproven login phone (linked from a typed profile number) unlocks no purchase.
+reset role;
+select public.record_purchase('pay_ps1', null, '9722200001') as ps_setup;
+insert into auth.users (id, email, phone, raw_app_meta_data) values
+  ('c2000000-0000-0000-0000-000000000001', 'stranger@x.in', '+919722200001', '{"phone_unproven":true}');
+insert into public.profiles (id, role, full_name, grade, guardian_name, guardian_phone, guardian_consent_at, consent_by)
+  values ('c2000000-0000-0000-0000-000000000001', 'student', 'Stranger', 9, 'Parent', '9722200099', now(), 'student');
+set role authenticated; select pg_temp.as_user('c2000000-0000-0000-0000-000000000001');
+select 'S801 an unproven login phone does not unlock a purchase on that number' t, public.claim_purchases() = 0 as pass;
+reset role;
+select 'S802 a new payment on that number waits too' t, public.record_purchase('pay_ps2', null, '9722200001') = 'pending' as pass;
+update auth.users set raw_app_meta_data = '{"phone_unproven":false}' where id = 'c2000000-0000-0000-0000-000000000001';
+set role authenticated; select pg_temp.as_user('c2000000-0000-0000-0000-000000000001');
+select 'S803 once a WhatsApp code proves it, it unlocks' t, public.claim_purchases() = 1 as pass;
+reset role;
+insert into auth.users (id, email, raw_user_meta_data) values ('c2000000-0000-0000-0000-000000000002', 'pwkid@x.in', '{"signup_phone":"+919722200055"}');
+select 'S804 forgot password by mobile finds a password account by its signup phone' t, public.email_for_phone('9722200055') = 'pwkid@x.in' as pass;
