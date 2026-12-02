@@ -3,12 +3,23 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Card, Badge } from "@/components/ui";
-import { saveTemplate } from "./actions";
+import { saveTemplate, deleteTemplate } from "./actions";
 import { MediaPicker } from "./AutomationControls";
 import TemplatePreview from "./TemplatePreview";
 
 export default function Templates({ messages, catalog, catalogReady }) {
   const [editing, setEditing] = useState(null);
+  const [deleteNote, setDeleteNote] = useState("");
+  const [deleting, startDelete] = useTransition();
+  const router = useRouter();
+  const remove = (message) => {
+    if (!window.confirm(`Delete "${message.title}"? This can't be undone. Past send history is kept.`)) return;
+    startDelete(async () => {
+      const result = await deleteTemplate(message.key);
+      setDeleteNote(result.ok ? "" : result.error || "Could not delete. Please try again.");
+      if (result.ok) router.refresh();
+    });
+  };
   const [version, setVersion] = useState(0);
   const open = (value) => { setEditing(value); setVersion(v => v + 1); };
   return <div className="space-y-4">
@@ -23,10 +34,10 @@ export default function Templates({ messages, catalog, catalogReady }) {
       <div className="mt-3 flex flex-wrap gap-2">
         <button className="btn-secondary" onClick={() => open(message)}>Edit</button>
         <button className="btn-secondary" onClick={() => open({...message, key: undefined, title: `${message.title} copy`, campaign: "", active: false})}>Duplicate</button>
-        <button className="btn-secondary" disabled aria-describedby="template-delete-note">Delete (coming soon)</button>
+        <button className="btn-secondary" disabled={deleting} onClick={() => remove(message)}>Delete</button>
       </div>
     </Card>)}
-    <p id="template-delete-note" className="text-sm text-muted">Deleting templates is coming soon. You can turn off a template in Edit.</p>
+    {deleteNote && <p role="alert" className="text-sm">{deleteNote}</p>}
   </div>;
 }
 

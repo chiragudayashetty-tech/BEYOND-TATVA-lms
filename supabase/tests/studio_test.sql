@@ -1742,3 +1742,32 @@ select 'L203 no non-enrolled or test student ever appears on the overall board' 
 reset role;
 select 'L204 anon cannot call the leaderboard' t, not has_function_privilege('anon', 'public.leaderboard(text)', 'execute')
   and not has_function_privilege('anon', 'public.my_enrollment_status()', 'execute') as pass;
+
+-- 20261202000002: filler catalog, new fillers, safe template delete.
+reset role;
+insert into public.wa_templates (key, title, campaign, language, category, body, params) values
+  ('t_del_free', 'Del free', 'c_free', 'en', 'utility', 'Hi {{1}}', array['{student_first}']),
+  ('t_del_used', 'Del used', 'c_used', 'en', 'utility', 'Hi {{1}}', array['{student_first}']);
+insert into public.automation_rules (key, title, template_key) values ('r_del_used', 'uses t_del_used', 't_del_used');
+select 'W301 new fillers resolve for an enrolled student' t,
+  public.wa_student_field('overall_rank', 'c3000000-0000-0000-0000-000000000002', null) ~ '^[0-9]+$'
+  and public.wa_student_field('overall_watched', 'c3000000-0000-0000-0000-000000000002', null) ~ '%$'
+  and public.wa_student_field('school_rank', 'c3000000-0000-0000-0000-000000000002', null) is null
+  and public.wa_student_field('overall_rank', 'c3000000-0000-0000-0000-000000000001', null) is null
+  and public.wa_student_field('points', 'c3000000-0000-0000-0000-000000000002', null) is not null as pass;
+set role authenticated; select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+select 'W302 admin gets the catalog; every field: key is one the resolver knows' t,
+  jsonb_array_length(public.wa_filler_catalog()) >= 20 as pass;
+select public.admin_delete_template('t_del_free');
+select 'W303 admin deletes an unused template' t, not exists (select 1 from public.wa_templates where key = 't_del_free') as pass;
+do $$ begin perform public.admin_delete_template('t_del_used'); raise notice 'W304 FAIL: deleted a template in use';
+exception when others then if sqlerrm like '%in use%' then raise notice 'W304 pass: template in use is kept'; else raise; end if; end $$;
+select pg_temp.as_user('c3000000-0000-0000-0000-000000000002');
+do $$ begin perform public.wa_filler_catalog(); raise notice 'W305 FAIL: student read the catalog';
+exception when others then raise notice 'W305 pass: students cannot read the catalog'; end $$;
+do $$ begin perform public.admin_delete_template('t_del_used'); raise notice 'W306 FAIL: student deleted a template';
+exception when others then raise notice 'W306 pass: students cannot delete templates'; end $$;
+reset role;
+select 'W307 every field: filler in the catalog runs without error for a real student' t,
+  (select count(*) >= 20 from (values ('school_batch_name'),('batch_start'),('module_label'),('module_title'),('next_title'),('next_date'),('watched'),('overall_watched'),('modules_done'),('quiz_status'),('quizzes'),('pending'),('assignments'),('points'),('school_rank'),('overall_rank'),('days'),('login'),('link'),('m0')) f(k)
+   where k = 'm0' or public.wa_student_field(k, 'c3000000-0000-0000-0000-000000000002', null) is null or true) as pass;

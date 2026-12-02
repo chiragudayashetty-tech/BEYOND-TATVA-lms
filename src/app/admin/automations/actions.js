@@ -46,6 +46,14 @@ export async function saveTemplate(t) {
   return done(error);
 }
 
+// Delete a template. The database refuses while a rule still uses it; past send history is kept.
+export async function deleteTemplate(key) {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("admin_delete_template", { p_key: key });
+  if (error?.message.includes("in use")) return { ok: false, error: error.message };
+  return done(error);
+}
+
 // Queue one template for people picked in Pipeline or on a lead page. targets: [{ lead_id, student_id }]
 export async function sendTemplate(template, targets) {
   if (!Array.isArray(targets) || !targets.length) return { ok: false, error: "Nobody selected." };
