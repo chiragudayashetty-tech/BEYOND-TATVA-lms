@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ArrowLeft, Trash2 } from "lucide-react";
 import Shell from "@/components/shell/Shell";
 import { Card, Empty, PageTitle } from "@/components/ui";
-import { createClient } from "@/lib/supabase/server";
+import { requireAdmin } from "@/lib/supabase/server";
 import { RestoreLeadButton } from "../LeadActions";
 
 export const metadata = { title: "Trash · Pipeline · Studio · Beyond Tatva" };
@@ -11,7 +11,7 @@ const date = (t) => new Date(t).toLocaleString("en-IN", { day: "numeric", month:
 const daysLeft = (t) => Math.max(0, 30 - Math.floor((Date.now() - new Date(t).getTime()) / 86_400_000));
 
 export default async function LeadTrashPage() {
-  const supabase = await createClient();
+  const { supabase } = await requireAdmin();
   const { data, error } = await supabase.rpc("admin_lead_trash");
   const rows = data ?? [];
   return (

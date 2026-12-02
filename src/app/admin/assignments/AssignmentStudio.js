@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useState, useTransition } from "react";
+import { useActionState, useState } from "react";
 import { ChevronDown, ClipboardCheck, ExternalLink, FileText, Plus, RotateCcw, Trash2 } from "lucide-react";
 import FormStatus from "@/components/FormStatus";
 import { Badge, Card, Empty } from "@/components/ui";
 import { deleteAssignment, gradeSubmission, saveAssignment } from "../actions";
+import { DeleteButton } from "../StudioAction";
 
 const toIstInput = (iso) => (iso ? new Date(new Date(iso).getTime() + 330 * 60000).toISOString().slice(0, 16) : "");
 const when = (t) => new Date(t).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
@@ -16,7 +17,6 @@ function AssignmentForm({ chapterId, a, onDone }) {
     if (r.ok && !a) onDone?.();
     return r;
   }, null);
-  const [deleting, startDelete] = useTransition();
   return (
     <form action={action} className="grid gap-3 rounded-xl border border-border bg-surface p-3 sm:grid-cols-2">
       <input type="hidden" name="chapter" value={chapterId} />
@@ -37,8 +37,7 @@ function AssignmentForm({ chapterId, a, onDone }) {
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="published" defaultChecked={a?.published ?? false} className="h-4 w-4 accent-[var(--primary)]" /> Published</label>
         <button disabled={pending} className="btn-primary px-3 py-2">{pending ? "Saving…" : a ? "Save" : "Add assignment"}</button>
         {a && (
-          <button type="button" disabled={deleting} onClick={() => confirm("Delete this assignment and all submissions for it?") && startDelete(() => deleteAssignment(a.id))}
-            className="btn-ghost px-3 py-2 text-danger"><Trash2 className="h-4 w-4" /> Delete</button>
+          <DeleteButton label="this assignment" action={(typed) => deleteAssignment(a.id, typed)}><Trash2 className="h-4 w-4" /> Delete</DeleteButton>
         )}
         <FormStatus state={state} />
       </div>

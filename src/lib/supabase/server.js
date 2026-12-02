@@ -83,10 +83,21 @@ async function realSession() {
   return { user, profile, hasAccess };
 }
 
+// Studio's real admin check: the database's is_admin() (email still on the Studio list and confirmed),
+// not only the "admin" label on the profile, which stays when someone is taken off the list. Cached per request.
+const isStudioAdmin = cache(async () => {
+  if (PREVIEW) return true;
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("is_admin");
+  return data === true;
+});
+
 // For pages that belong to some roles only. Admins can open everything.
+// Studio pages (roles = ["admin"]) also need is_admin(); it runs side by side with the session load.
 export async function requireRole(roles) {
-  const { redirect } = await import("next/navigation");
-  const session = await getSession();
+  const { redirect, notFound } = await import("next/navigation");
+  const studioOnly = roles.length === 1 && roles[0] === "admin";
+  const [session, studioOk] = await Promise.all([getSession(), studioOnly ? isStudioAdmin() : true]);
   if (!session.user) redirect("/login");
   if (!session.profile) {
     // Come back to the page they asked for (e.g. /unlock or a lesson) once their account is set up.
@@ -96,6 +107,8 @@ export async function requireRole(roles) {
     redirect(back ? `/onboarding?next=${encodeURIComponent(back)}` : "/onboarding");
   }
   if (!roles.includes(session.profile.role) && session.profile.role !== "admin") redirect(homeFor(session.profile.role));
+  // Labelled admin but no longer on the Studio list: no Studio (and no redirect loop back to /admin).
+  if (studioOnly && !studioOk) notFound();
   // Two-step login for Studio admins: off until REQUIRE_ADMIN_MFA=1 (postponed 2026-11-14, see docs/PROJECT.md).
   if (process.env.REQUIRE_ADMIN_MFA === "1" && session.profile.role === "admin" && session.user.id !== "preview" && session.user.aal !== "aal2") {
     const { headers } = await import("next/headers");
@@ -103,6 +116,31 @@ export async function requireRole(roles) {
     redirect(`/mfa?next=${encodeURIComponent(back)}`);
   }
   return session;
+}
+
+// First line of every Studio page: the caller must be a Studio admin before any data is read.
+// Returns the session and its Supabase client (reads still go through RLS as that admin).
+export async function requireAdmin() {
+  const session = await requireRole(["admin"]);
+  return { ...session, supabase: await createClient() };
+}
+
+// Studio pages whose reads are all RLS-protected: run the admin check and the reads side by side, so the
+// check adds no extra round trip. A non-admin is redirected before anything renders. Pages that use the
+// service role or call an outside service must `await requireAdmin()` first instead.
+export async function adminPage(load) {
+  const supabase = await createClient();
+  const [session, data] = await Promise.all([requireAdmin(), load(supabase)]);
+  return { ...session, ...data };
+}
+
+// Server actions are public endpoints (anyone can POST to them), so every Studio action asks this first.
+// Returns the caller's Supabase client when they are a Studio admin, else null.
+export async function studioClient() {
+  if (PREVIEW) return null; // local preview has no real session: nothing can be saved
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("is_admin");
+  return data === true ? supabase : null;
 }
 
 export const homeFor = (role) => ({ student: "/browse", teacher: "/teacher", admin: "/admin" })[role] ?? "/onboarding";

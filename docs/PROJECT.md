@@ -1,6 +1,6 @@
 # Beyond Tatva LMS: project status
 
-_Maintained by Claude (lead). Last updated: 2026-11-15. If this file and the code disagree, the code on `main` wins: tell Claude._
+_Maintained by Claude (lead). Last updated: 2026-12-02. If this file and the code disagree, the code on `main` wins: tell Claude._
 
 AI course for Grades 8–10 in Udupi. **Payments happen only in this LMS** (Razorpay on `/unlock`, live). The website
 (beyondtatva.in, separate repo `BEYOND-TATVA-web`) markets and sends people here; it takes no money. Students sign in, watch weekly modules, take quizzes and
@@ -272,3 +272,26 @@ Codex tasks that need a table, an API route or auth changes: stop and hand back 
 
 ## Class competition (2026-11-25)
 Migration `20261125000001_class_section_race` applied live 25 Nov after "apply" (recorded as `class_section_race`; do not apply again). Optional `profiles.section` (A-F), `school_races` window, `school_race()` returns leading class names only. SVVN: 26 Nov 08:00 to 28 Nov 08:00 IST. Password sign-up limit is 150/hour, 300/day per IP while a race is on.
+
+## Studio hardening + module analytics (2026-12-02, branch `claude/jolly-newton-m6s5xw`)
+Migration `20261202000001_studio_hardening_module_analytics` (**not applied yet: needs Chirag's "apply"**; tests H901–H911, R901–R914).
+- **Admin check:** every Studio page, server action and the Pipeline CSV export now asks the database `is_admin()` first
+  (`requireAdmin` / `adminPage` / `studioClient` in `src/lib/supabase/server.js`). Before, pages trusted `profiles.role`,
+  so someone removed from `studio_admins` still saw Today (all leads) and student login emails via the service role.
+- **School keys:** `redeem_access_key` returns `{ok, course}` / `{ok:false, error}` and counts wrong/used keys per account
+  (10/hour, 30/day, table `key_redeem_misses`); keys could be guessed before. Callers: `/unlock`, sign-up chat.
+- **Safe deletes:** deleting a module / lesson / quiz / assignment that students have data on asks for its exact name
+  (`admin_content_usage`, checked on the server). PDF/newsletter delete and "Give access" ask first; Give access never
+  overwrites a paid/key access. Approve, End race, Revoke teacher, Give access now show errors (`src/app/admin/StudioAction.js`).
+- **No silent 1,000-row cut:** Pipeline + CSV use `admin_pipeline_all` (JSON); People, keys (no 500 cap), notes,
+  enrollments, reconcile, quiz results page through all rows (`src/lib/fetch-all.js`). One formula-safe CSV writer (`src/lib/csv.js`).
+- **Quiz counts** skip test/duplicate accounts (`admin_quiz_stats`); quiz results mark them "Test account".
+- **Analytics → Modules** (`/admin/analytics/modules`, `/[id]`): per module who can open it, started / watching /
+  finished / stopped (no activity in that module for 3/7/14 days) / not started, with names and %; per lesson drop-off;
+  quiz (passed, tried, not tried + names), assignments (handed in, marked, not handed in + names), PDFs (opened by whom,
+  opens, downloads). CSV per filter. "Started" = really played part of a lesson. SQL: `module_progress` (internal),
+  `admin_module_overview`, `admin_module_report`, `admin_funnel`. Overview counts in SQL (no whole-table loads); per-lesson
+  "Module watching" card moved to the module page; Needs a nudge shows the student's current module.
+- **Speed** (Sentry, 14 days: Studio home p50 2.2 s, Pipeline p95 11 s): admin check runs beside the page reads,
+  `getStudioCourse` (no admin progress, no session wait), student page 3 → 1 round trips, Studio home links prefetch only
+  on intent, saves refresh Studio pages only (content saves still refresh everything).

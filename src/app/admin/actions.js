@@ -2,12 +2,15 @@
 
 import { revalidatePath, updateTag } from "next/cache";
 import { COURSE_TAG } from "@/lib/data";
-import { createClient } from "@/lib/supabase/server";
+import { studioClient } from "@/lib/supabase/server";
 import { COURSE_ID } from "@/lib/catalog";
 import { VIDEO_HELP, parseVideo } from "@/lib/video";
 import { fetchPayment, razorpayKeys, refundPayment, refundPlan } from "@/lib/razorpay";
 
-// Admin writes. Row-level security rejects every one of these unless the caller is an admin.
+// Studio writes. Every action is a public endpoint (anyone can POST to it), so each one first checks that
+// the caller is a Studio admin (studioClient → is_admin()); RLS and the admin_* functions check again.
+
+const NOT_ADMIN = { ok: false, error: "Only a Studio admin can do this. Sign in with your Studio account." };
 
 const str = (fd, k) => {
   const v = fd.get(k);
@@ -20,16 +23,66 @@ const num = (fd, k) => {
 // <input type="datetime-local"> gives local IST wall time without a zone.
 const istToIso = (v) => (v ? new Date(`${v}:00+05:30`).toISOString() : null);
 
-async function run(fn) {
-  const supabase = await createClient();
-  const { error } = await fn(supabase);
-  if (error?.message.includes("courses_list_price_range")) return { ok: false, error: "The original price must be at least the price (or leave it empty)." };
-  if (error?.message.includes("courses_price_range") || error?.message.includes("price_inr")) return { ok: false, error: "Price must be between ₹1 and ₹1,00,000." };
-  if (error) return { ok: false, error: error.message.includes("row-level security") ? "Only an admin can do this. Sign in with your admin account." : error.message };
-  updateTag(COURSE_TAG); // course content is cached across requests (lib/data.js)
-  revalidatePath("/", "layout");
+const friendly = (message) => {
+  if (message.includes("courses_list_price_range")) return "The original price must be at least the price (or leave it empty).";
+  if (message.includes("courses_price_range") || message.includes("price_inr")) return "Price must be between ₹1 and ₹1,00,000.";
+  if (message.includes("row-level security") || message === "Admins only") return NOT_ADMIN.error;
+  return message;
+};
+
+// After a save. content: course content changed, so the cached catalog and every page (students' too)
+// refresh; otherwise only Studio pages do, and the rest of the site keeps its cache.
+function refresh({ content = false, path = "/admin" } = {}) {
+  if (content) {
+    updateTag(COURSE_TAG); // course content is cached across requests (lib/data.js)
+    revalidatePath("/", "layout");
+  } else {
+    revalidatePath(path, "layout");
+  }
+}
+
+async function apply(supabase, fn, opts) {
+  const { error } = (await fn(supabase)) ?? {};
+  if (error) return { ok: false, error: friendly(error.message) };
+  refresh(opts);
   return { ok: true };
 }
+
+// Runs fn(supabase) for a Studio admin.
+async function run(fn, opts) {
+  const supabase = await studioClient();
+  return supabase ? apply(supabase, fn, opts) : NOT_ADMIN;
+}
+
+// Calls one database function for a Studio admin and hands back its answer.
+async function rpc(fn, args, path = "/admin") {
+  const supabase = await studioClient();
+  if (!supabase) return NOT_ADMIN;
+  const { data, error } = await supabase.rpc(fn, args);
+  if (error) return { ok: false, error: friendly(error.message) };
+  revalidatePath(path, "layout");
+  return { ok: true, data };
+}
+
+// Deleting a module, lesson, quiz or assignment also deletes every student's progress, quiz tries or
+// hand-ins on it. When students have data there, the exact name must be typed (`typed`) to go ahead.
+async function deleteChecked(kind, id, typed, del, opts) {
+  const supabase = await studioClient();
+  if (!supabase) return NOT_ADMIN;
+  const { data: usage, error } = await supabase.rpc("admin_content_usage", { p_kind: kind, p_id: id });
+  if (error) return { ok: false, error: friendly(error.message) };
+  if (!usage) return { ok: false, error: "Already deleted. Refresh the page." };
+  if (usage.students > 0 && String(typed ?? "").trim() !== usage.title.trim()) {
+    const what = { module: "progress, quiz tries and hand-ins", lesson: "watch progress", quiz: "quiz tries and AI points", assignment: "hand-ins and marks" }[kind];
+    return {
+      ok: false, needsName: true, name: usage.title,
+      error: `${usage.students} student${usage.students === 1 ? " has" : "s have"} ${what} here. Deleting removes them for good (unpublish instead to just hide it). To delete, type the exact name: ${usage.title}`,
+    };
+  }
+  return apply(supabase, del, opts);
+}
+
+// ── Content ─────────────────────────────────────────────────────────────────
 
 export async function saveCourse(_, fd) {
   return run((s) => s.from("courses").update({
@@ -39,7 +92,7 @@ export async function saveCourse(_, fd) {
     price_inr: num(fd, "price") || null, // empty or 0 is rejected by the database
     list_price_inr: num(fd, "list_price") || null,
     hero_url: str(fd, "hero"),
-  }).eq("id", COURSE_ID));
+  }).eq("id", COURSE_ID), { content: true });
 }
 
 // Price only (Studio home → Pricing). The website and both checkouts read it via /api/price.
@@ -48,7 +101,7 @@ export async function savePrice(_, fd) {
   const list = num(fd, "list_price") || null;
   if (!price || price < 1) return { ok: false, error: "Price must be between ₹1 and ₹1,00,000." };
   if (list && list < price) return { ok: false, error: "The original price must be at least the price (or leave it empty)." };
-  return run((s) => s.from("courses").update({ price_inr: price, list_price_inr: list }).eq("id", COURSE_ID));
+  return run((s) => s.from("courses").update({ price_inr: price, list_price_inr: list }).eq("id", COURSE_ID), { content: true });
 }
 
 export async function saveModule(_, fd) {
@@ -67,11 +120,11 @@ export async function saveModule(_, fd) {
     if (id) return s.from("chapters").update(row).eq("id", id);
     const { data: last } = await s.from("chapters").select("position").eq("course_id", COURSE_ID).order("position", { ascending: false }).limit(1).maybeSingle();
     return s.from("chapters").insert({ ...row, course_id: COURSE_ID, position: (last?.position ?? -1) + 1 });
-  });
+  }, { content: true });
 }
 
-export async function deleteModule(id) {
-  return run((s) => s.from("chapters").delete().eq("id", id));
+export async function deleteModule(id, typed) {
+  return deleteChecked("module", id, typed, (s) => s.from("chapters").delete().eq("id", id), { content: true });
 }
 
 export async function saveLesson(_, fd) {
@@ -94,12 +147,14 @@ export async function saveLesson(_, fd) {
     }
     if (video) return s.from("lesson_media").upsert({ lesson_id: lessonId, video_url: video });
     return s.from("lesson_media").delete().eq("lesson_id", lessonId);
-  });
+  }, { content: true });
 }
 
-export async function deleteLesson(id) {
-  return run((s) => s.from("lessons").delete().eq("id", id));
+export async function deleteLesson(id, typed) {
+  return deleteChecked("lesson", id, typed, (s) => s.from("lessons").delete().eq("id", id), { content: true });
 }
+
+// ── Schools, classes, people ────────────────────────────────────────────────
 
 export async function createSchool(_, fd) {
   const name = str(fd, "name");
@@ -115,8 +170,15 @@ export async function createClass(_, fd) {
   return run((s) => s.from("classes").insert(row));
 }
 
+// Free full access from Studio. Never overwrites access the student already has (a payment or a key keeps
+// its own record, which refunds rely on).
 export async function grantAccess(studentId) {
-  return run((s) => s.from("course_access").upsert({ student_id: studentId, course_id: COURSE_ID, source: "admin" }));
+  if (!studentId) return { ok: false, error: "Pick a student." };
+  const res = await run((s) => s.from("course_access").upsert(
+    { student_id: studentId, course_id: COURSE_ID, source: "admin" },
+    { onConflict: "student_id,course_id", ignoreDuplicates: true },
+  ));
+  return res.ok ? { ok: true, message: "Full course access given." } : res;
 }
 
 // Moves every course a duplicate account has (paid, key or admin) to the student's real account.
@@ -124,10 +186,11 @@ export async function moveAccess(_, fd) {
   const from = str(fd, "from");
   const to = str(fd, "to");
   if (!from || !to) return { ok: false, error: "Pick both accounts." };
+  if (from === to) return { ok: false, error: "Pick two different accounts." };
   return run((s) => s.rpc("admin_move_access", { p_from: from, p_to: to }));
 }
 
-// ── Enrollments (payments happen on the website) ────────────────────────────
+// ── Enrollments (payments happen on /unlock and /pay) ───────────────────────
 
 const statusText = { claimed: "Unlocked on the student's account.", pending: "Saved. It unlocks when the student signs in with that email or phone.",
   duplicate: "That reference was already recorded.", already_claimed: "That reference was already recorded and unlocked.", already_revoked: "That reference was refunded earlier." };
@@ -137,23 +200,21 @@ export async function addEnrollment(_, fd) {
   const phone = str(fd, "phone");
   if (!email && !phone) return { ok: false, error: "Enter the student's email or the parent's phone." };
   const rupees = num(fd, "amount");
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("admin_record_purchase", {
+  const res = await rpc("admin_record_purchase", {
     p_email: email, p_phone: phone, p_student_name: str(fd, "student"), p_parent_name: str(fd, "parent"),
     p_amount_paise: rupees ? Math.round(rupees * 100) : null, p_reference: str(fd, "reference"),
   });
-  if (error) return { ok: false, error: error.message };
-  revalidatePath("/", "layout");
-  return { ok: true, message: statusText[data] ?? "Saved." };
+  return res.ok ? { ok: true, message: statusText[res.data] ?? "Saved." } : res;
 }
 
 // Website payments (reference = Razorpay payment id): send the full amount back through Razorpay, then
 // remove access. Manual entries (UPI, cash, school): only remove access; the money goes back outside the app.
 export async function revokeEnrollment(reference) {
-  if (typeof reference === "string" && reference.startsWith("pay_")) {
-    const supabase = await createClient();
-    const { data: admin } = await supabase.rpc("is_admin");
-    if (admin !== true) return { ok: false, error: "Only an admin can do this. Sign in with your admin account." };
+  if (typeof reference !== "string" || !reference) return { ok: false, error: "Nothing selected." };
+  const supabase = await studioClient();
+  if (!supabase) return NOT_ADMIN;
+  const revoke = (s) => s.rpc("admin_revoke_purchase", { p_reference: reference });
+  if (reference.startsWith("pay_")) {
     const keys = razorpayKeys();
     if (!keys) return { ok: false, error: "Razorpay keys are not set, so no refund was made." };
     const got = await fetchPayment(keys, reference).catch(() => null);
@@ -164,31 +225,33 @@ export async function revokeEnrollment(reference) {
       const r = await refundPayment(keys, reference, plan.amount, { reason: "Refunded from Studio" }).catch(() => null);
       if (!r?.ok) return { ok: false, error: `Razorpay refused the refund: ${r?.data?.error?.description ?? "no reply"}. Access was not removed.` };
     }
-    const res = await run((s) => s.rpc("admin_revoke_purchase", { p_reference: reference }));
+    const res = await apply(supabase, revoke);
     if (!res.ok) return { ...res, error: `Money was refunded, but removing access failed: ${res.error}` };
     return { ok: true, message: plan.action === "refund" ? `Refunded ₹${(plan.amount / 100).toLocaleString("en-IN")} and removed access.` : "Already refunded in Razorpay. Access removed." };
   }
-  return run((s) => s.rpc("admin_revoke_purchase", { p_reference: reference }));
+  const res = await apply(supabase, revoke);
+  return res.ok ? { ok: true, message: "Access removed." } : res;
 }
 
 export async function assignEnrollment(_, fd) {
   const purchase = str(fd, "purchase");
   const student = str(fd, "student");
   if (!purchase || !student) return { ok: false, error: "Pick a student." };
-  return run((s) => s.rpc("admin_assign_purchase", { p_purchase: purchase, p_student: student }));
+  const res = await run((s) => s.rpc("admin_assign_purchase", { p_purchase: purchase, p_student: student }));
+  return res.ok ? { ok: true, message: "Unlocked." } : res;
 }
 
 // Student data rights (DPDP): export everything we hold, or delete the account and its uploads.
 export async function exportStudent(studentId) {
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("admin_export_student", { p_student: studentId });
-  return error ? { ok: false, error: error.message } : { ok: true, data };
+  const res = await rpc("admin_export_student", { p_student: studentId });
+  return res.ok ? { ok: true, data: res.data } : res;
 }
 
 export async function deleteStudent(studentId, confirmName) {
-  const supabase = await createClient();
+  const supabase = await studioClient();
+  if (!supabase) return NOT_ADMIN;
   const { data: files, error } = await supabase.rpc("admin_delete_student", { p_student: studentId, p_confirm_name: confirmName });
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: friendly(error.message) };
   let filesNote = "";
   // Every file in the student's own folder (not only the ones still attached: an upload that was never handed in
   // stays there too). Payment proofs are payment records and are kept.
@@ -216,18 +279,20 @@ export async function deleteStudent(studentId, confirmName) {
   } catch (e) {
     filesNote = ` Uploaded files were not all removed (${e?.message || "storage error"}); remove the folder ${studentId}/ in Supabase Storage.`;
   }
-  revalidatePath("/", "layout");
+  revalidatePath("/admin", "layout");
   return { ok: true, message: `Deleted.${filesNote}` };
 }
 
 // Teachers: revoke or restore access (ends course access and student visibility).
 export async function setTeacherRevoked(teacherId, revoked) {
-  return run((s) => s.rpc("admin_set_teacher_revoked", { p_teacher: teacherId, p_revoked: revoked }));
+  const res = await run((s) => s.rpc("admin_set_teacher_revoked", { p_teacher: teacherId, p_revoked: revoked }));
+  return res.ok ? { ok: true, message: revoked ? "Teacher access removed." : "Teacher access restored." } : res;
 }
 
 // Parent-phone match (unverified): Studio confirms the suggested student.
 export async function approveSuggestion(purchaseId) {
-  return run((s) => s.rpc("admin_approve_suggestion", { p_purchase: purchaseId }));
+  const res = await run((s) => s.rpc("admin_approve_suggestion", { p_purchase: purchaseId }));
+  return res.ok ? { ok: true, message: "Unlocked." } : res;
 }
 
 // ── Quizzes ─────────────────────────────────────────────────────────────────
@@ -249,8 +314,8 @@ export async function resetQuizTries(quizId, studentId) {
   return run((s) => s.rpc("admin_reset_quiz_attempts", { p_quiz: quizId, p_student: studentId }));
 }
 
-export async function deleteQuiz(id) {
-  return run((s) => s.from("quizzes").delete().eq("id", id));
+export async function deleteQuiz(id, typed) {
+  return deleteChecked("quiz", id, typed, (s) => s.from("quizzes").delete().eq("id", id));
 }
 
 export async function saveQuestion(_, fd) {
@@ -291,8 +356,8 @@ export async function saveAssignment(_, fd) {
   return run((s) => (id ? s.from("assignments").update(row).eq("id", id) : s.from("assignments").insert(row)));
 }
 
-export async function deleteAssignment(id) {
-  return run((s) => s.from("assignments").delete().eq("id", id));
+export async function deleteAssignment(id, typed) {
+  return deleteChecked("assignment", id, typed, (s) => s.from("assignments").delete().eq("id", id));
 }
 
 export async function gradeSubmission(_, fd) {
@@ -302,14 +367,14 @@ export async function gradeSubmission(_, fd) {
   }));
 }
 
-// Leads. Deleting a lead also removes every other lead with the same phone and its CRM notes.
+// ── Leads ───────────────────────────────────────────────────────────────────
+// Deleting a lead also removes every other lead with the same phone and its CRM notes.
 // Deleted leads go to a trash for 30 days (Pipeline → Trash) and can be restored with their notes.
 async function leadRpc(fn, args, label) {
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc(fn, args);
-  if (error) return { ok: false, error: error.message };
-  revalidatePath("/admin/pipeline", "layout");
-  return { ok: true, message: `${label}: ${data ?? 0} lead${data === 1 ? "" : "s"} moved to the trash (restore within 30 days).` };
+  const res = await rpc(fn, args, "/admin/pipeline");
+  if (!res.ok) return res;
+  const n = res.data ?? 0;
+  return { ok: true, message: `${label}: ${n} lead${n === 1 ? "" : "s"} moved to the trash (restore within 30 days).` };
 }
 export async function deleteLeads(ids) {
   if (!Array.isArray(ids) || ids.length === 0) return { ok: false, error: "Nothing selected." };
@@ -325,10 +390,11 @@ export async function dedupeLeads() {
 // Merge other leads into one: the kept lead fills its empty fields from them and takes their notes.
 export async function mergeLeads(keepId, mergeIds) {
   if (!keepId || !Array.isArray(mergeIds) || mergeIds.length === 0) return { ok: false, error: "Nothing to merge." };
-  const supabase = await createClient();
+  const supabase = await studioClient();
+  if (!supabase) return NOT_ADMIN;
   for (const id of mergeIds) {
     const { error } = await supabase.rpc("admin_merge_leads", { p_keep: keepId, p_merge: id });
-    if (error) return { ok: false, error: error.message };
+    if (error) return { ok: false, error: friendly(error.message) };
   }
   revalidatePath("/admin/pipeline", "layout");
   return { ok: true, message: `Merged ${mergeIds.length} lead${mergeIds.length === 1 ? "" : "s"} into this one.` };
@@ -337,50 +403,31 @@ export async function mergeLeads(keepId, mergeIds) {
 // Same child, two leads (name match, different phone): "Same child" merges into keepId; no keepId = different children.
 export async function resolveNameDuplicate(leadId, keepId = null) {
   if (!leadId) return { ok: false, error: "Nothing selected." };
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("admin_resolve_name_duplicate", { p_lead: leadId, p_keep: keepId });
-  if (error) return { ok: false, error: error.message };
-  revalidatePath("/admin/pipeline", "layout");
-  return { ok: true, message: data === "merged" ? "Merged. The sheet updates within an hour." : "Kept as a separate child." };
+  const res = await rpc("admin_resolve_name_duplicate", { p_lead: leadId, p_keep: keepId }, "/admin/pipeline");
+  return res.ok ? { ok: true, message: res.data === "merged" ? "Merged. The sheet updates within an hour." : "Kept as a separate child." } : res;
 }
 
 export async function restoreLead(id) {
-  const supabase = await createClient();
-  const { error } = await supabase.rpc("admin_restore_lead", { p_id: id });
-  if (error) return { ok: false, error: error.message };
-  revalidatePath("/admin/pipeline", "layout");
-  return { ok: true, message: "Restored." };
+  const res = await rpc("admin_restore_lead", { p_id: id }, "/admin/pipeline");
+  return res.ok ? { ok: true, message: "Restored." } : res;
 }
 
 // Offline leads (typed in or pasted).
 export async function addLead(_, fd) {
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("admin_add_lead", {
+  const res = await rpc("admin_add_lead", {
     p_phone: str(fd, "phone"), p_source: str(fd, "source") ?? "manual",
     p_parent_name: str(fd, "parent_name"), p_student_name: str(fd, "student_name"),
     p_grade: num(fd, "grade") || null, p_school_name: str(fd, "school_name"), p_note: str(fd, "note"), p_course: COURSE_ID,
-  });
-  if (error) return { ok: false, error: error.message };
-  revalidatePath("/admin/pipeline", "layout");
-  return { ok: true, message: data === "saved" ? "Lead added." : "That phone is already a lead from this source." };
+  }, "/admin/pipeline");
+  return res.ok ? { ok: true, message: res.data === "saved" ? "Lead added." : "That phone is already a lead from this source." } : res;
 }
 export async function importLeads(rows, source) {
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("admin_import_leads", { p_rows: rows, p_source: source || "import", p_course: COURSE_ID });
-  if (error) return { ok: false, error: error.message };
-  revalidatePath("/admin/pipeline", "layout");
-  return { ok: true, data };
+  return rpc("admin_import_leads", { p_rows: rows, p_source: source || "import", p_course: COURSE_ID }, "/admin/pipeline");
 }
 
 // ── School outreach (outreach_schools; the School Outreach sheet syncs the same rows) ──
 
-async function outreach(fn) {
-  const supabase = await createClient();
-  const { error } = await fn(supabase);
-  if (error) return { ok: false, error: error.message.includes("row-level security") ? "Only an admin can do this. Sign in with your admin account." : error.message };
-  revalidatePath("/admin/outreach");
-  return { ok: true };
-}
+const outreach = (fn) => run(fn, { path: "/admin" });
 const outreachFields = (fd) => ({
   name: str(fd, "name"),
   area: str(fd, "area"),
@@ -430,26 +477,24 @@ export async function logContact(_, fd) {
     const logged = await logOutreach(id, channel === "visit" ? "visit" : "call", channel === "whatsapp" ? `WhatsApp${note ? `: ${note}` : ""}` : note);
     if (!logged.ok) return logged;
     const changes = Object.fromEntries(Object.entries(fields).filter(([, v]) => v));
-    const saved = Object.keys(changes).length ? await outreach((s) => s.from("outreach_schools").update(changes).eq("id", id)) : logged;
-    if (!saved.ok) return saved;
+    if (Object.keys(changes).length) {
+      const saved = await outreach((s) => s.from("outreach_schools").update(changes).eq("id", id));
+      if (!saved.ok) return saved;
+    }
   } else {
-    const supabase = await createClient();
-    const { error } = await supabase.rpc("admin_log_lead_contact", {
+    const res = await rpc("admin_log_lead_contact", {
       p_lead: id, p_channel: channel, p_note: note, p_status: fields.status, p_next_step: fields.next_step, p_next_date: fields.next_date,
       p_do_not_contact: fd.get("do_not_contact") === "on" ? true : null,
     });
-    if (error) return { ok: false, error: error.message === "Admins only" ? "Only an admin can do this." : error.message };
+    if (!res.ok) return res;
   }
-  revalidatePath("/admin/today");
   return { ok: true, message: "Saved. The Google Sheet updates within 5 minutes." };
 }
 
 // Forgot password on a phone account (until WhatsApp reset codes): Studio makes a temporary password and
 // reads it out / sends it to the parent. Students only; never another admin or a teacher.
 export async function resetStudentPassword(studentId) {
-  const supabase = await createClient();
-  const { data: isAdmin } = await supabase.rpc("is_admin");
-  if (!isAdmin) return { ok: false, error: "Only an admin can do this. Sign in with your admin account." };
+  if (!(await studioClient())) return NOT_ADMIN;
   const { createAdminClient } = await import("@/lib/supabase/admin");
   const { tempPassword } = await import("@/lib/password-accounts");
   const admin = createAdminClient();
@@ -477,7 +522,8 @@ export async function startRace(_, fd) {
 }
 
 export async function endRace(schoolId) {
-  return run((s) => s.rpc("admin_end_race", { p_school: schoolId }));
+  const res = await run((s) => s.rpc("admin_end_race", { p_school: schoolId }));
+  return res.ok ? { ok: true, message: "Race ended." } : res;
 }
 
 // Mark / unmark a student as a test account (admin_set_test). Test accounts sit on Pipeline → Test accounts

@@ -4,6 +4,7 @@ import { useActionState, useState, useTransition } from "react";
 import { ExternalLink, Plus, Undo2, UserCheck } from "lucide-react";
 import FormStatus from "@/components/FormStatus";
 import { addEnrollment, approveSuggestion, assignEnrollment, revokeEnrollment } from "../actions";
+import { ActionButton } from "../StudioAction";
 
 export function AddEnrollment() {
   const [state, action, pending] = useActionState(addEnrollment, null);
@@ -55,10 +56,11 @@ export function RevokeButton({ reference, amountPaise }) {
 }
 
 export function ApproveButton({ purchaseId, studentName }) {
-  const [pending, start] = useTransition();
   return (
-    <button disabled={pending} onClick={() => confirm(`Unlock the course for ${studentName}? Only the parent's phone matched, so check with the family first.`) && start(() => approveSuggestion(purchaseId))}
-      className="btn-primary px-3 py-1 text-xs"><UserCheck className="h-3.5 w-3.5" /> {pending ? "Unlocking…" : `Approve ${studentName}`}</button>
+    <ActionButton action={approveSuggestion} args={[purchaseId]} busy="Unlocking…" className="btn-primary px-3 py-1 text-xs"
+      confirm={`Unlock the course for ${studentName}? Only the parent's phone matched, so check with the family first.`}>
+      <UserCheck className="h-3.5 w-3.5" /> Approve {studentName}
+    </ActionButton>
   );
 }
 

@@ -1,7 +1,8 @@
 import Shell from "@/components/shell/Shell";
 import { PageTitle } from "@/components/ui";
-import { getCourse } from "@/lib/data";
-import { createClient } from "@/lib/supabase/server";
+import { getStudioCourse } from "@/lib/data";
+import { fetchAll } from "@/lib/fetch-all";
+import { adminPage } from "@/lib/supabase/server";
 import MoreNotice from "../MoreNotice";
 import AssignmentStudio from "./AssignmentStudio";
 
@@ -9,12 +10,15 @@ export const metadata = { title: "Assignments · Studio · Beyond Tatva" };
 
 export default async function AssignmentsPage({ searchParams }) {
   const show = Math.min(Math.max(Number((await searchParams)?.show) || 300, 300), 5000);
-  const [course, supabase] = await Promise.all([getCourse(), createClient()]);
-  const [{ data: assignments }, { data: subs }, { data: students }] = await Promise.all([
-    supabase.from("assignments").select("*").order("position").order("created_at"),
-    supabase.from("assignment_submissions").select("*").order("updated_at", { ascending: false }).limit(show + 1),
-    supabase.from("profiles").select("id, full_name, grade").eq("role", "student"),
-  ]);
+  const { supabase, course, assignments, subs, students } = await adminPage(async (supabase) => {
+    const [course, { data: assignments }, { data: subs }, { data: students }] = await Promise.all([
+      getStudioCourse(),
+      supabase.from("assignments").select("*").order("position").order("created_at"),
+      supabase.from("assignment_submissions").select("*").order("updated_at", { ascending: false }).limit(show + 1),
+      fetchAll((a, b) => supabase.from("profiles").select("id, full_name, grade").eq("role", "student").order("id").range(a, b)),
+    ]);
+    return { supabase, course, assignments, subs: subs ?? [], students };
+  });
   const more = (subs ?? []).length > show;
   if (more) subs.length = show;
   // Photos/PDFs live in a private bucket; Studio gets short-lived links to open them.

@@ -38,9 +38,10 @@ export default function UnlockView({ price, listPrice, hasAccess, preview, pay }
       setOk(true);
       return router.refresh();
     }
-    const { error } = await createClient().rpc("redeem_access_key", { p_code: code });
+    // { ok, course } or { ok: false, error }; only "too many wrong keys" comes back as an error.
+    const { data, error } = await createClient().rpc("redeem_access_key", { p_code: code });
     setBusy(false);
-    if (error) return setError(error.message);
+    if (error || !data?.ok) return setError(error?.message ?? data?.error ?? "That key didn't work. Check it and try again.");
     setOk(true);
     router.refresh();
   }

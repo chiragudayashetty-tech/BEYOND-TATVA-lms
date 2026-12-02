@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { Download, Upload } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { downloadCsv } from "@/lib/csv";
 
 function parseLine(line) {
   const values = []; let value = "", quoted = false;
@@ -54,11 +55,8 @@ export default function RosterUpload({ schools, courseId, preview = false }) {
     setRows([]); // stop a second tap creating the same keys again
   }
 
-  function download() {
-    const csv = ["Student name,Class,Access key", ...result.map((row) => [row.name, row.class, row.code].map((cell) => `"${String(cell ?? "").replaceAll('"', '""')}"`).join(","))].join("\n");
-    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-    const link = Object.assign(document.createElement("a"), { href: url, download: "school-student-keys.csv" }); link.click(); URL.revokeObjectURL(url);
-  }
+  // Names come from the school's list: downloadCsv neutralises anything a spreadsheet would run as a formula.
+  const download = () => downloadCsv("school-student-keys.csv", [["Student name", "Class", "Access key"], ...result.map((row) => [row.name, row.class, row.code])]);
 
   return <section className="mt-5 space-y-3 border-t border-border pt-5">
     <h3 className="font-semibold">Upload class list</h3>

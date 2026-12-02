@@ -6,10 +6,10 @@ import { ChartLine, ChevronDown, Plus, Trash2, X } from "lucide-react";
 import FormStatus from "@/components/FormStatus";
 import { Badge } from "@/components/ui";
 import { deleteQuestion, deleteQuiz, saveQuestion, saveQuiz } from "../actions";
+import { DeleteButton } from "../StudioAction";
 
 function QuizSettings({ module: m, quiz }) {
   const [state, action, pending] = useActionState(saveQuiz, null);
-  const [deleting, startDelete] = useTransition();
   return (
     <form action={action} className="grid gap-3 sm:grid-cols-[1fr_110px_110px]">
       <input type="hidden" name="chapter" value={m.id} />
@@ -20,8 +20,7 @@ function QuizSettings({ module: m, quiz }) {
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="published" defaultChecked={quiz?.published ?? false} className="h-4 w-4 accent-[var(--primary)]" /> Published (students can take it)</label>
         <button disabled={pending} className="btn-primary px-3 py-2">{pending ? "Saving…" : quiz ? "Save quiz" : "Create quiz"}</button>
         {quiz && (
-          <button type="button" disabled={deleting} onClick={() => confirm("Delete this quiz, its questions and every student's attempts?") && startDelete(() => deleteQuiz(quiz.id))}
-            className="btn-ghost px-3 py-2 text-danger"><Trash2 className="h-4 w-4" /> Delete quiz</button>
+          <DeleteButton label="this quiz and its questions" action={(typed) => deleteQuiz(quiz.id, typed)}><Trash2 className="h-4 w-4" /> Delete quiz</DeleteButton>
         )}
         <FormStatus state={state} />
       </div>
@@ -67,7 +66,7 @@ function QuestionForm({ quizId, question, position, onDone }) {
       <div className="flex flex-wrap items-center gap-2">
         <button disabled={pending} className="btn-primary px-3 py-2">{pending ? "Saving…" : question ? "Save question" : "Add question"}</button>
         {question && (
-          <button type="button" disabled={deleting} onClick={() => confirm("Delete this question?") && startDelete(() => deleteQuestion(question.id))}
+          <button type="button" disabled={deleting} onClick={() => confirm("Delete this question? If students already took this quiz, their saved answers will no longer line up with the questions in Review results.") && startDelete(() => deleteQuestion(question.id))}
             className="btn-ghost px-3 py-2 text-danger"><Trash2 className="h-4 w-4" /> Delete</button>
         )}
         <FormStatus state={state} />

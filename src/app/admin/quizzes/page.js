@@ -1,30 +1,27 @@
 import Shell from "@/components/shell/Shell";
 import { PageTitle } from "@/components/ui";
-import { getCourse } from "@/lib/data";
-import { createClient } from "@/lib/supabase/server";
+import { getStudioCourse } from "@/lib/data";
+import { adminPage } from "@/lib/supabase/server";
 import QuizEditor from "./QuizEditor";
 
 export const metadata = { title: "Quizzes · Studio · Beyond Tatva" };
 
 export default async function QuizzesPage() {
-  const [course, supabase] = await Promise.all([getCourse(), createClient()]);
-  const [{ data: quizzes }, { data: attempts }] = await Promise.all([
-    supabase.from("quizzes").select("id, chapter_id, title, pass_percent, xp, published"),
-    supabase.from("quiz_attempts").select("quiz_id, student_id, passed"),
-  ]);
-  // Answers are only readable through the Studio function, never the table.
-  const questions = Object.fromEntries(await Promise.all((quizzes ?? []).map(async (q) => {
-    const { data } = await supabase.rpc("studio_quiz_questions", { p_quiz: q.id });
-    return [q.id, data ?? []];
-  })));
-  const stats = {};
-  for (const a of attempts ?? []) {
-    const s = (stats[a.quiz_id] ??= { attempts: 0, students: new Set(), passed: new Set() });
-    s.attempts += 1;
-    s.students.add(a.student_id);
-    if (a.passed) s.passed.add(a.student_id);
-  }
-  const summary = Object.fromEntries(Object.entries(stats).map(([k, v]) => [k, { attempts: v.attempts, students: v.students.size, passed: v.passed.size }]));
+  const { course, quizzes, questions, summary } = await adminPage(async (supabase) => {
+    // Counts come ready from the database (real students only: no test or duplicate accounts), instead of
+    // loading every quiz attempt into the page.
+    const [course, { data: quizzes }, { data: summary }] = await Promise.all([
+      getStudioCourse(),
+      supabase.from("quizzes").select("id, chapter_id, title, pass_percent, xp, published"),
+      supabase.rpc("admin_quiz_stats"),
+    ]);
+    // Answers are only readable through the Studio function, never the table.
+    const questions = Object.fromEntries(await Promise.all((quizzes ?? []).map(async (q) => {
+      const { data } = await supabase.rpc("studio_quiz_questions", { p_quiz: q.id });
+      return [q.id, data ?? []];
+    })));
+    return { course, quizzes, questions, summary: summary ?? {} };
+  });
 
   return (
     <Shell roles={["admin"]}>

@@ -36,6 +36,7 @@ export default function ResourceManager({ chapterId, files = [] }) {
   }
 
   async function remove(f) {
+    if (!confirm(`Delete "${f.title}"? Students lose the file and its open counts in Analytics go too.`)) return;
     setError("");
     const supabase = createClient();
     const { error: rowErr } = await supabase.from("module_resources").delete().eq("id", f.id);

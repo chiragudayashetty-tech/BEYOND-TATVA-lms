@@ -3,7 +3,8 @@ import PersonLink from "../PersonLink";
 import { UserCheck } from "lucide-react";
 import Shell from "@/components/shell/Shell";
 import { Badge, Card, Empty, PageTitle } from "@/components/ui";
-import { createClient } from "@/lib/supabase/server";
+import { adminPage } from "@/lib/supabase/server";
+import { fetchAll } from "@/lib/fetch-all";
 import { AddEnrollment, ApproveButton, AssignForm, RevokeButton } from "./EnrollmentForms";
 import Coupons from "./Coupons";
 import MoreNotice from "../MoreNotice";
@@ -17,12 +18,14 @@ const date = (t) => new Date(t).toLocaleDateString("en-IN", { day: "numeric", mo
 
 export default async function EnrollmentsPage({ searchParams }) {
   const show = Math.min(Math.max(Number((await searchParams)?.show) || 500, 500), 5000);
-  const supabase = await createClient();
-  const [{ data: rows }, { data: students }, { data: coupons }] = await Promise.all([
-    supabase.from("purchases").select("*").order("created_at", { ascending: false }).limit(show + 1),
-    supabase.from("profiles").select("id, full_name, guardian_phone").eq("role", "student").order("full_name"),
-    supabase.from("coupons").select("id, code, price_inr, valid_from, valid_until, active").order("created_at", { ascending: false }).limit(20),
-  ]);
+  const { rows, students, coupons } = await adminPage(async (supabase) => {
+    const [{ data: rows }, { data: students }, { data: coupons }] = await Promise.all([
+      supabase.from("purchases").select("*").order("created_at", { ascending: false }).limit(show + 1),
+      fetchAll((a, b) => supabase.from("profiles").select("id, full_name, guardian_phone").eq("role", "student").order("full_name").order("id").range(a, b)),
+      supabase.from("coupons").select("id, code, price_inr, valid_from, valid_until, active").order("created_at", { ascending: false }).limit(20),
+    ]);
+    return { rows, students, coupons };
+  });
   const name = Object.fromEntries((students ?? []).map((s) => [s.id, s.full_name]));
   const phone = Object.fromEntries((students ?? []).map((s) => [s.id, s.guardian_phone]));
   const more = (rows ?? []).length > show;

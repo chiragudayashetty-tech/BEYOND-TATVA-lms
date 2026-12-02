@@ -3,7 +3,7 @@ import { ArrowLeft, Users } from "lucide-react";
 import Shell from "@/components/shell/Shell";
 import { Badge, Card, Empty, PageTitle } from "@/components/ui";
 import { COURSE_ID } from "@/lib/catalog";
-import { createClient } from "@/lib/supabase/server";
+import { requireAdmin } from "@/lib/supabase/server";
 import PersonLink from "../../PersonLink";
 import { DedupeButton, DeleteLeadButton, MergeIntoButton, NameDuplicateButtons } from "../LeadActions";
 
@@ -12,7 +12,7 @@ export const metadata = { title: "Duplicates · Studio · Beyond Tatva" };
 const date = (t) => new Date(t).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
 
 export default async function DuplicatesPage() {
-  const supabase = await createClient();
+  const { supabase } = await requireAdmin();
   const { data, error } = await supabase.rpc("admin_duplicates", { p_course: COURSE_ID });
   // Same name, different phone: held out of the Leads Tracker until someone decides (not until the migration is applied).
   const { data: held } = await supabase.rpc("admin_name_duplicates", { p_course: COURSE_ID });
