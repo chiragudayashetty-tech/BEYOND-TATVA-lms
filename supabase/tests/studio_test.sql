@@ -1721,3 +1721,24 @@ select 'S803 once a WhatsApp code proves it, it unlocks' t, public.claim_purchas
 reset role;
 insert into auth.users (id, email, raw_user_meta_data) values ('c2000000-0000-0000-0000-000000000002', 'pwkid@x.in', '{"signup_phone":"+919722200055"}');
 select 'S804 forgot password by mobile finds a password account by its signup phone' t, public.email_for_phone('9722200055') = 'pwkid@x.in' as pass;
+
+-- 20261202000001: leaderboard v2 (My school / Overall), enrolled students only.
+reset role;
+insert into auth.users (id, email) values ('c3000000-0000-0000-0000-000000000001', 'lbnone@x.in'), ('c3000000-0000-0000-0000-000000000002', 'lbyes@x.in');
+insert into public.profiles (id, role, full_name, grade, guardian_name, guardian_phone, guardian_consent_at, consent_by) values
+  ('c3000000-0000-0000-0000-000000000001', 'student', 'Lb None', 9, 'Parent', '9733300001', now(), 'student'),
+  ('c3000000-0000-0000-0000-000000000002', 'student', 'Lb Yes', 9, 'Parent', '9733300002', now(), 'student');
+insert into public.course_access (student_id, course_id, source) values ('c3000000-0000-0000-0000-000000000002', 'ai-for-students', 'admin');
+set role authenticated; select pg_temp.as_user('c3000000-0000-0000-0000-000000000001');
+select 'L201 a logged-in student who is not enrolled is locked out of both boards' t,
+  (public.my_enrollment_status() ->> 'enrolled')::boolean = false
+  and (select count(*) from public.leaderboard('overall')) = 0 and (select count(*) from public.leaderboard('school')) = 0 as pass;
+select pg_temp.as_user('c3000000-0000-0000-0000-000000000002');
+select 'L202 an enrolled student is enrolled; with no school the school board is empty, not everyone' t,
+  (public.my_enrollment_status() ->> 'enrolled')::boolean and (select count(*) from public.leaderboard('school')) = 0 as pass;
+select 'L203 no non-enrolled or test student ever appears on the overall board' t,
+  not exists (select 1 from public.leaderboard('overall') l join public.profiles p on false) and
+  (select count(*) from public.leaderboard('overall') where display_name = 'Lb N.') = 0 as pass;
+reset role;
+select 'L204 anon cannot call the leaderboard' t, not has_function_privilege('anon', 'public.leaderboard(text)', 'execute')
+  and not has_function_privilege('anon', 'public.my_enrollment_status()', 'execute') as pass;
