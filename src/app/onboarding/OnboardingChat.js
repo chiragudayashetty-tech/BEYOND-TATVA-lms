@@ -198,8 +198,8 @@ export default function OnboardingChat({ defaultName, next, signedInAs, loginPho
     if (!teacher) {
       await supabase.rpc("claim_purchases"); // paid on /pay or the website before signing up? unlock now
       if (a.key) {
-        const { error: keyError } = await supabase.rpc("redeem_access_key", { p_code: a.key });
-        if (keyError) to = "/unlock"; // wrong key: they can retype it in the key box there
+        const { data: key, error: keyError } = await supabase.rpc("redeem_access_key", { p_code: a.key });
+        if (keyError || !key?.ok) to = "/unlock"; // wrong key: they can retype it in the key box there
       }
       try {
         const tags = JSON.parse(localStorage.getItem("bt_signup_source") ?? "null");

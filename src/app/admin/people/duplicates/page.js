@@ -1,12 +1,13 @@
 import Shell from "@/components/shell/Shell";
 import { Empty, PageTitle } from "@/components/ui";
-import { createClient } from "@/lib/supabase/server";
+import { requireAdmin } from "@/lib/supabase/server";
 import DuplicateGroups from "./DuplicateGroups";
 
 export const metadata = { title: "Duplicate accounts · Studio · Beyond Tatva" };
 
 export default async function DuplicateReviewPage() {
-  const { data, error } = await (await createClient()).rpc("admin_duplicate_candidates");
+  const { supabase } = await requireAdmin();
+  const { data, error } = await supabase.rpc("admin_duplicate_candidates");
   const groups = Array.isArray(data) ? data : [];
 
   return (

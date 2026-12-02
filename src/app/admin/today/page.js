@@ -4,7 +4,7 @@ import Shell from "@/components/shell/Shell";
 import { Badge, Card, Empty, PageTitle, StatCard } from "@/components/ui";
 import { COURSE_ID } from "@/lib/catalog";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createClient, isPreview, requireRole } from "@/lib/supabase/server";
+import { isPreview, requireAdmin } from "@/lib/supabase/server";
 import { statusTone } from "@/lib/outreach";
 import { addDays, due, staleSheets, groupByTab, isDueNow, istToday, leadsToFollow, schoolsToFollow, shortDate, telLink, waLink } from "@/lib/today";
 import ContactActions from "./ContactActions";
@@ -34,13 +34,10 @@ async function loadLeads() {
 export default async function TodayPage({ searchParams }) {
   const pick = String((await searchParams)?.school ?? "").trim();
   const sameSchool = (x) => !pick || String(x ?? "").trim().toLowerCase() === pick.toLowerCase();
-  if (!isPreview) {
-    const { profile } = await requireRole(["admin"]);
-    if (profile?.role !== "admin") return null;
-  }
+  // Leads are read with the service role (sheet_snapshot), so the real admin check (is_admin) comes first.
+  const { supabase } = await requireAdmin();
   const today = istToday();
   const weekAgo = `${addDays(today, -7)}T00:00:00+05:30`; // the last 7 days, IST
-  const supabase = await createClient();
   const [{ data: schoolRows }, { count: paidWeek }, { leads: leadRows, error: leadError }, { data: health }] = await Promise.all([
     supabase.from("outreach_schools").select("id, name, area, contact, phone, status, after_status, next_step, next_date, history, calls, visits"),
     supabase.from("purchases").select("id", { count: "exact", head: true }).in("status", ["pending", "claimed"]).gte("created_at", weekAgo),

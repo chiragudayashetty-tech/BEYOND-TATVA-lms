@@ -6,7 +6,8 @@ import { COURSE_ID } from "@/lib/catalog";
 import { STAGES, STALL_HOURS } from "@/lib/pipeline";
 import { OUTCOMES, applyFilters, classSections, facets, filterQuery, groupBySchool, parseFilters, schoolOf, sortRows } from "@/lib/crm";
 import { todayIST } from "@/lib/outreach";
-import { createClient } from "@/lib/supabase/server";
+import { adminPage } from "@/lib/supabase/server";
+import { fetchAll } from "@/lib/fetch-all";
 import { NotesButton } from "./CrmNotes";
 import { ClearLeadsButton, DeleteLeadButton, TestAccountButton } from "./LeadActions";
 import AddLeads from "./AddLeads";
@@ -40,13 +41,16 @@ export default async function PipelinePage({ searchParams }) {
   const today = todayIST();
   const view = viewParam === "schools" ? "schools" : "parents";
   const stage = STAGES.find((s) => String(s.id) === stageParam)?.id ?? null;
-  const supabase = await createClient();
-  const [{ data: raw, error }, { data: notes }, { data: templates }, { data: waiting }] = await Promise.all([
-    supabase.rpc("admin_pipeline", { p_course: COURSE_ID, p_stall_hours: STALL_HOURS }),
-    supabase.from("crm_notes").select("*").order("created_at", { ascending: false }),
-    supabase.from("wa_templates").select("key, title, language, category, params, body, active").order("key"),
-    supabase.from("purchases").select("phone, created_at").eq("status", "pending").eq("course_id", COURSE_ID),
-  ]);
+  // admin_pipeline_all = every row as one JSON value (no 1,000-row cut); notes are read in full too.
+  const { raw, error, notes, templates, waiting } = await adminPage(async (supabase) => {
+    const [{ data: raw, error }, { data: notes }, { data: templates }, { data: waiting }] = await Promise.all([
+      supabase.rpc("admin_pipeline_all", { p_course: COURSE_ID, p_stall_hours: STALL_HOURS }),
+      fetchAll((a, b) => supabase.from("crm_notes").select("*").order("created_at", { ascending: false }).order("id").range(a, b)),
+      supabase.from("wa_templates").select("key, title, language, category, params, body, active").order("key"),
+      supabase.from("purchases").select("phone, created_at").eq("status", "pending").eq("course_id", COURSE_ID),
+    ]);
+    return { raw, error, notes, templates, waiting };
+  });
   // Paid (e.g. on /pay) but not signed in yet: the payment waits on their phone and gives no access, so
   // admin_pipeline still says "Lead". Show them as Bought with a "Paid · not signed in yet" note to follow up.
   const ten = (p) => String(p || "").replace(/\D/g, "").slice(-10);

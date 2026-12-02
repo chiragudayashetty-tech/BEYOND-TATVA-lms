@@ -2,11 +2,12 @@
 
 import { parseVideo, tracksProgress } from "@/lib/video";
 
-import { useActionState, useState, useTransition } from "react";
+import { useActionState, useState } from "react";
 import { CalendarClock, ChevronDown, CircleCheck, Film, Gift, Plus, Save, Trash2, Video } from "lucide-react";
 import { Badge } from "@/components/ui";
 import { deleteLesson, deleteModule, saveCourse, saveLesson, saveModule } from "../actions";
 import ResourceManager from "./ResourceManager";
+import { DeleteButton } from "../StudioAction";
 
 // "2026-11-01T12:30:00Z" → "2026-11-01T18:00" (IST wall time for datetime-local inputs)
 const toIstInput = (iso) => {
@@ -59,7 +60,6 @@ function LessonForm({ lesson, chapterId, video, onDone }) {
     if (r.ok && !lesson) onDone?.();
     return r;
   }, null);
-  const [deleting, startDelete] = useTransition();
   const [link, setLink] = useState(video ?? "");
   const kind = parseVideo(link);
   const kindName = { file: "Video file", youtube: "YouTube", drive: "Google Drive", vimeo: "Vimeo", bunny: "Bunny Stream" }[kind?.kind];
@@ -84,8 +84,7 @@ function LessonForm({ lesson, chapterId, video, onDone }) {
       <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
         <button disabled={pending} className="btn-primary px-3 py-2">{pending ? "Saving…" : lesson ? "Save lesson" : "Add lesson"}</button>
         {lesson && (
-          <button type="button" disabled={deleting} onClick={() => confirm(`Delete "${lesson.title}"? Student progress on it will be removed.`) && startDelete(() => deleteLesson(lesson.id))}
-            className="btn-ghost px-3 py-2 text-danger"><Trash2 className="h-4 w-4" /> Delete</button>
+          <DeleteButton label={`the lesson "${lesson.title}"`} action={(typed) => deleteLesson(lesson.id, typed)}><Trash2 className="h-4 w-4" /> Delete</DeleteButton>
         )}
         <Status state={state} />
       </div>
@@ -96,7 +95,6 @@ function LessonForm({ lesson, chapterId, video, onDone }) {
 function ModuleEditor({ m, videos, files, open, onToggle }) {
   const [state, action, pending] = useActionState(saveModule, null);
   const [adding, setAdding] = useState(false);
-  const [deleting, startDelete] = useTransition();
   const withVideo = m.lessons.filter((l) => videos[l.id]).length;
 
   return (
@@ -134,8 +132,7 @@ function ModuleEditor({ m, videos, files, open, onToggle }) {
             </label>
             <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
               <button disabled={pending} className="btn-primary px-3 py-2"><Save className="h-4 w-4" /> {pending ? "Saving…" : "Save module"}</button>
-              <button type="button" disabled={deleting} onClick={() => confirm(`Delete Module ${m.n} and all ${m.lessons.length} of its lessons?`) && startDelete(() => deleteModule(m.id))}
-                className="btn-ghost px-3 py-2 text-danger"><Trash2 className="h-4 w-4" /> Delete module</button>
+              <DeleteButton label={`Module ${m.n} and all ${m.lessons.length} of its lessons`} action={(typed) => deleteModule(m.id, typed)}><Trash2 className="h-4 w-4" /> Delete module</DeleteButton>
               <Status state={state} />
             </div>
           </form>

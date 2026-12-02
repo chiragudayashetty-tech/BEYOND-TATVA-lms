@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { Activity, Bug, Globe, IndianRupee, Users } from "lucide-react";
 import Shell from "@/components/shell/Shell";
+import AnalyticsNav, { RangePills } from "../AnalyticsNav";
 import { Badge, Bars, Card, Empty, PageTitle, StatCard } from "@/components/ui";
 import { monitoringReady, posthogSummary, sentrySummary } from "@/lib/monitoring";
+import { requireAdmin } from "@/lib/supabase/server";
 
 // Studio → Analytics → Live tracking: PostHog (visitors, funnel, pages, speed, frustration) and Sentry (errors,
 // uptime, cron) in one page, so nobody has to open those sites. Server-rendered; data is at most 5 minutes old.
@@ -28,15 +30,17 @@ const vitalTone = (v, good, poor) => (v == null ? "neutral" : v <= good ? "succe
 export default async function LiveTrackingPage({ searchParams }) {
   const params = await searchParams;
   const days = [1, 7, 30, 90].includes(Number(params?.days)) ? Number(params.days) : 7;
+  // PostHog and Sentry are called with secret keys: only after the admin check.
+  await requireAdmin();
   const ready = monitoringReady();
   const [ph, se] = await Promise.all([posthogSummary(days), sentrySummary()]);
   const daily = (ph?.daily ?? []).slice(-14);
 
   return <Shell roles={["admin"]}>
     <PageTitle title="Live tracking" subtitle="Website and LMS visitors, the student funnel, speed, errors and uptime. Updates every 5 minutes.">
-      <div className="flex min-h-11 items-center gap-1 rounded-xl border border-border p-1" aria-label="Date range">{[1, 7, 30, 90].map((d) => <Link key={d} href={`/admin/analytics/live?days=${d}`} aria-current={days === d ? "page" : undefined} className={`inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-medium ${days === d ? "bg-primary-soft text-primary" : "text-muted hover:bg-surface-2"}`}>{d === 1 ? "Today" : `${d} days`}</Link>)}</div>
+      <RangePills value={days} options={[1, 7, 30, 90]} href={(d) => `/admin/analytics/live?days=${d}`} format={(d) => (d === 1 ? "Today" : `${d} days`)} />
     </PageTitle>
-    <nav className="mb-5 flex flex-wrap gap-2"><Link className="btn-secondary" href="/admin/analytics">Overview</Link><Link className="btn-secondary" href="/admin/analytics/students">Students</Link><Link className="btn-secondary" href="/admin/analytics/schools">Schools</Link><Link className="btn-primary" href="/admin/analytics/live">Live tracking</Link></nav>
+    <AnalyticsNav active="live" />
 
     {(!ready.posthog || !ready.sentry) && <p role="status" className="mb-4 rounded-xl bg-warning-soft p-3 text-sm text-warning">
       Not connected yet: {[!ready.posthog && "PostHog (add POSTHOG_PERSONAL_API_KEY in Vercel)", !ready.sentry && "Sentry (add SENTRY_READ_TOKEN in Vercel)"].filter(Boolean).join(" and ")}.

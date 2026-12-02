@@ -2,7 +2,7 @@ import Link from "next/link";
 import { School } from "lucide-react";
 import Shell from "@/components/shell/Shell";
 import { Badge, Card, Empty, PageTitle, StatCard } from "@/components/ui";
-import { createClient } from "@/lib/supabase/server";
+import { requireAdmin } from "@/lib/supabase/server";
 import { AFTER_STATUSES, OUTREACH_STATUSES, isOpen, normalStatus, statusTone, todayIST } from "@/lib/outreach";
 import { leadOutcome } from "@/lib/crm";
 import { OutreachForm, OutreachRow } from "./OutreachForms";
@@ -13,7 +13,7 @@ const fmt = (d) => new Date(`${d}T00:00:00+05:30`).toLocaleDateString("en-IN", {
 
 export default async function OutreachPage({ searchParams }) {
   const { status: filter, after } = await searchParams;
-  const supabase = await createClient();
+  const { supabase } = await requireAdmin();
   const [{ data, error }, { data: leadRows }] = await Promise.all([
     supabase.from("outreach_schools")
       .select("id, name, area, contact, phone, status, after_status, calls, visits, history, next_step, next_date, notes, updated_at")

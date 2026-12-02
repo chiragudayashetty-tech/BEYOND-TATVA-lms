@@ -39,6 +39,7 @@ export default function NewsletterManager({ issues = [], defaultDate }) {
   }
 
   async function remove(n) {
+    if (!confirm(`Delete the newsletter "${n.title}"? Students can no longer open it.`)) return;
     setError("");
     const supabase = createClient();
     const { error: rowErr } = await supabase.from("newsletters").delete().eq("id", n.id);

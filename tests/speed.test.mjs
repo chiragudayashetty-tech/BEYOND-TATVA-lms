@@ -40,8 +40,31 @@ test("every nav icon exists in NavLinks (no silent fallback circles)", async () 
   }
 });
 
-test("reconciliation CSV neutralises spreadsheet formulas", () => {
-  assert.match(src("app/admin/reconcile/reconcile-controls.js"), /\^\[=\+\\-@/);
+test("every Studio CSV download goes through the one formula-safe writer", () => {
+  assert.match(src("lib/csv.js"), /\^\[=@\\t\\r\\n\]/);
+  for (const f of ["app/admin/reconcile/reconcile-controls.js", "app/admin/analytics/StudentTable.js", "app/admin/KeyGenerator.js", "app/admin/access/RosterUpload.js"]) {
+    assert.match(src(f), /import \{ downloadCsv \} from "@\/lib\/csv"/, f);
+  }
+  assert.match(src("lib/pipeline.js"), /csvCell/);
+});
+
+test("every Studio page checks the real admin role (is_admin) before showing data", async () => {
+  const { readdirSync, statSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const { fileURLToPath } = await import("node:url");
+  const walk = (d) => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : [p]; });
+  const pages = walk(fileURLToPath(new URL("../src/app/admin", import.meta.url))).filter((p) => /[\\/](page|route)\.js$/.test(p) && !/[\\/]crm[\\/]/.test(p));
+  assert.ok(pages.length >= 20);
+  for (const f of pages) assert.match(readFileSync(f, "utf8"), /requireAdmin\(|adminPage\(|studioClient\(/, f);
+  assert.match(src("lib/supabase/server.js"), /rpc\("is_admin"\)/);
+});
+
+test("Studio server actions ask is_admin first and never use the plain session client", () => {
+  for (const f of ["app/admin/actions.js", "app/admin/automations/actions.js"]) {
+    const code = src(f);
+    assert.match(code, /studioClient/, f);
+    assert.doesNotMatch(code, /\bcreateClient\b/, f);
+  }
 });
 
 test("progress and answers are written only through checked functions (M2)", () => {

@@ -402,15 +402,15 @@ create temp table b_codes as select r.student_name, k.code from public.school_ro
 grant select on b_codes to authenticated;
 set role authenticated; select pg_temp.as_user('66666666-6666-6666-6666-666666666666');
 select 'B6 redeeming a roster key links the row and joins the class' t,
-  public.redeem_access_key((select code from b_codes where student_name = 'Asha')) = 'ai-for-students' as pass;
+  public.redeem_access_key((select code from b_codes where student_name = 'Asha')) ->> 'course' = 'ai-for-students' as pass;
 reset role;
 select 'B6b roster row linked, child in Grade 8 A' t,
   (select redeemed_by from public.school_rosters where student_name = 'Asha') = '66666666-6666-6666-6666-666666666666'
   and exists (select 1 from public.enrollments e join public.classes c on c.id = e.class_id
               where e.student_id = '66666666-6666-6666-6666-666666666666' and c.name = 'Grade 8 A') as pass;
 set role authenticated; select pg_temp.as_user('77777777-7777-7777-7777-777777777777');
-do $$ begin perform public.redeem_access_key((select code from b_codes where student_name = 'Asha')); raise exception 'B7 FAIL';
-exception when others then if sqlerrm like 'B7%' then raise; end if; raise notice 'B7 pass: %', sqlerrm; end $$;
+select 'B7 a key used by someone else is refused (answer, not an error, so the try is counted)' t,
+  public.redeem_access_key((select code from b_codes where student_name = 'Asha')) = '{"ok": false, "error": "That key has already been used"}'::jsonb as pass;
 reset role;
 
 -- ── Learning log and dashboard stats ─────────────────────────────────────────
@@ -1722,6 +1722,159 @@ reset role;
 insert into auth.users (id, email, raw_user_meta_data) values ('c2000000-0000-0000-0000-000000000002', 'pwkid@x.in', '{"signup_phone":"+919722200055"}');
 select 'S804 forgot password by mobile finds a password account by its signup phone' t, public.email_for_phone('9722200055') = 'pwkid@x.in' as pass;
 
+-- ── 20261202000002: Studio hardening (H9xx) and module analytics (R9xx) ─────
+reset role;
+insert into auth.users (id, email) values ('c3100000-0000-0000-0000-000000000001', 'guesser@x.in');
+insert into public.profiles (id, role, full_name, grade, guardian_name, guardian_phone, guardian_consent_at, consent_by)
+  values ('c3100000-0000-0000-0000-000000000001', 'student', 'Key Guesser', 9, 'Parent', '+919733300001', now(), 'student');
+insert into public.access_keys (code, course_id, label) values ('BT-H901-GOOD', 'ai-for-students', 'h9');
+set role authenticated; select pg_temp.as_user('c3100000-0000-0000-0000-000000000001');
+select 'H901 a wrong key is answered, not raised (so the try is counted)' t,
+  public.redeem_access_key('BT-0000-0000') = '{"ok": false, "error": "That key doesn''t exist. Check for typos."}'::jsonb as pass;
+reset role;
+select 'H902 the wrong try is counted for that account' t,
+  (select count(*) = 1 from public.key_redeem_misses where student_id = 'c3100000-0000-0000-0000-000000000001') as pass;
+set role authenticated; select pg_temp.as_user('c3100000-0000-0000-0000-000000000001');
+do $$ begin perform public.redeem_access_key('BT-0000-000' || g) from generate_series(1, 9) g; end $$;
+do $$ begin perform public.redeem_access_key('BT-H901-GOOD'); raise exception 'H903 FAIL';
+exception when others then if sqlerrm like 'H903%' then raise; end if; raise notice 'H903 pass: 10 wrong keys in an hour block even a right one (%)', sqlerrm; end $$;
+do $$ begin delete from public.key_redeem_misses; raise exception 'H904 FAIL';
+exception when insufficient_privilege then raise notice 'H904 pass: students cannot clear their count'; end $$;
+reset role;
+select 'H905 the right key stayed unused while blocked' t, (select redeemed_by is null from public.access_keys where code = 'BT-H901-GOOD') as pass;
+update public.key_redeem_misses set at = now() - interval '2 hours' where student_id = 'c3100000-0000-0000-0000-000000000001';
+set role authenticated; select pg_temp.as_user('c3100000-0000-0000-0000-000000000001');
+select 'H906 an hour later a right key works (any letter case)' t,
+  public.redeem_access_key(' bt-h901-good ') = '{"ok": true, "course": "ai-for-students"}'::jsonb as pass;
+select 'H906b and the course is open' t, public.has_course_access('ai-for-students') as pass;
+reset role;
+insert into public.key_redeem_misses (student_id, at)
+  select 'c3100000-0000-0000-0000-000000000001', now() - interval '5 hours' from generate_series(1, 20);
+set role authenticated; select pg_temp.as_user('c3100000-0000-0000-0000-000000000001');
+do $$ begin perform public.redeem_access_key('BT-0000-0000'); raise exception 'H907 FAIL';
+exception when others then if sqlerrm like 'H907%' then raise; end if; raise notice 'H907 pass: 30 wrong keys in a day block for the day (%)', sqlerrm; end $$;
+
+-- Students and anon cannot run any of the new Studio functions.
+do $$ declare n int := 0; begin
+  begin perform public.admin_pipeline_all('ai-for-students'); exception when others then n := n + 1; end;
+  begin perform public.admin_module_overview('ai-for-students'); exception when others then n := n + 1; end;
+  begin perform public.admin_module_report(pg_temp.chapter(0)); exception when others then n := n + 1; end;
+  begin perform public.admin_content_usage('module', pg_temp.chapter(0)); exception when others then n := n + 1; end;
+  begin perform public.admin_quiz_stats(); exception when others then n := n + 1; end;
+  begin perform public.admin_funnel('ai-for-students', now() - interval '1 day', now()); exception when others then n := n + 1; end;
+  if n <> 6 then raise exception 'H908 FAIL: % of 6 refused', n; end if;
+  raise notice 'H908 pass: students cannot call the new Studio functions';
+end $$;
+do $$ begin perform public.module_progress('ai-for-students', null, 7); raise exception 'H909 FAIL';
+exception when insufficient_privilege then raise notice 'H909 pass: module_progress is internal'; end $$;
+reset role; set role anon;
+do $$ begin perform public.admin_module_overview('ai-for-students'); raise exception 'H910 FAIL';
+exception when insufficient_privilege then raise notice 'H910 pass: anon cannot run Studio functions'; end $$;
+reset role; set role authenticated; select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+select 'H911 admin_pipeline_all has every admin_pipeline row (no 1,000-row cut)' t,
+  jsonb_array_length(public.admin_pipeline_all('ai-for-students')) = (select count(*) from public.admin_pipeline('ai-for-students', 24)) as pass;
+
+-- Module analytics fixtures: course mod-test. M0 free (2 lessons), M1 paid (1 lesson), M2 coming soon.
+-- Asha finished everything, Bindu is watching, Chetan stopped 10 days ago, Diya never opened it, Esha opened
+-- a lesson without playing it; Tester (test account) and Twin (duplicate of Asha) must never count.
+reset role;
+insert into public.courses (id, title) values ('mod-test', 'Module Course');
+insert into public.chapters (course_id, title, position, release_at, is_free) values
+  ('mod-test', 'Start here', 0, now() - interval '30 days', true),
+  ('mod-test', 'Paid one', 1, now() - interval '1 day', false),
+  ('mod-test', 'Later', 2, '2099-01-01', false);
+create function pg_temp.mch(pos int) returns uuid language sql as $$ select id from public.chapters where course_id = 'mod-test' and position = pos $$;
+insert into public.lessons (course_id, chapter_id, title, position, minutes) values
+  ('mod-test', pg_temp.mch(0), 'R L1', 1, 10), ('mod-test', pg_temp.mch(0), 'R L2', 2, 10), ('mod-test', pg_temp.mch(1), 'R P1', 1, 10);
+create function pg_temp.mls(t text) returns uuid language sql as $$ select id from public.lessons where course_id = 'mod-test' and title = t $$;
+insert into auth.users (id, email) values
+  ('c4000000-0000-0000-0000-00000000000a', 'ra@x.in'), ('c4000000-0000-0000-0000-00000000000b', 'rb@x.in'),
+  ('c4000000-0000-0000-0000-00000000000c', 'rc@x.in'), ('c4000000-0000-0000-0000-00000000000d', 'rd@x.in'),
+  ('c4000000-0000-0000-0000-00000000000e', 're@x.in'), ('c4000000-0000-0000-0000-0000000000f1', 'rt@x.in'),
+  ('c4000000-0000-0000-0000-0000000000f2', 'rx@x.in');
+insert into public.profiles (id, role, full_name, grade, guardian_name, guardian_phone, guardian_consent_at, consent_by, created_at, is_test)
+  select v.id, 'student', v.n, 9, 'Parent', '+9197333000' || v.k, now(), 'student', '2020-01-01 10:00+00', v.t from (values
+    ('c4000000-0000-0000-0000-00000000000a'::uuid, 'R Asha', 11, false), ('c4000000-0000-0000-0000-00000000000b'::uuid, 'R Bindu', 12, false),
+    ('c4000000-0000-0000-0000-00000000000c'::uuid, 'R Chetan', 13, false), ('c4000000-0000-0000-0000-00000000000d'::uuid, 'R Diya', 14, false),
+    ('c4000000-0000-0000-0000-00000000000e'::uuid, 'R Esha', 15, false), ('c4000000-0000-0000-0000-0000000000f1'::uuid, 'R Tester', 16, true),
+    ('c4000000-0000-0000-0000-0000000000f2'::uuid, 'R Twin', 17, false)) v(id, n, k, t);
+update public.profiles set duplicate_of = 'c4000000-0000-0000-0000-00000000000a' where id = 'c4000000-0000-0000-0000-0000000000f2';
+insert into public.course_access (student_id, course_id, source) values
+  ('c4000000-0000-0000-0000-00000000000a', 'mod-test', 'admin'), ('c4000000-0000-0000-0000-0000000000f1', 'mod-test', 'admin');
+insert into public.lesson_progress (student_id, lesson_id, seconds_watched, completed_at, updated_at, watched_pct, seen, video_seconds) values
+  ('c4000000-0000-0000-0000-00000000000a', pg_temp.mls('R L1'), 600, now(), now(), 100, '{}', 600),
+  ('c4000000-0000-0000-0000-00000000000a', pg_temp.mls('R L2'), 600, now(), now(), 100, '{}', 600),
+  ('c4000000-0000-0000-0000-00000000000a', pg_temp.mls('R P1'), 600, now(), now(), 100, '{}', 600),
+  ('c4000000-0000-0000-0000-00000000000b', pg_temp.mls('R L1'), 30, null, now(), 50, '{0,1,2}', 600),
+  ('c4000000-0000-0000-0000-00000000000c', pg_temp.mls('R L1'), 180, null, now() - interval '10 days', 30, '{}', null),
+  ('c4000000-0000-0000-0000-00000000000e', pg_temp.mls('R L1'), 0, null, now(), 0, '{}', null),
+  ('c4000000-0000-0000-0000-0000000000f1', pg_temp.mls('R L1'), 600, now(), now(), 100, '{}', 600),
+  ('c4000000-0000-0000-0000-0000000000f2', pg_temp.mls('R L1'), 600, now(), now(), 100, '{}', 600);
+insert into public.quizzes (chapter_id, title, pass_percent, published) values (pg_temp.mch(0), 'R quiz', 60, true);
+insert into public.quiz_attempts (quiz_id, student_id, answers, score, total, passed)
+  select q.id, v.s, '{0,1}', v.sc, 2, v.sc = 2 from public.quizzes q, (values
+    ('c4000000-0000-0000-0000-00000000000a'::uuid, 1), ('c4000000-0000-0000-0000-00000000000a'::uuid, 2),
+    ('c4000000-0000-0000-0000-0000000000f1'::uuid, 2), ('c4000000-0000-0000-0000-0000000000f2'::uuid, 2)) v(s, sc)
+  where q.title = 'R quiz';
+insert into public.assignments (chapter_id, title, instructions, allow_text, allow_link, allow_files, max_marks, published)
+  values (pg_temp.mch(0), 'R task', 'Do it', true, false, false, 10, true);
+insert into public.assignment_submissions (assignment_id, student_id, text_answer, status, marks)
+  select id, 'c4000000-0000-0000-0000-00000000000a', 'done', 'graded', 8 from public.assignments where title = 'R task';
+insert into public.module_resources (chapter_id, title, file_path, mime, size_bytes)
+  values (pg_temp.mch(0), 'R notes', pg_temp.mch(0) || '/notes.pdf', 'application/pdf', 100);
+insert into public.resource_views (student_id, resource_id, opens, downloads)
+  select 'c4000000-0000-0000-0000-00000000000a', id, 3, 1 from public.module_resources where title = 'R notes';
+create temp table r_real as select count(*)::int n from public.profiles where role = 'student' and not is_test and duplicate_of is null;
+grant select on r_real to authenticated;
+
+set role authenticated; select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+create temp table r_over as select public.admin_module_overview('mod-test') v;
+create temp table r_rep as select public.admin_module_report(pg_temp.mch(0)) v;
+select 'R901 Module 0: every real student can open it; 3 started, 1 finished, 1 watching, 1 stopped' t,
+  (m ->> 'eligible')::int = (select n from r_real) and (m ->> 'started')::int = 3 and (m ->> 'finished')::int = 1
+  and (m ->> 'watching')::int = 1 and (m ->> 'stopped')::int = 1
+  and (m ->> 'not_started')::int = (select n from r_real) - 3 as pass
+  from r_over, jsonb_array_elements(v -> 'modules') m where m ->> 'position' = '0';
+select 'R902 opening a lesson without playing it is not "started"' t,
+  (select s ->> 'status' = 'not_started' from r_rep, jsonb_array_elements(v -> 'students') s where s ->> 'name' = 'R Esha') as pass;
+select 'R903 Module 0 quiz, hand-ins and PDFs count real students only' t,
+  (m ->> 'quiz_tried')::int = 1 and (m ->> 'quiz_passed')::int = 1 and (m ->> 'quiz_avg_pct')::int = 75
+  and (m ->> 'handed_in')::int = 1 and (m ->> 'marked')::int = 1 and (m ->> 'pdf_students')::int = 1 and (m ->> 'pdf_opens')::int = 3 as pass
+  from r_over, jsonb_array_elements(v -> 'modules') m where m ->> 'position' = '0';
+select 'R904 paid module: only students with access count; coming-soon module: nobody yet' t,
+  (select (m ->> 'eligible')::int = 1 and (m ->> 'finished')::int = 1 from r_over, jsonb_array_elements(v -> 'modules') m where m ->> 'position' = '1')
+  and (select (m ->> 'eligible')::int = 0 from r_over, jsonb_array_elements(v -> 'modules') m where m ->> 'position' = '2') as pass;
+select 'R905 test and duplicate accounts never appear by name' t,
+  not exists (select 1 from r_rep, jsonb_array_elements(v -> 'students') s where s ->> 'name' in ('R Tester', 'R Twin')) as pass;
+select 'R906 a finished student: quiz best/average, marks and PDF opens' t,
+  s ->> 'status' = 'finished' and (s -> 'quiz' ->> 'tries')::int = 2 and (s -> 'quiz' ->> 'best')::int = 100
+  and (s -> 'quiz' ->> 'avg')::int = 75 and (s -> 'quiz' ->> 'passed')::boolean
+  and (s -> 'assignments' -> 0 ->> 'marks')::int = 8 and (s -> 'pdfs' -> 0 ->> 'opens')::int = 3 and (s -> 'pdfs' -> 0 ->> 'downloads')::int = 1 as pass
+  from r_rep, jsonb_array_elements(v -> 'students') s where s ->> 'name' = 'R Asha';
+select 'R907 stopped = no activity in the module for 7 days, with the lesson they stopped on' t,
+  s ->> 'status' = 'stopped' and s -> 'at_lesson' ->> 'title' = 'R L1' and (s -> 'at_lesson' ->> 'pct')::int = 30 as pass
+  from r_rep, jsonb_array_elements(v -> 'students') s where s ->> 'name' = 'R Chetan';
+select 'R908 "stopped" follows the chosen number of days' t,
+  (select s ->> 'status' = 'watching' from jsonb_array_elements(public.admin_module_report(pg_temp.mch(0), 14) -> 'students') s where s ->> 'name' = 'R Chetan') as pass;
+select 'R909 lesson 1: 3 real starters, 1 finished, drop-off curve per tenth' t,
+  (l ->> 'started')::int = 3 and (l ->> 'finished')::int = 1 and (l ->> 'avg_pct')::int = 60
+  and l -> 'curve' = '[3, 2, 2, 1, 1, 1, 1, 1, 1, 1]'::jsonb as pass
+  from r_rep, jsonb_array_elements(v -> 'lessons') l where l ->> 'title' = 'R L1';
+select 'R910 each student''s current module: the first open one not finished' t,
+  (select v -> 'current' -> 'c4000000-0000-0000-0000-00000000000b' = '[0, 25, "watching"]'::jsonb from r_over)
+  and (select not (v -> 'current' ? 'c4000000-0000-0000-0000-00000000000a') from r_over) as pass;
+select 'R911 funnel for one sign-up window, test and duplicate accounts left out' t,
+  public.admin_funnel('mod-test', '2020-01-01', '2020-01-02') =
+  '{"signed_up": 5, "started": 3, "finished": 1, "attempted_quiz": 1, "passed_quiz": 1, "opened_pdf": 1, "bought": 1}'::jsonb as pass;
+select 'R912 quiz counts leave out test and duplicate accounts' t,
+  public.admin_quiz_stats() -> (select id::text from public.quizzes where title = 'R quiz') = '{"attempts": 2, "students": 1, "passed": 1}'::jsonb as pass;
+select 'R913 delete check: students with data on a module (test accounts too, their data goes as well)' t,
+  public.admin_content_usage('module', pg_temp.mch(0)) = '{"title": "Start here", "students": 6}'::jsonb
+  and public.admin_content_usage('quiz', (select id from public.quizzes where title = 'R quiz')) = '{"title": "R quiz", "students": 3}'::jsonb
+  and public.admin_content_usage('lesson', pg_temp.mls('R L2')) = '{"title": "R L2", "students": 1}'::jsonb
+  and public.admin_content_usage('assignment', (select id from public.assignments where title = 'R task')) = '{"title": "R task", "students": 1}'::jsonb as pass;
+select 'R914 an unknown module gives nothing' t, public.admin_module_report(gen_random_uuid()) is null as pass;
+reset role;
 -- 20261202000001: leaderboard v2 (My school / Overall), enrolled students only.
 reset role;
 insert into auth.users (id, email) values ('c3000000-0000-0000-0000-000000000001', 'lbnone@x.in'), ('c3000000-0000-0000-0000-000000000002', 'lbyes@x.in');
