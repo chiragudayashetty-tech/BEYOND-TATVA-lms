@@ -37,17 +37,20 @@ function AudienceEditor({ segment, catalog, close }) {
   const [pending, start] = useTransition();
   const router = useRouter();
   const unchanged = JSON.stringify(filters) === JSON.stringify(segment.filters || {}) && recipient === (segment.recipient || "parent");
+  const draftKey = JSON.stringify([filters, recipient]);
   useEffect(() => {
-    if (!segment.id || !unchanged) return;
     let active = true;
     const timer = setTimeout(async () => {
       try {
-        const {data,error} = await createClient().rpc("wa_audience_sample", {p_segment: segment.id});
-        if (active) setSample(error ? {error: "Could not count this audience. Please try again."} : data);
+        const db = createClient();
+        const {data,error} = segment.id && unchanged
+          ? await db.rpc("wa_audience_sample", {p_segment: segment.id})
+          : await db.rpc("wa_audience_count", {p_filters: JSON.parse(draftKey)[0], p_recipient: JSON.parse(draftKey)[1]});
+        if (active) setSample(error ? {error: "Could not count this audience. Check each filter has a value."} : data);
       } catch { if(active) setSample({error: "Could not count this audience. Please try again."}); }
-    }, 400);
+    }, 500);
     return () => { active = false; clearTimeout(timer); };
-  }, [segment.id, unchanged]);
+  }, [segment.id, unchanged, draftKey]);
   const update = (key,value) => { setSample(null); setFilters(f => ({...f,[key]:value})); };
   const unknown = Object.keys(filters).filter(key => !catalog.some(f => f.key === key));
   return <Card title={segment.id ? "Edit audience" : "Create audience"}>
@@ -64,7 +67,7 @@ function AudienceEditor({ segment, catalog, close }) {
       });
     }}>
       <label className="label">Audience name<input className="input" required maxLength={80} value={name} onChange={e=>setName(e.target.value)} /></label>
-      <label className="label">Recipient<select className="input" value={recipient} onChange={e=>{setSample(null);setRecipient(e.target.value);}}><option value="parent">Parent</option><option value="student">Student</option><option disabled value="both">Both (coming soon)</option></select></label>
+      <label className="label">Recipient<select className="input" value={recipient} onChange={e=>{setSample(null);setRecipient(e.target.value);}}><option value="parent">Parent</option><option value="student">Student</option><option value="both">Both (parent and student)</option></select></label>
       {!catalog.length && <p className="text-sm text-muted">Filters and saving are coming soon.</p>}
       {catalog.map(field => {
         const enabled = Object.hasOwn(filters,field.key);
@@ -78,7 +81,7 @@ function AudienceEditor({ segment, catalog, close }) {
         </fieldset>;
       })}
       {unknown.length > 0 && <p className="text-sm text-muted">Existing filters are preserved. Editing older filters is coming soon.</p>}
-      <div role="status" className="rounded-xl bg-surface-2 p-3 text-sm">{!unchanged || !segment.id ? "Live counts for unsaved changes are coming soon. Save, then reopen to check recipients." : sample?.error || (sample ? `${sample.count} eligible numbers · ${(sample.sample || []).slice(0,5).join(", ") || "No sample names"}` : "Counting recipients…")}</div>
+      <div role="status" className="rounded-xl bg-surface-2 p-3 text-sm">{sample?.error || (sample ? `${sample.count} eligible numbers · ${(sample.sample || []).slice(0,5).join(", ") || "No sample names"}` : "Counting recipients…")}</div>
       <p role="status" className="text-sm">{notice}</p>
       <div className="flex flex-wrap gap-2"><button className="btn-primary" disabled={pending || !catalog.length}>Save audience</button><button type="button" className="btn-secondary" disabled={pending} onClick={close}>Cancel</button></div>
     </form>

@@ -38,6 +38,20 @@ alter table public.wa_segments drop constraint wa_segments_recipient_check;
 alter table public.wa_segments add constraint wa_segments_recipient_check check (recipient in ('parent', 'student', 'both'));
 alter table public.wa_segments alter column stage set default 'any';
 
+-- Saved audiences drop ticked-but-empty filters ("", [] or null): the older filters would read an empty list as
+-- "nobody".
+create function public.wa_segment_clean() returns trigger language plpgsql set search_path = '' as $$
+begin
+  if jsonb_typeof(new.filters) = 'object' then
+    select coalesce(jsonb_object_agg(e.key, e.value), '{}') into new.filters from jsonb_each(new.filters) e
+    where e.value not in ('""'::jsonb, '[]'::jsonb, 'null'::jsonb);
+  end if;
+  return new;
+end $$;
+revoke all on function public.wa_segment_clean() from public, anon, authenticated;
+create trigger wa_segment_clean before insert or update of filters on public.wa_segments
+  for each row execute function public.wa_segment_clean();
+
 -- Switching a rule back on clears the automatic-pause note.
 create function public.wa_rule_unpause() returns trigger language plpgsql set search_path = '' as $$
 begin
@@ -111,6 +125,9 @@ language plpgsql stable security definer set search_path = '' as $$
 declare ch uuid; pct int; v text; enrolled boolean; quiz text; pdfs int; opened boolean; st record; ok boolean;
 begin
   if f is null or jsonb_typeof(f) <> 'object' or f = '{}'::jsonb then return true; end if;
+  -- A ticked filter with no value yet ("", [] or null) is ignored.
+  select coalesce(jsonb_object_agg(e.key, e.value), '{}') into f from jsonb_each(f) e
+  where e.value not in ('""'::jsonb, '[]'::jsonb, 'null'::jsonb);
   v := f ->> 'logged_in';
   if v = 'yes' and sid is null then return false; end if;
   if v = 'no' and sid is not null then return false; end if;

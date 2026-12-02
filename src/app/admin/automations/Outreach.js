@@ -52,10 +52,13 @@ export default function Outreach({ tab, segments, messages, settings, broadcasts
       {broadcasts.map(r=><div key={r.key} className="flex flex-wrap items-center justify-between gap-3"><span>{r.title} · {new Date(r.run_at).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})} IST</span>{r.enabled && <button disabled={pending} className="btn-secondary" onClick={()=>run(db=>db.rpc("admin_set_automation",{p_key:r.key,p_campaign:r.campaign,p_enabled:false,p_template:r.template_key}),"Remaining sends cancelled")}>Cancel remaining sends</button>}</div>)}</>}
     {settings && <details><summary className="cursor-pointer py-3 font-semibold">Sending settings · {settings.test_mode?"Test mode":"Live mode"}</summary>
       <p>AiSensy key {configured?"configured":"missing"}</p>
-      <form className="grid gap-3" onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);const test=f.has("test");if(!test && settings.test_mode && !window.confirm("Allow messages to go to families?"))return;run(db=>db.from("wa_settings").update({test_mode:test,test_phone:f.get("phone")?"+91"+f.get("phone"):null,daily_cap:Number(f.get("cap"))}).eq("id",true),"Settings saved");}}>
+      <form className="grid gap-3" onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);const test=f.has("test");if(!test && settings.test_mode && !window.confirm("Allow messages to go to families?"))return;run(db=>db.from("wa_settings").update({test_mode:test,test_phone:f.get("phone")?"+91"+f.get("phone"):null,daily_cap:Number(f.get("cap")),weekly_cap:Number(f.get("weekly")),pause_optouts:Number(f.get("optouts")),pause_fail_pct:Number(f.get("failpct"))}).eq("id",true),"Settings saved");}}>
       <label><input name="test" type="checkbox" defaultChecked={settings.test_mode}/> Send only to my test number</label>
       <label className="label">My Indian WhatsApp number<input name="phone" type="tel" pattern="[6-9][0-9]{9}" className="input" defaultValue={settings.test_phone?.slice(-10)}/></label>
       <label className="label">Daily marketing limit per number<input name="cap" required type="number" min="1" max="10" className="input" defaultValue={settings.daily_cap}/></label>
+      <label className="label">Weekly limit per number (all rules)<input name="weekly" required type="number" min="1" max="20" className="input" defaultValue={settings.weekly_cap ?? 4}/></label>
+      <label className="label">Pause a rule after this many opt-outs<input name="optouts" required type="number" min="1" max="50" className="input" defaultValue={settings.pause_optouts ?? 3}/></label>
+      <label className="label">Pause a rule when this % of sends fail (after 20 sends)<input name="failpct" required type="number" min="5" max="100" className="input" defaultValue={settings.pause_fail_pct ?? 30}/></label>
       <button disabled={pending} className="btn-secondary">Save settings</button></form></details>}
     <p role="status">{pending?"Working…":notice}</p>
   </div>;

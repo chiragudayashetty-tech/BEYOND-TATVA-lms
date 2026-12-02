@@ -2035,3 +2035,9 @@ select 'B223 rule stats: test sends left out, opt-outs counted, opt-outs not lis
   (select (s->>'sent')::int = 0 and not (s->'skip_reasons' ? 'Opted out') and (s->>'opted_out')::int = 3 and s ? 'converted' and s ? 'revenue' and s ? 'last_sent_at'
    from (select public.wa_rule_stats((select key from public.automation_rules where title = 'B nudge')) s) x) as pass;
 reset role;
+select 'B224 a ticked filter with no value yet is ignored, not misread' t,
+  public.wa_filters_ok('{"enrolled":"","watch":"","schools":[]}', 'c3000000-0000-0000-0000-000000000001')
+  and public.wa_filters_ok('{"enrolled":""}', 'c3000000-0000-0000-0000-000000000002') as pass;
+insert into public.wa_segments (name, recipient, filters) values ('B empty', 'parent', '{"schools":[],"enrolled":"yes","watch":""}');
+select 'B225 saving an audience drops empty filters' t,
+  (select filters = '{"enrolled":"yes"}'::jsonb from public.wa_segments where name = 'B empty') as pass;
