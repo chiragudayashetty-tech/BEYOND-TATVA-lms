@@ -1924,3 +1924,114 @@ reset role;
 select 'W307 every field: filler in the catalog runs without error for a real student' t,
   (select count(*) >= 20 from (values ('school_batch_name'),('batch_start'),('module_label'),('module_title'),('next_title'),('next_date'),('watched'),('overall_watched'),('modules_done'),('quiz_status'),('quizzes'),('pending'),('assignments'),('points'),('school_rank'),('overall_rank'),('days'),('login'),('link'),('m0')) f(k)
    where k = 'm0' or public.wa_student_field(k, 'c3000000-0000-0000-0000-000000000002', null) is null or true) as pass;
+
+-- 20261202000004: WhatsApp builder v2 (filters, both recipients, repeat/stop, milestones, weekly cap, auto-pause, stats).
+reset role;
+update public.profiles set school_id = (select id from public.schools order by name limit 1) where id = 'c3000000-0000-0000-0000-000000000002';
+select 'B201 enrolled filter: enrolled student in, not-enrolled student and leads out' t,
+  public.wa_filters_ok('{"enrolled":"yes"}', 'c3000000-0000-0000-0000-000000000002')
+  and not public.wa_filters_ok('{"enrolled":"yes"}', 'c3000000-0000-0000-0000-000000000001')
+  and not public.wa_filters_ok('{"enrolled":"yes"}', null)
+  and public.wa_filters_ok('{"enrolled":"no"}', null) as pass;
+select 'B202 logged-in filter: yes needs an account, no means leads only' t,
+  public.wa_filters_ok('{"logged_in":"yes"}', 'c3000000-0000-0000-0000-000000000001') and not public.wa_filters_ok('{"logged_in":"yes"}', null)
+  and public.wa_filters_ok('{"logged_in":"no"}', null) and not public.wa_filters_ok('{"logged_in":"no"}', 'c3000000-0000-0000-0000-000000000001') as pass;
+select 'B203 watch filter on a chosen module: nothing watched = not started, not finished' t,
+  public.wa_filters_ok('{"focus_module":"0","watch":"not_started"}', 'c3000000-0000-0000-0000-000000000002')
+  and not public.wa_filters_ok('{"focus_module":"0","watch":"complete"}', 'c3000000-0000-0000-0000-000000000002')
+  and public.wa_filters_ok('{"focus_module":"0","watch_max":50}', 'c3000000-0000-0000-0000-000000000002')
+  and not public.wa_filters_ok('{"focus_module":"0","watch_min":10}', 'c3000000-0000-0000-0000-000000000002') as pass;
+select 'B204 progress filters never match a lead, and bad values never raise' t,
+  not public.wa_filters_ok('{"watch":"not_started"}', null)
+  and not public.wa_filters_ok('{"focus_module":"0","watch_min":"abc"}', 'c3000000-0000-0000-0000-000000000002')
+  and not public.wa_filters_ok('{"focus_module":"0","watch":"nonsense"}', 'c3000000-0000-0000-0000-000000000002') as pass;
+select 'B205 quiz filter on Module 0 (published quiz, not tried)' t,
+  public.wa_filters_ok('{"focus_module":"0","quiz":"not_started"}', 'c3000000-0000-0000-0000-000000000002')
+  and public.wa_filters_ok('{"focus_module":"0","quiz":"not_passed"}', 'c3000000-0000-0000-0000-000000000002')
+  and not public.wa_filters_ok('{"focus_module":"0","quiz":"passed"}', 'c3000000-0000-0000-0000-000000000002') as pass;
+select 'B206 school batch filter matches school + class' t,
+  public.wa_filters_ok(jsonb_build_object('school_batch', jsonb_build_array((select school_id::text || '|9' from public.profiles where id = 'c3000000-0000-0000-0000-000000000002'))), 'c3000000-0000-0000-0000-000000000002')
+  and not public.wa_filters_ok('{"school_batch":["00000000-0000-0000-0000-000000000000|9"]}', 'c3000000-0000-0000-0000-000000000002') as pass;
+
+set role authenticated; select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+select 'B207 admin gets the filter catalog with the progress filters' t,
+  (select count(*) from jsonb_array_elements(public.wa_filter_catalog()) e where e->>'key' in ('logged_in','enrolled','school_batch','watch','quiz','pdf','assignment','focus_module')) = 8 as pass;
+select 'B208 unsaved audience is counted and nothing is saved' t,
+  (public.wa_audience_count('{"enrolled":"yes"}', 'parent') ? 'count')
+  and (public.wa_audience_count('{"enrolled":"yes"}', 'both') ? 'count')
+  and not exists (select 1 from public.wa_segments where name = 'Draft count') as pass;
+insert into public.wa_segments (name, recipient, filters) values ('B both enrolled', 'both', '{"enrolled":"yes"}'), ('B anyone', 'parent', '{}');
+select public.admin_save_custom_rule(jsonb_build_object('title','B streak','trigger','streak','streak_weeks',4,'template_key','bt_offer_ends','at_time','18:00'));
+select public.admin_save_custom_rule(jsonb_build_object('title','B nudge','trigger','login','repeat_days',3,'stop_when',jsonb_build_array('enrolled'),'template_key','bt_offer_ends','segment_id',(select id from public.wa_segments where name='B anyone')));
+select public.admin_save_custom_rule(jsonb_build_object('title','B weekly','trigger','weekly','days',jsonb_build_array(1,3),'run_at',now()+interval '1 hour','template_key','bt_offer_ends'));
+select public.admin_save_custom_rule(jsonb_build_object('title','B both','trigger','access','template_key','bt_offer_ends','recipient','both','segment_id',(select id from public.wa_segments where name='B both enrolled')));
+select 'B209 new rule options are saved' t,
+  (select trigger = 'streak' and streak_weeks = 4 and run_at is null from public.automation_rules where title = 'B streak')
+  and (select trigger = 'signup' and repeat_days = 3 and stop_when = array['enrolled'] from public.automation_rules where title = 'B nudge')
+  and (select trigger = 'weekly' and days = array[1,3]::smallint[] from public.automation_rules where title = 'B weekly')
+  and (select recipient = 'parent' from public.automation_rules where title = 'B both') as pass;
+do $$ begin perform public.admin_save_custom_rule(jsonb_build_object('title','B bad','trigger','signup','repeat_days',99));
+  raise notice 'B210 FAIL: repeat 99 saved'; exception when others then if sqlerrm like 'B210%' then raise; end if; raise notice 'B210 pass: %', sqlerrm; end $$;
+select pg_temp.as_user('c3000000-0000-0000-0000-000000000002');
+do $$ begin perform public.wa_filter_catalog(); raise notice 'B211 FAIL'; exception when others then raise notice 'B211 pass: students cannot read the filter catalog'; end $$;
+do $$ begin perform public.wa_rule_stats('x'); raise notice 'B212 FAIL'; exception when others then raise notice 'B212 pass: students cannot read rule stats'; end $$;
+do $$ begin perform public.wa_audience_count('{}', 'parent'); raise notice 'B213 FAIL'; exception when others then raise notice 'B213 pass: students cannot count audiences'; end $$;
+
+reset role;
+select 'B214 "both" audience gives the parent number its own target' t,
+  exists (select 1 from public.custom_targets((select r from public.automation_rules r where title = 'B both')) x
+          where x.student_id = 'c3000000-0000-0000-0000-000000000002' and x.dedupe like '%:p') as pass;
+select 'B215 stop when enrolled: an enrolled student gets no nudge, a non-enrolled one does' t,
+  not exists (select 1 from public.custom_targets((select r from public.automation_rules r where title = 'B nudge')) x where x.student_id = 'c3000000-0000-0000-0000-000000000002')
+  and exists (select 1 from public.custom_targets((select r from public.automation_rules r where title = 'B nudge')) x where x.student_id = 'c3000000-0000-0000-0000-000000000001') as pass;
+select 'B216 repeat rule: one target a day, dated today' t,
+  (select bool_and(dedupe like '%:r' || to_char(now() at time zone 'Asia/Kolkata', 'YYYYMMDD'))
+   from public.custom_targets((select r from public.automation_rules r where title = 'B nudge')) x) as pass;
+-- Repeat gap: with a sent message 1 day ago, the 3-day rule waits (only while queueing).
+insert into public.message_queue (rule_key, dedupe, phone, name, student_id, status, sent_at, created_at)
+  select key, 'gap-test', '+919733300001', 'Lb', 'c3000000-0000-0000-0000-000000000001', 'sent', now() - interval '1 day', now() - interval '1 day'
+  from public.automation_rules where title = 'B nudge';
+select set_config('wa.enqueue', '1', false);
+select 'B217 repeat gap: nothing new until 3 days after the last send' t,
+  not exists (select 1 from public.custom_targets((select r from public.automation_rules r where title = 'B nudge')) x where x.student_id = 'c3000000-0000-0000-0000-000000000001') as pass;
+select set_config('wa.enqueue', '', false);
+select 'B218 a streak needs activity in that many weeks in a row' t, public.wa_streak_weeks('c3000000-0000-0000-0000-000000000001') = 0 as pass;
+
+-- Weekly limit: four real sends this week block the fifth; test sends and important rules are not blocked.
+update public.wa_settings set test_mode = false, test_phone = '+919000000000';
+update public.automation_rules set enabled = true where title = 'B both';
+insert into public.message_queue (rule_key, dedupe, phone, name, status, dispatch_at, sent_at)
+  select key, 'cap-' || g, '+919811100001', 'Cap', 'sent', now() - make_interval(days => g), now() - make_interval(days => g)
+  from public.automation_rules, generate_series(1, 4) g where title = 'B both';
+insert into public.message_queue (rule_key, dedupe, phone, name, status, claimed_at)
+  select key, 'cap-5', '+919811100001', 'Cap', 'sending', now() from public.automation_rules where title = 'B both';
+select public.wa_dispatch((select id from public.message_queue where dedupe = 'cap-5'));
+select 'B219 fifth message in a week to one number is skipped: weekly limit' t,
+  (select status = 'skipped' and error = 'Weekly limit (4 a week)' from public.message_queue where dedupe = 'cap-5') as pass;
+update public.automation_rules set skip_cap = true where title = 'B both';
+insert into public.message_queue (rule_key, dedupe, phone, name, status, claimed_at)
+  select key, 'cap-6', '+919811100001', 'Cap', 'sending', now() from public.automation_rules where title = 'B both';
+select public.wa_dispatch((select id from public.message_queue where dedupe = 'cap-6'));
+select 'B220 an important rule is not stopped by the weekly limit' t,
+  (select coalesce(error, '') <> 'Weekly limit (4 a week)' from public.message_queue where dedupe = 'cap-6') as pass;
+update public.automation_rules set skip_cap = false where title = 'B both';
+
+-- Automatic pause: the third opt-out since the rule was switched on pauses it; switching on clears the note.
+update public.automation_rules set enabled = true, enabled_at = now() - interval '1 hour' where title = 'B nudge';
+insert into public.message_queue (rule_key, dedupe, phone, name, status, opted_out, dispatch_at)
+  select key, 'out-' || g, '+91982220000' || g, 'Out', 'skipped', true, now() from public.automation_rules, generate_series(1, 2) g where title = 'B nudge';
+insert into public.message_queue (rule_key, dedupe, phone, name, status, claimed_at, dispatch_at)
+  select key, 'out-3', '+919822200003', 'Out', 'sending', now(), now() from public.automation_rules where title = 'B nudge';
+select public.wa_complete((select id from public.message_queue where dedupe = 'out-3'), false, 'Opted out', null, true);
+select 'B221 third opt-out pauses the rule and says why' t,
+  (select not enabled and paused_reason like '3 people opted out%' from public.automation_rules where title = 'B nudge') as pass;
+update public.automation_rules set enabled = true, enabled_at = now() where title = 'B nudge';
+select 'B222 switching it back on clears the pause note' t,
+  (select enabled and paused_reason is null from public.automation_rules where title = 'B nudge') as pass;
+update public.wa_settings set test_mode = true;
+
+set role authenticated; select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+select 'B223 rule stats: test sends left out, opt-outs counted, opt-outs not listed as skips' t,
+  (select (s->>'sent')::int = 0 and not (s->'skip_reasons' ? 'Opted out') and (s->>'opted_out')::int = 3 and s ? 'converted' and s ? 'revenue' and s ? 'last_sent_at'
+   from (select public.wa_rule_stats((select key from public.automation_rules where title = 'B nudge')) s) x) as pass;
+reset role;
