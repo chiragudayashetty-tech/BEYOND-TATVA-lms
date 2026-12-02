@@ -5,6 +5,7 @@ import { Badge, Card, Empty, PageTitle, StatCard } from "@/components/ui";
 import { createClient, isPreview, requireRole } from "@/lib/supabase/server";
 import { MessageForm, Retry, RuleSwitch, SendNow } from "./AutomationControls";
 import { blankLabel } from "@/lib/wa-blanks";
+import Audiences from "./Audiences";
 import Outreach, { DeliveryOptions } from "./Outreach";
 import TemplatePreview from "./TemplatePreview";
 import ApprovedText from "./ApprovedText";
@@ -94,7 +95,8 @@ export default async function WhatsAppPage({ searchParams }) {
         ))}
       </div>
 
-      {["broadcast","audiences"].includes(tab) && (settings ? <Outreach tab={tab} segments={segments || []} settings={settings} schools={schools || []} messages={active} broadcasts={customRules.filter(r=>r.segment_id)} configured={Boolean(process.env.AISENSY_API_KEY)} /> : <Card title="Setup required">Apply the WhatsApp Studio database update to use this tab.</Card>)}
+      {tab === "audiences" && <Audiences segments={segments || []} />}
+      {tab === "broadcast" && (settings ? <Outreach tab={tab} segments={segments || []} settings={settings} schools={schools || []} messages={active} broadcasts={customRules.filter(r=>r.segment_id)} configured={Boolean(process.env.AISENSY_API_KEY)} /> : <Card title="Setup required">Apply the WhatsApp Studio database update to use this tab.</Card>)}
       {tab === "messages" && (
         <div className="space-y-3">
           <Card>
