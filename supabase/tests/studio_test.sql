@@ -1722,19 +1722,19 @@ reset role;
 insert into auth.users (id, email, raw_user_meta_data) values ('c2000000-0000-0000-0000-000000000002', 'pwkid@x.in', '{"signup_phone":"+919722200055"}');
 select 'S804 forgot password by mobile finds a password account by its signup phone' t, public.email_for_phone('9722200055') = 'pwkid@x.in' as pass;
 
--- ── 20261202000001: Studio hardening (H9xx) and module analytics (R9xx) ─────
+-- ── 20261202000002: Studio hardening (H9xx) and module analytics (R9xx) ─────
 reset role;
-insert into auth.users (id, email) values ('c3000000-0000-0000-0000-000000000001', 'guesser@x.in');
+insert into auth.users (id, email) values ('c3100000-0000-0000-0000-000000000001', 'guesser@x.in');
 insert into public.profiles (id, role, full_name, grade, guardian_name, guardian_phone, guardian_consent_at, consent_by)
-  values ('c3000000-0000-0000-0000-000000000001', 'student', 'Key Guesser', 9, 'Parent', '+919733300001', now(), 'student');
+  values ('c3100000-0000-0000-0000-000000000001', 'student', 'Key Guesser', 9, 'Parent', '+919733300001', now(), 'student');
 insert into public.access_keys (code, course_id, label) values ('BT-H901-GOOD', 'ai-for-students', 'h9');
-set role authenticated; select pg_temp.as_user('c3000000-0000-0000-0000-000000000001');
+set role authenticated; select pg_temp.as_user('c3100000-0000-0000-0000-000000000001');
 select 'H901 a wrong key is answered, not raised (so the try is counted)' t,
   public.redeem_access_key('BT-0000-0000') = '{"ok": false, "error": "That key doesn''t exist. Check for typos."}'::jsonb as pass;
 reset role;
 select 'H902 the wrong try is counted for that account' t,
-  (select count(*) = 1 from public.key_redeem_misses where student_id = 'c3000000-0000-0000-0000-000000000001') as pass;
-set role authenticated; select pg_temp.as_user('c3000000-0000-0000-0000-000000000001');
+  (select count(*) = 1 from public.key_redeem_misses where student_id = 'c3100000-0000-0000-0000-000000000001') as pass;
+set role authenticated; select pg_temp.as_user('c3100000-0000-0000-0000-000000000001');
 do $$ begin perform public.redeem_access_key('BT-0000-000' || g) from generate_series(1, 9) g; end $$;
 do $$ begin perform public.redeem_access_key('BT-H901-GOOD'); raise exception 'H903 FAIL';
 exception when others then if sqlerrm like 'H903%' then raise; end if; raise notice 'H903 pass: 10 wrong keys in an hour block even a right one (%)', sqlerrm; end $$;
@@ -1742,15 +1742,15 @@ do $$ begin delete from public.key_redeem_misses; raise exception 'H904 FAIL';
 exception when insufficient_privilege then raise notice 'H904 pass: students cannot clear their count'; end $$;
 reset role;
 select 'H905 the right key stayed unused while blocked' t, (select redeemed_by is null from public.access_keys where code = 'BT-H901-GOOD') as pass;
-update public.key_redeem_misses set at = now() - interval '2 hours' where student_id = 'c3000000-0000-0000-0000-000000000001';
-set role authenticated; select pg_temp.as_user('c3000000-0000-0000-0000-000000000001');
+update public.key_redeem_misses set at = now() - interval '2 hours' where student_id = 'c3100000-0000-0000-0000-000000000001';
+set role authenticated; select pg_temp.as_user('c3100000-0000-0000-0000-000000000001');
 select 'H906 an hour later a right key works (any letter case)' t,
   public.redeem_access_key(' bt-h901-good ') = '{"ok": true, "course": "ai-for-students"}'::jsonb as pass;
 select 'H906b and the course is open' t, public.has_course_access('ai-for-students') as pass;
 reset role;
 insert into public.key_redeem_misses (student_id, at)
-  select 'c3000000-0000-0000-0000-000000000001', now() - interval '5 hours' from generate_series(1, 20);
-set role authenticated; select pg_temp.as_user('c3000000-0000-0000-0000-000000000001');
+  select 'c3100000-0000-0000-0000-000000000001', now() - interval '5 hours' from generate_series(1, 20);
+set role authenticated; select pg_temp.as_user('c3100000-0000-0000-0000-000000000001');
 do $$ begin perform public.redeem_access_key('BT-0000-0000'); raise exception 'H907 FAIL';
 exception when others then if sqlerrm like 'H907%' then raise; end if; raise notice 'H907 pass: 30 wrong keys in a day block for the day (%)', sqlerrm; end $$;
 
@@ -1875,3 +1875,23 @@ select 'R913 delete check: students with data on a module (test accounts too, th
   and public.admin_content_usage('assignment', (select id from public.assignments where title = 'R task')) = '{"title": "R task", "students": 1}'::jsonb as pass;
 select 'R914 an unknown module gives nothing' t, public.admin_module_report(gen_random_uuid()) is null as pass;
 reset role;
+-- 20261202000001: leaderboard v2 (My school / Overall), enrolled students only.
+reset role;
+insert into auth.users (id, email) values ('c3000000-0000-0000-0000-000000000001', 'lbnone@x.in'), ('c3000000-0000-0000-0000-000000000002', 'lbyes@x.in');
+insert into public.profiles (id, role, full_name, grade, guardian_name, guardian_phone, guardian_consent_at, consent_by) values
+  ('c3000000-0000-0000-0000-000000000001', 'student', 'Lb None', 9, 'Parent', '9733300001', now(), 'student'),
+  ('c3000000-0000-0000-0000-000000000002', 'student', 'Lb Yes', 9, 'Parent', '9733300002', now(), 'student');
+insert into public.course_access (student_id, course_id, source) values ('c3000000-0000-0000-0000-000000000002', 'ai-for-students', 'admin');
+set role authenticated; select pg_temp.as_user('c3000000-0000-0000-0000-000000000001');
+select 'L201 a logged-in student who is not enrolled is locked out of both boards' t,
+  (public.my_enrollment_status() ->> 'enrolled')::boolean = false
+  and (select count(*) from public.leaderboard('overall')) = 0 and (select count(*) from public.leaderboard('school')) = 0 as pass;
+select pg_temp.as_user('c3000000-0000-0000-0000-000000000002');
+select 'L202 an enrolled student is enrolled; with no school the school board is empty, not everyone' t,
+  (public.my_enrollment_status() ->> 'enrolled')::boolean and (select count(*) from public.leaderboard('school')) = 0 as pass;
+select 'L203 no non-enrolled or test student ever appears on the overall board' t,
+  not exists (select 1 from public.leaderboard('overall') l join public.profiles p on false) and
+  (select count(*) from public.leaderboard('overall') where display_name = 'Lb N.') = 0 as pass;
+reset role;
+select 'L204 anon cannot call the leaderboard' t, not has_function_privilege('anon', 'public.leaderboard(text)', 'execute')
+  and not has_function_privilege('anon', 'public.my_enrollment_status()', 'execute') as pass;

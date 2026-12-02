@@ -274,7 +274,7 @@ Codex tasks that need a table, an API route or auth changes: stop and hand back 
 Migration `20261125000001_class_section_race` applied live 25 Nov after "apply" (recorded as `class_section_race`; do not apply again). Optional `profiles.section` (A-F), `school_races` window, `school_race()` returns leading class names only. SVVN: 26 Nov 08:00 to 28 Nov 08:00 IST. Password sign-up limit is 150/hour, 300/day per IP while a race is on.
 
 ## Studio hardening + module analytics (2026-12-02, branch `claude/jolly-newton-m6s5xw`)
-Migration `20261202000001_studio_hardening_module_analytics` **applied to live 2026-12-02 after "apply"** (do not apply again; tests H901–H911, R901–R914). **Merge this branch right away:** the live `redeem_access_key` now answers JSON, and the old `/unlock` code treats a wrong key as success. Found while applying: `20261201000001_phone_squatting` (PR #244) is **not** in the live migration history.
+Migration `20261202000002_studio_hardening_module_analytics` **applied to live 2026-12-02 after "apply"** (do not apply again; tests H901–H911, R901–R914). **Merge this branch right away:** the live `redeem_access_key` now answers JSON, and the old `/unlock` code treats a wrong key as success. Found while applying: `20261201000001_phone_squatting` (PR #244) is **not** in the live migration history.
 - **Admin check:** every Studio page, server action and the Pipeline CSV export now asks the database `is_admin()` first
   (`requireAdmin` / `adminPage` / `studioClient` in `src/lib/supabase/server.js`). Before, pages trusted `profiles.role`,
   so someone removed from `studio_admins` still saw Today (all leads) and student login emails via the service role.
