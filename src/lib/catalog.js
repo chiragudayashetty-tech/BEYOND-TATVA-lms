@@ -69,6 +69,7 @@ export function buildCourse(courseRow, chapterRows, lessonRows, done = new Set()
     hero: courseRow.hero_url,
     price: courseRow.price_inr,
     listPrice: courseRow.list_price_inr ?? null,
+    batch1Start: courseRow.batch1_start ?? null,
     modules,
     lessons,
     continueWatching,
