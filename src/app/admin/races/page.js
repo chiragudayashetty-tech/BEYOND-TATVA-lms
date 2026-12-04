@@ -4,7 +4,7 @@ import { Badge, Card, Empty, PageTitle } from "@/components/ui";
 import { adminPage } from "@/lib/supabase/server";
 import { getStudioCourse } from "@/lib/data";
 import { batchCalendar } from "@/lib/batch-calendar";
-import { EndRaceButton, SchoolBatchRow, StartRaceForm } from "./RaceForms";
+import { EndRaceButton, SchoolBatchRow, SchoolModuleWeek, SchoolSignupRow, StartRaceForm } from "./RaceForms";
 
 export const metadata = { title: "Class races · Admin · Beyond Tatva" };
 
@@ -17,6 +17,7 @@ export default async function RacesPage() {
     const [{ data: races, error }, { data: schools }, { data: batches }, course] = await Promise.all([supabase.rpc("admin_races"), supabase.rpc("admin_schools"), supabase.rpc("admin_school_batches"), getStudioCourse()]);
     return { races, error, schools, batches, course };
   });
+  const paid = (course?.modules ?? []).filter((m) => m.week).sort((a, b) => a.week - b.week);
   const calendar = batchCalendar(course?.modules ?? [], course?.batch1Start, batches);
   const day = (d) => new Date(d).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
   return (
@@ -64,7 +65,23 @@ export default async function RacesPage() {
       <Card title="School batches" className="mt-6" pad={false}
         action={<span className="text-xs text-muted">Module 1 opens at this time (IST), then one module every week</span>}>
         <p className="px-5 pt-4 text-sm text-muted">One school = one batch. Every student of the school gets the same dates, however late they join. Clear the date to go back to weekly batches by join date.</p>
-        {batches?.length ? <div className="divide-y divide-border">{batches.map((s) => <SchoolBatchRow key={s.id} school={s} />)}</div>
+        {batches?.length ? <div className="divide-y divide-border">{batches.map((s) => (
+          <div key={s.id}>
+            <SchoolBatchRow school={s} />
+            {s.batch_start && paid.length > 0 && (
+              <details className="px-5 pb-4">
+                <summary className="min-h-11 cursor-pointer py-2 text-sm font-medium text-primary">Shuffle modules for {s.name}</summary>
+                <p className="mb-1 text-xs text-muted">Week 1 opens on the batch start, week 2 seven days later, and so on. Only this school changes.</p>
+                <div className="divide-y divide-border">{paid.map((m) => <SchoolModuleWeek key={m.id} schoolId={s.id} module={m} week={s.module_weeks?.[m.id]} />)}</div>
+              </details>
+            )}
+          </div>
+        ))}</div>
+          : <div className="p-5"><Empty title="No schools yet" body="Add a school in Schools and people." /></div>}
+      </Card>
+      <Card title="Sign-up school list" className="mt-6" pad={false}
+        action={<span className="text-xs text-muted">Place 1 = top. Empty = A–Z after the placed ones. Same order on the website chat.</span>}>
+        {batches?.length ? <div className="divide-y divide-border">{[...batches].sort((a, b) => (a.signup_order ?? 1e9) - (b.signup_order ?? 1e9) || a.name.localeCompare(b.name)).map((s) => <SchoolSignupRow key={s.id} school={s} />)}</div>
           : <div className="p-5"><Empty title="No schools yet" body="Add a school in Schools and people." /></div>}
       </Card>
     </Shell>

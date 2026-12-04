@@ -16,6 +16,6 @@ export function batchCalendar(modules, batch1Start, schoolBatches, now = Date.no
   };
   const rows = [];
   if (batch1Start) rows.push(row("Batch 1 + weekly batches", batch1Start, null, (m) => m.week1 ?? m.week));
-  for (const s of schoolBatches ?? []) if (s.batch_start) rows.push(row(s.name, s.batch_start, Number(s.students), (m) => m.week));
+  for (const s of schoolBatches ?? []) if (s.batch_start) rows.push(row(s.name, s.batch_start, Number(s.students), (m) => s.module_weeks?.[m.id] ?? m.week));
   return rows;
 }

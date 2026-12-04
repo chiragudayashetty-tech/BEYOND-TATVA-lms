@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Crown, Gift, KeyRound } from "lucide-react";
+import { ArrowRight, Crown, Gift, KeyRound, LockKeyhole } from "lucide-react";
 import Shell from "@/components/shell/Shell";
 import { Card, IconTile, Ring, ViewAll } from "@/components/ui";
 import { ContinueHero, ModuleCard, PremiereCard } from "@/components/course";
@@ -83,7 +83,7 @@ export default async function Dashboard() {
         )}
       </div>
 
-      {(board || stats) && <section className="mt-6 grid gap-4 lg:gap-6 xl:grid-cols-2">
+      {(board || stats || !hasAccess) && <section className="mt-6 grid gap-4 lg:gap-6 xl:grid-cols-2">
         {board && <div className="card rounded-3xl p-5">
           <Link href="/leaderboard" className="mb-4 flex min-h-11 items-baseline justify-between gap-3"><h2 className="text-lg font-semibold">Top learners</h2><span className="text-sm font-medium text-primary">See all →</span></Link>
           {podium.length > 0 ? <ol className="grid grid-cols-3 items-end gap-2 text-center" aria-label="Top 3">
@@ -96,6 +96,12 @@ export default async function Dashboard() {
           {rest.length > 0 && <ol className="mt-3 space-y-2">{rest.map((p) => <li key={`${p.rank}-${p.name}`} className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm ${p.me ? "bg-primary-soft font-bold" : "bg-surface-2"}`}><span className="w-6 font-semibold text-muted">{p.rank}</span><span className="min-w-0 flex-1 truncate font-semibold">{p.me ? "You" : p.name}</span><span className="text-muted">{p.xp} AI points</span></li>)}</ol>}
           {board.me && !board.top.some((p) => p.me) && <div className="mt-2 flex min-h-11 items-center gap-3 rounded-xl bg-primary-soft px-3 text-sm font-bold"><span className="w-6">{board.me.rank}</span><span className="flex-1">You</span><span>{board.me.xp} AI points</span></div>}
           {board.me?.hidden && <p className="mt-3 rounded-xl bg-surface-2 p-3 text-sm">You&apos;re hidden from the leaderboard. <Link href="/profile" className="font-medium text-primary underline">Change this in Profile</Link></p>}
+        </div>}
+        {!board && !hasAccess && <div className="card rounded-3xl p-5 text-center">
+          <div className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-full bg-primary-soft text-primary"><LockKeyhole className="h-6 w-6" aria-hidden="true" /></div>
+          <h2 className="text-lg font-semibold">Leaderboard is locked</h2>
+          <p className="mt-1 text-sm text-muted">Join the full course to see the top learners and your rank.</p>
+          <Link href="/unlock" className="btn-primary mt-4 min-h-11">Unlock the course</Link>
         </div>}
         {stats && <div className="card rounded-3xl p-5">
           <h2 className="mb-3 text-lg font-semibold">How you earn AI points</h2>

@@ -41,7 +41,7 @@ export default function OnboardingChat({ defaultName, next, signedInAs, loginPho
   async function say(en, kn, note) {
     setAsk(null);
     setTyping(true);
-    await sleep(Math.min(900, 350 + en.length * 12));
+    await sleep(Math.min(650, 250 + en.length * 8));
     setTyping(false);
     setLog((l) => [...l, { from: "loki", en, kn, note }]);
   }
@@ -52,7 +52,7 @@ export default function OnboardingChat({ defaultName, next, signedInAs, loginPho
     if (started.current) return;
     started.current = true;
     (async () => {
-      await say("Hi! I'm Loki 👋 Let's set up your course. It takes 1 minute.", "ನಮಸ್ಕಾರ! ನಾನು ಲೋಕಿ. ಒಂದು ನಿಮಿಷದಲ್ಲಿ ಕೋರ್ಸ್ ಸಿದ್ಧ ಮಾಡೋಣ.");
+      await say("Hi! I'm Loki 👋 Quick game: answer a few taps and your AI course is ready. Under 1 minute, promise!", "ನಮಸ್ಕಾರ! ನಾನು ಲೋಕಿ. ಒಂದು ನಿಮಿಷದಲ್ಲಿ ಕೋರ್ಸ್ ಸಿದ್ಧ ಮಾಡೋಣ.");
       await say("Who is setting up?", "ಯಾರು ಸೈನ್ ಅಪ್ ಮಾಡುತ್ತಿದ್ದೀರಿ?");
       go("who");
     })();
@@ -76,7 +76,7 @@ export default function OnboardingChat({ defaultName, next, signedInAs, loginPho
   async function pickGrade(g) {
     me(`Class ${g}`);
     setA((x) => ({ ...x, grade: g }));
-    const cheer = { 8: "Class 8, a smart time to start!", 9: "Class 9, perfect year to build skills.", 10: "Class 10, board year! Let's make it count." }[g];
+    const cheer = { 8: "Class 8! 🚀 Starting early is a superpower.", 9: "Class 9! 💪 The perfect year to level up.", 10: "Class 10, board year! 📚 AI study tricks incoming." }[g];
     await say(`${cheer} ${parent ? "What's your child's full name?" : "What's your full name?"}`, parent ? "ನಿಮ್ಮ ಮಗುವಿನ ಪೂರ್ಣ ಹೆಸರು?" : "ನಿಮ್ಮ ಪೂರ್ಣ ಹೆಸರು?");
     go("name", parent ? "" : defaultName);
   }
@@ -87,7 +87,7 @@ export default function OnboardingChat({ defaultName, next, signedInAs, loginPho
     if (name.length < 2) return setError("Please type the full name.");
     me(name);
     setA((x) => ({ ...x, name }));
-    await say(`Nice to meet ${parent ? "" : "you, "}${first(name)}! Which school${parent ? " does " + first(name) + " go to" : " are you in"}?`, "ಯಾವ ಶಾಲೆ?");
+    await say(`High five, ${first(name)}! ✋ ${parent ? "" : "You're on the list. "}Which school${parent ? " does " + first(name) + " go to" : " are you in"}?`, "ಯಾವ ಶಾಲೆ?");
     go("school");
   }
 
@@ -233,8 +233,9 @@ export default function OnboardingChat({ defaultName, next, signedInAs, loginPho
   return (
     <>
       {busy && <FactLoader title="Setting up your course… please don't close this page." />}
-      <div className="grid min-h-dvh place-items-center bg-bg px-4 py-8">
-        <div className="w-full max-w-md">
+      <div className="bt-onb-bg relative grid min-h-dvh place-items-center overflow-hidden bg-bg px-4 py-8">
+        <span className="bt-blob bt-blob-a" aria-hidden="true" /><span className="bt-blob bt-blob-b" aria-hidden="true" /><span className="bt-blob bt-blob-c" aria-hidden="true" />
+        <div className="relative z-10 w-full max-w-md">
           <div className="mb-5 flex justify-center"><Logo /></div>
           <div className="card overflow-hidden shadow-xl shadow-black/5">
             <div className="px-5 pt-5 sm:px-6">
@@ -242,9 +243,10 @@ export default function OnboardingChat({ defaultName, next, signedInAs, loginPho
                 <span>Step {step} of {steps.length} <span lang="kn" className="font-normal">· ಹಂತ {step}/{steps.length}</span></span>
                 {log.length > 2 && !busy && <button type="button" onClick={restart} className="flex items-center gap-1 rounded-full px-2 py-1 hover:bg-surface-2"><RotateCcw className="h-3.5 w-3.5" /> Start again</button>}
               </div>
-              <div className="mt-2 flex gap-1.5" aria-hidden="true">
-                {steps.map((s, i) => <span key={s} className={`h-1.5 flex-1 rounded-full transition-colors duration-500 ${i < step - (ask ? 1 : 0) ? "bg-success" : i === step - 1 && ask ? "bg-primary" : "bg-border"}`} />)}
+              <div className="bt-bar3d mt-3" aria-hidden="true">
+                <div className="bt-bar3d-fill" style={{ width: `${Math.max(8, Math.round(((step - (ask ? 1 : 0)) / steps.length) * 100))}%` }} />
               </div>
+              <p className="mt-2 text-center text-xs font-semibold text-primary" aria-live="polite">{cheerFor(step - (ask ? 1 : 0), steps.length)}</p>
             </div>
 
             <div key={lastMe} className="animate-[chat-in_.35s_ease-out] px-5 pb-6 pt-5 sm:px-6">
@@ -385,4 +387,14 @@ function Field({ onSubmit, value, onChange, placeholder, autoComplete }) {
       <button className="btn-primary px-4" aria-label="Send"><ArrowRight className="h-5 w-5" /></button>
     </form>
   );
+}
+
+// Encouragement under the progress bar.
+function cheerFor(done, total) {
+  const p = done / total;
+  if (p <= 0) return "Let's go! 🚀";
+  if (p < 0.4) return "Great start! ⚡";
+  if (p < 0.7) return "Halfway there! 🔥";
+  if (p < 1) return "Almost there! 🎯";
+  return "All done! 🎉";
 }

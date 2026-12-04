@@ -22,3 +22,9 @@ test("batch 1 uses batch1_week; school without start is skipped", () => {
   assert.equal(rows[0].modules[1].at, "2026-11-29T04:30:00.000Z");
   assert.equal(rows[0].alert, false);
 });
+
+test("school module order override moves a module", () => {
+  const [r] = batchCalendar(mods, null, [{ name: "D", batch_start: "2026-12-06T04:30:00Z", students: 1, module_weeks: { a: 2, b: 1 } }], Date.parse("2026-12-01T00:00:00Z"));
+  assert.equal(r.modules[0].id, "b");
+  assert.equal(r.modules[1].at, "2026-12-13T04:30:00.000Z");
+});

@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 import { CircleCheck, Flag, Square } from "lucide-react";
-import { endRace, setSchoolBatch, startRace } from "../actions";
+import { endRace, setSchoolBatch, setSchoolModuleWeek, setSchoolSignup, startRace } from "../actions";
 import { ActionButton } from "../StudioAction";
 
 const LENGTHS = [[24, "24 hours"], [48, "48 hours"], [72, "3 days"], [168, "1 week"]];
@@ -58,6 +58,43 @@ export function SchoolBatchRow({ school }) {
         <input name="start" type="datetime-local" defaultValue={value} className="input" /></label>
       <button className="btn-secondary" disabled={pending}>{pending ? "Saving…" : "Save"}</button>
       {state?.ok && <span className="inline-flex items-center gap-1 text-sm text-success"><CircleCheck className="h-4 w-4" /> Saved</span>}
+      {state && !state.ok && <span role="alert" className="text-sm text-danger">{state.error}</span>}
+    </form>
+  );
+}
+
+// Sign-up list: tick to show the school when a student signs up; Place 1 = top of the list.
+export function SchoolSignupRow({ school }) {
+  const [state, action, pending] = useActionState(setSchoolSignup, null);
+  return (
+    <form action={action} className="flex flex-wrap items-center gap-3 px-5 py-3">
+      <input type="hidden" name="school" value={school.id} />
+      <p className="min-w-40 flex-1 font-medium">{school.name}</p>
+      <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" name="show" defaultChecked={school.show_at_signup} className="h-4 w-4" /> Show at sign-up</label>
+      <label className="flex items-center gap-2 text-sm">Place
+        <input name="order" type="number" min="0" max="999" inputMode="numeric" defaultValue={school.signup_order ?? ""} placeholder="A–Z" className="input w-20" /></label>
+      <button className="btn-secondary" disabled={pending}>{pending ? "Saving…" : "Save"}</button>
+      {state?.ok && <span className="inline-flex items-center gap-1 text-sm text-success"><CircleCheck className="h-4 w-4" /> Saved</span>}
+      {state && !state.ok && <span role="alert" className="text-sm text-danger">{state.error}</span>}
+    </form>
+  );
+}
+
+// One paid module in a school batch: which week it opens (empty = the course default week).
+export function SchoolModuleWeek({ schoolId, module, week }) {
+  const [state, action, pending] = useActionState(setSchoolModuleWeek, null);
+  return (
+    <form action={action} className="flex flex-wrap items-center gap-2 py-2">
+      <input type="hidden" name="school" value={schoolId} />
+      <input type="hidden" name="chapter" value={module.id} />
+      <span className="min-w-40 flex-1 text-sm">{module.title} <span className="text-muted">(default week {module.week})</span></span>
+      <label className="flex items-center gap-2 text-sm">Week
+        <select name="week" defaultValue={week ?? ""} className="input w-24">
+          <option value="">Default</option>
+          {[1, 2, 3, 4, 5, 6, 7, 8].map((w) => <option key={w} value={w}>{w}</option>)}
+        </select></label>
+      <button className="btn-secondary" disabled={pending}>{pending ? "Saving…" : "Save"}</button>
+      {state?.ok && <CircleCheck className="h-4 w-4 text-success" aria-label="Saved" />}
       {state && !state.ok && <span role="alert" className="text-sm text-danger">{state.error}</span>}
     </form>
   );

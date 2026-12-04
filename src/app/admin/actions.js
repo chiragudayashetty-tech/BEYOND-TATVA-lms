@@ -535,6 +535,25 @@ export async function setTestAccount(studentId, test) {
 }
 
 // One school = one batch: the Sunday Module 1 opens for every student of that school. Empty = clear.
+// Sign-up list: show the school or not, and its place (1 = top; empty = A–Z after the ordered ones).
+export async function setSchoolSignup(_, fd) {
+  const school = str(fd, "school");
+  if (!school) return { ok: false, error: "Pick a school." };
+  const raw = str(fd, "order");
+  const order = raw === "" ? null : Number(raw);
+  if (order !== null && !(Number.isInteger(order) && order >= 0 && order <= 999)) return { ok: false, error: "Order must be a whole number 0 to 999." };
+  return run((s) => s.rpc("admin_set_school_signup", { p_school: school, p_show: fd.get("show") === "on", p_order: order }));
+}
+
+// School batch: move a module to another week for this school only (empty = default week).
+export async function setSchoolModuleWeek(_, fd) {
+  const school = str(fd, "school"), chapter = str(fd, "chapter"), raw = str(fd, "week");
+  if (!school || !chapter) return { ok: false, error: "Pick a school and a module." };
+  const week = raw === "" ? null : Number(raw);
+  if (week !== null && !(Number.isInteger(week) && week >= 1 && week <= 12)) return { ok: false, error: "Week must be 1 to 12." };
+  return run((s) => s.rpc("admin_set_school_module_week", { p_school: school, p_chapter: chapter, p_week: week }));
+}
+
 export async function setSchoolBatch(_, fd) {
   const school = str(fd, "school");
   if (!school) return { ok: false, error: "Pick a school." };
