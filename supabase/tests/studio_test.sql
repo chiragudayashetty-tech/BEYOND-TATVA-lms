@@ -443,6 +443,8 @@ select 'K1 XP adds checks, quizzes, watched modules and graded assignments (8/10
   (x ->> 'assignments')::int = 40 and (x ->> 'modules')::int % 100 = 0
   and (x ->> 'total')::int = (x ->> 'checks')::int + (x ->> 'quizzes')::int + (x ->> 'modules')::int + 40 as pass
   from (select public.student_xp('eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee') x) s;
+-- The leaderboard needs course access (20261204000001); this student gets it for these checks only.
+insert into public.course_access (student_id, course_id, source) values ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee', 'ai-for-students', 'admin');
 set role authenticated; select pg_temp.as_user('eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee');
 do $$ begin perform public.student_xp(auth.uid()); raise exception 'K2 FAIL';
 exception when others then if sqlerrm like 'K2%' then raise; end if; raise notice 'K2 pass: XP helper is internal'; end $$;
@@ -463,6 +465,7 @@ select 'K5 hidden: not in the list, still sees own rank' t,
   not exists (select 1 from jsonb_array_elements(b -> 'top') e where (e ->> 'me')::boolean) and (b -> 'me' ->> 'hidden')::boolean as pass
   from (select public.xp_leaderboard() b) x;
 select public.set_leaderboard_hidden(false);
+reset role; delete from public.course_access where student_id = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee'; set role authenticated; select pg_temp.as_user('eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee');
 do $$ begin perform public.admin_insights(30); raise exception 'K6 FAIL';
 exception when others then if sqlerrm like 'K6%' then raise; end if; raise notice 'K6 pass: %', sqlerrm; end $$;
 select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
@@ -2041,3 +2044,39 @@ select 'B224 a ticked filter with no value yet is ignored, not misread' t,
 insert into public.wa_segments (name, recipient, filters) values ('B empty', 'parent', '{"schools":[],"enrolled":"yes","watch":""}');
 select 'B225 saving an audience drops empty filters' t,
   (select filters = '{"enrolled":"yes"}'::jsonb from public.wa_segments where name = 'B empty') as pass;
+
+-- ── Durga controls (20261204000001): sign-up order, per-school module order, leaderboard lock ──
+reset role;
+insert into public.schools (name, code, teacher_code, batch_start) values ('Durga Test', 'DURGA-T1', 'DURGA-TT1', '2026-11-29 10:00 Asia/Kolkata');
+select set_config('bt.bs', (select id::text from public.schools where code = 'DURGA-T1'), false), set_config('bt.c1', (select id::text from public.chapters where course_id = 'ai-for-students' and batch_week = 1), false), set_config('bt.c3', (select id::text from public.chapters where course_id = 'ai-for-students' and batch_week = 3), false);
+update public.profiles set school_id = current_setting('bt.bs')::uuid where id = 'ba000000-0000-0000-0000-000000000001';
+set role authenticated; select pg_temp.as_user('ba000000-0000-0000-0000-000000000001');
+do $$ begin perform public.admin_set_school_module_week(current_setting('bt.bs')::uuid, current_setting('bt.c1')::uuid, 2); raise exception 'D1 FAIL';
+exception when insufficient_privilege then raise notice 'D1 pass: only admins move modules'; end $$;
+select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+select public.admin_set_school_module_week(current_setting('bt.bs')::uuid, current_setting('bt.c1')::uuid, 3);
+select public.admin_set_school_module_week(current_setting('bt.bs')::uuid, current_setting('bt.c3')::uuid, 1);
+reset role;
+select 'D2 school module order: Module 3 first, Module 1 in week 3' t,
+  public.chapter_release_for(current_setting('bt.c3')::uuid, 'ba000000-0000-0000-0000-000000000001') = '2026-11-29 10:00 Asia/Kolkata'
+  and public.chapter_release_for(current_setting('bt.c1')::uuid, 'ba000000-0000-0000-0000-000000000001') = '2026-12-13 10:00 Asia/Kolkata' as pass;
+set role authenticated; select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+select 'D3 Studio sees the moved weeks' t, (select (module_weeks ->> current_setting('bt.c1'))::int = 3 from public.admin_school_batches() where name = 'Durga Test') as pass;
+select public.admin_set_school_module_week(current_setting('bt.bs')::uuid, current_setting('bt.c1')::uuid, null);
+select public.admin_set_school_module_week(current_setting('bt.bs')::uuid, current_setting('bt.c3')::uuid, null);
+reset role;
+select 'D4 reset goes back to the default order' t, public.chapter_release_for(current_setting('bt.c1')::uuid, 'ba000000-0000-0000-0000-000000000001') = '2026-11-29 10:00 Asia/Kolkata' as pass;
+update public.profiles set school_id = null where id = 'ba000000-0000-0000-0000-000000000001';
+
+update public.schools set show_at_signup = true where code in ('DURGA-T1');
+insert into public.schools (name, code, teacher_code, show_at_signup) values ('Aaa First Alpha', 'AAA-1', 'AAA-T-1', true);
+set role authenticated; select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+select public.admin_set_school_signup(current_setting('bt.bs')::uuid, true, 1);
+select 'D5 a school with an order comes first at sign-up' t, (select name from public.signup_schools() limit 1) = 'Durga Test' as pass;
+reset role; set role anon;
+select 'D6 website gets the same list, names only' t, (select name from public.public_signup_schools() limit 1) = 'Durga Test' as pass;
+reset role; set role authenticated; select pg_temp.as_user('5c000000-0000-0000-0000-000000000001');
+select 'D7 a student without course access gets no leaderboard' t, public.xp_leaderboard(10, 'all') is null as pass;
+select pg_temp.as_user('ba000000-0000-0000-0000-000000000001');
+select 'D8 an enrolled student still gets it' t, public.xp_leaderboard(10, 'all') is not null as pass;
+reset role;

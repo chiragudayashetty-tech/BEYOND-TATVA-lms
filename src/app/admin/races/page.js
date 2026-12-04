@@ -2,7 +2,9 @@ import { Flag } from "lucide-react";
 import Shell from "@/components/shell/Shell";
 import { Badge, Card, Empty, PageTitle } from "@/components/ui";
 import { adminPage } from "@/lib/supabase/server";
-import { EndRaceButton, SchoolBatchRow, StartRaceForm } from "./RaceForms";
+import { getStudioCourse } from "@/lib/data";
+import { batchCalendar } from "@/lib/batch-calendar";
+import { EndRaceButton, SchoolBatchRow, SchoolModuleWeek, SchoolSignupRow, StartRaceForm } from "./RaceForms";
 
 export const metadata = { title: "Class races · Admin · Beyond Tatva" };
 
@@ -11,13 +13,36 @@ const TONE = { live: "success", upcoming: "primary", ended: "neutral" };
 const LABEL = { live: "Live", upcoming: "Upcoming", ended: "Ended (result shown 3 days)" };
 
 export default async function RacesPage() {
-  const { races, error, schools, batches } = await adminPage(async (supabase) => {
-    const [{ data: races, error }, { data: schools }, { data: batches }] = await Promise.all([supabase.rpc("admin_races"), supabase.rpc("admin_schools"), supabase.rpc("admin_school_batches")]);
-    return { races, error, schools, batches };
+  const { races, error, schools, batches, course } = await adminPage(async (supabase) => {
+    const [{ data: races, error }, { data: schools }, { data: batches }, course] = await Promise.all([supabase.rpc("admin_races"), supabase.rpc("admin_schools"), supabase.rpc("admin_school_batches"), getStudioCourse()]);
+    return { races, error, schools, batches, course };
   });
+  const paid = (course?.modules ?? []).filter((m) => m.week).sort((a, b) => a.week - b.week);
+  const calendar = batchCalendar(course?.modules ?? [], course?.batch1Start, batches);
+  const day = (d) => new Date(d).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
   return (
     <Shell roles={["admin"]}>
       <PageTitle title="Races and batches" subtitle="After a workshop: set the school&apos;s batch start and start a class race. Its students see which class leads on Module 0 watched and on enrolments." />
+      <Card title={`Running batches (${calendar.length})`} className="mb-6" pad={false}
+        action={<span className="text-xs text-muted">Red = a module with no lessons opens within 7 days or is already open</span>}>
+        {calendar.length ? (
+          <div className="divide-y divide-border">
+            {calendar.map((b) => (
+              <div key={b.name} className="px-5 py-4">
+                <p className="font-medium">{b.name} {b.alert && <Badge tone="danger">Empty module due</Badge>}</p>
+                <p className="text-sm text-muted">Started {day(b.start)}{b.students != null && ` · ${b.students} students`}{b.next ? ` · next: ${b.next.title} on ${day(b.next.at)}` : " · all modules open"}</p>
+                <ul className="mt-2 flex flex-wrap gap-2 text-xs">
+                  {b.modules.map((m) => (
+                    <li key={m.id} className={`rounded-full border px-2 py-1 ${m.empty && (m.open || m.soon) ? "border-danger text-danger" : m.open ? "border-border text-muted" : "border-border"}`}>
+                      {day(m.at)} · {m.title}{m.empty ? " (no lessons)" : ""}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        ) : <div className="p-5"><Empty title="No batches running" body="Set a school's batch start below." /></div>}
+      </Card>
       <div className="grid gap-6 xl:grid-cols-[1fr_1.2fr]">
         <Card title="Start a race"><StartRaceForm schools={schools ?? []} /></Card>
         <Card title="Races" pad={false}>
@@ -40,7 +65,23 @@ export default async function RacesPage() {
       <Card title="School batches" className="mt-6" pad={false}
         action={<span className="text-xs text-muted">Module 1 opens at this time (IST), then one module every week</span>}>
         <p className="px-5 pt-4 text-sm text-muted">One school = one batch. Every student of the school gets the same dates, however late they join. Clear the date to go back to weekly batches by join date.</p>
-        {batches?.length ? <div className="divide-y divide-border">{batches.map((s) => <SchoolBatchRow key={s.id} school={s} />)}</div>
+        {batches?.length ? <div className="divide-y divide-border">{batches.map((s) => (
+          <div key={s.id}>
+            <SchoolBatchRow school={s} />
+            {s.batch_start && paid.length > 0 && (
+              <details className="px-5 pb-4">
+                <summary className="min-h-11 cursor-pointer py-2 text-sm font-medium text-primary">Shuffle modules for {s.name}</summary>
+                <p className="mb-1 text-xs text-muted">Week 1 opens on the batch start, week 2 seven days later, and so on. Only this school changes.</p>
+                <div className="divide-y divide-border">{paid.map((m) => <SchoolModuleWeek key={m.id} schoolId={s.id} module={m} week={s.module_weeks?.[m.id]} />)}</div>
+              </details>
+            )}
+          </div>
+        ))}</div>
+          : <div className="p-5"><Empty title="No schools yet" body="Add a school in Schools and people." /></div>}
+      </Card>
+      <Card title="Sign-up school list" className="mt-6" pad={false}
+        action={<span className="text-xs text-muted">Place 1 = top. Empty = A–Z after the placed ones. Same order on the website chat.</span>}>
+        {batches?.length ? <div className="divide-y divide-border">{[...batches].sort((a, b) => (a.signup_order ?? 1e9) - (b.signup_order ?? 1e9) || a.name.localeCompare(b.name)).map((s) => <SchoolSignupRow key={s.id} school={s} />)}</div>
           : <div className="p-5"><Empty title="No schools yet" body="Add a school in Schools and people." /></div>}
       </Card>
     </Shell>

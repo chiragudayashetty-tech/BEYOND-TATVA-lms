@@ -21,10 +21,11 @@ const mins = (s) => `${Math.round((s ?? 0) / 60)} min`;
 const isClosed = (r) => (r.outcome ?? "open") !== "open";
 
 // School → status → rows, keeping the sorted order inside each group. Schools with most rows first.
-function groupRows(rows) {
+// byClass: the Closed tab splits each school by class instead of status.
+function groupRows(rows, byClass = false) {
   const schools = new Map();
   for (const r of rows) {
-    const school = schoolOf(r), status = String(r.status ?? "").trim() || "No status yet";
+    const school = schoolOf(r), status = byClass ? (r.grade ? `Class ${r.grade}` : "Class not given") : String(r.status ?? "").trim() || "No status yet";
     if (!schools.has(school)) schools.set(school, new Map());
     const st = schools.get(school);
     st.set(status, [...(st.get(status) ?? []), r]);
@@ -215,14 +216,14 @@ export default async function PipelinePage({ searchParams }) {
           <div className="p-5"><Empty icon={Filter} title={filtered ? "No one matches these filters" : "Nobody here yet"} body={filtered ? "Change or clear the filters." : "Website leads appear once the website sends them to the LMS. Students appear when they sign in."} /></div>
         ) : (
           <div className="border-t border-border">
-            {groupRows(rows.slice(0, 500)).map((g) => (
-              <details key={g.school} open className="border-b border-border last:border-0">
+            {groupRows(rows.slice(0, 500), tab === "closed").map((g) => (
+              <details key={g.school} open={tab !== "closed"} className="border-b border-border last:border-0">
                 <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 bg-surface-2 px-5 py-2 font-semibold">
                   <span>{g.school}</span><span className="text-xs font-normal text-muted">{g.total}</span>
                 </summary>
                 {g.statuses.map(([status, list]) => (
-                  <div key={status}>
-                    <div className="px-5 pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-muted">{status} · {list.length}</div>
+                  <details key={status} open={tab !== "closed"}>
+                    <summary className="min-h-11 cursor-pointer px-5 pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-muted">{status} · {list.length}</summary>
                     <ul className="divide-y divide-border">
                 {list.map((r) => (
                   <li key={r.student_id ?? r.lead_id} className="flex flex-wrap items-start gap-3 px-5 py-3 text-sm">
@@ -257,7 +258,7 @@ export default async function PipelinePage({ searchParams }) {
                   </li>
                 ))}
                     </ul>
-                  </div>
+                  </details>
                 ))}
               </details>
             ))}
