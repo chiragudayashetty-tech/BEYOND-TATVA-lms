@@ -3,7 +3,7 @@
 import FactLoader from "@/components/FactLoader";
 import { startNavLoader } from "@/components/TopLoader";
 import SocialLinks from "@/components/SocialLinks";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { LoaderCircle } from "lucide-react";
 import { safeNext } from "@/lib/safe-next";
@@ -224,7 +224,7 @@ function LoginForm() {
     }
   }
 
-  const go = (m) => { setMode(m); setError(""); setNotice(""); setCode(""); };
+  const go = (m) => { setMode(m); setError(""); setNotice(""); setCode(""); checking.current = false; };
 
   // Signed in on this device: claim website purchases, then continue (as auth/callback does).
   async function finish() {
@@ -316,12 +316,17 @@ function LoginForm() {
   function onCode(value) {
     const digits = value.replace(/\D/g, "").slice(0, codeLength);
     setCode(digits);
-    if (digits.length === codeLength && !busy) verify(null, digits);
+    if (digits.length === codeLength && !checking.current) verify(null, digits);
   }
 
+  // One check per code: autofill verifies on its own, and a tap on Verify (or a second autofill) must not
+  // check the same, already-used code again and show "wrong or too old" on the next screen.
+  const checking = useRef(false);
   async function verify(e, typed) {
     e?.preventDefault();
     const token = (typed ?? code).trim();
+    if (checking.current) return;
+    checking.current = true;
     setBusy(true);
     setError("");
     // WhatsApp codes are checked by our server, which then remembers the proved number for "Which student?".
@@ -332,6 +337,7 @@ function LoginForm() {
           .catch(() => ({ error: { message: "Couldn't check the code. Try again." } }))
       : await supabase.auth.verifyOtp({ email: codeTo?.email ?? contact.trim(), token, type: "email" });
     if (error) {
+      checking.current = false;
       setBusy(false);
       return setError(friendly(error.message));
     }
