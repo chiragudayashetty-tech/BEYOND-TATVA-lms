@@ -13,7 +13,9 @@ export function register() {
     sendDefaultPii: false,
     tracesSampleRate: env === "production" ? 0.2 : 1,
     enableLogs: true,
-    integrations: [Sentry.consoleLoggingIntegration({ levels: ["warn", "error"] })],
+    // Every console.error on the server also becomes a Sentry issue (alertable), not just a log line: errors
+    // that are caught so the app keeps running must still be seen.
+    integrations: [Sentry.consoleLoggingIntegration({ levels: ["warn", "error"] }), Sentry.captureConsoleIntegration({ levels: ["error"] })],
   });
 }
 
