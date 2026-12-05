@@ -1,9 +1,9 @@
 "use client";
 
 import { useActionState, useState, useTransition } from "react";
-import { ExternalLink, Plus, Undo2, UserCheck } from "lucide-react";
+import { ExternalLink, Plus, RefreshCw, Trash2, Undo2, UserCheck } from "lucide-react";
 import FormStatus from "@/components/FormStatus";
-import { addEnrollment, approveSuggestion, assignEnrollment, revokeEnrollment } from "../actions";
+import { addEnrollment, approveSuggestion, assignEnrollment, deleteEnrollment, fetchPayDetails, revokeEnrollment } from "../actions";
 import { ActionButton } from "../StudioAction";
 
 export function AddEnrollment() {
@@ -19,7 +19,7 @@ export function AddEnrollment() {
         <button disabled={pending} className="btn-primary"><Plus className="h-4 w-4" /> {pending ? "Adding…" : "Add enrollment"}</button>
         <FormStatus state={state} />
       </div>
-      <p className="text-xs text-muted sm:col-span-2">Use this for UPI, cash or school payments. Website payments arrive here on their own.</p>
+      <p className="text-xs text-muted sm:col-span-2">For UPI, cash or school payments. The course unlocks when the student logs in with this phone (or it&apos;s their parent&apos;s phone on the account). New to the app? They sign up with that number, fill in their details, and it unlocks.</p>
     </form>
   );
 }
@@ -76,5 +76,22 @@ export function AssignForm({ purchaseId, students }) {
       <button disabled={pending} className="btn-secondary px-2 py-1 text-xs"><UserCheck className="h-3.5 w-3.5" /> Unlock</button>
       {state && !state.ok && <FormStatus state={state} />}
     </form>
+  );
+}
+
+export function DeleteEnrollmentButton({ id, name, claimed }) {
+  return (
+    <ActionButton action={deleteEnrollment} args={[id]} busy="Deleting…" className="btn-ghost px-2 py-1 text-xs text-danger"
+      confirm={`Delete the enrollment for ${name}?${claimed ? " They lose course access." : ""} No money is refunded. This can't be undone.`}>
+      <Trash2 className="h-3.5 w-3.5" /> Delete
+    </ActionButton>
+  );
+}
+
+export function FetchDetailsButton() {
+  return (
+    <ActionButton action={fetchPayDetails} args={[]} busy="Fetching…" className="btn-secondary min-h-11 px-3">
+      <RefreshCw className="h-4 w-4" /> Get payment details from Razorpay
+    </ActionButton>
   );
 }
