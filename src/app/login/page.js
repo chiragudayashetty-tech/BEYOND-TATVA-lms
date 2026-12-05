@@ -354,7 +354,8 @@ function LoginForm() {
       }
       const { data } = await supabase.auth.getUser();
       const user = data?.user;
-      if (user && !user.email) {
+      // Just paid on /pay: go straight to the details (onboarding unlocks the course); no extra email screen.
+      if (user && !user.email && params.get("paid") !== "1") {
         const { data: profile } = await supabase.from("profiles").select("id").eq("id", user.id).maybeSingle();
         if (!profile) return go("addEmail");
       }
