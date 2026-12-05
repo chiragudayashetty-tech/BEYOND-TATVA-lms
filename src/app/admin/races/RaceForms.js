@@ -22,6 +22,16 @@ export function StartRaceForm({ schools }) {
       <label><span className="label">Runs for</span>
         <select name="hours" className="input" defaultValue="48">{LENGTHS.map(([h, l]) => <option key={h} value={h}>{l}</option>)}</select>
       </label>
+      <fieldset className="sm:col-span-2"><legend className="label">Classes in the race</legend>
+        <div className="flex flex-wrap gap-2">
+          {[8, 9, 10].map((g) => (
+            <label key={g} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-border px-4 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/10">
+              <input type="checkbox" name="grades" value={g} defaultChecked={g !== 10} className="h-4 w-4" /> Class {g}
+            </label>
+          ))}
+        </div>
+        <span className="mt-1 block text-xs text-muted">Only these classes are counted and see the race.</span>
+      </fieldset>
       <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
         <button className="btn-primary" disabled={pending}><Flag className="h-4 w-4" /> {pending ? "Starting…" : "Start race"}</button>
         {state?.ok && <span className="inline-flex items-center gap-1 text-sm text-success"><CircleCheck className="h-4 w-4" /> Race is set. Students of that school see it on their Course page.</span>}

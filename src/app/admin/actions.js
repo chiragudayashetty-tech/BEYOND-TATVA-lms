@@ -518,7 +518,9 @@ export async function startRace(_, fd) {
   const school = str(fd, "school");
   if (!school) return { ok: false, error: "Pick a school." };
   const hours = num(fd, "hours");
-  return run((s) => s.rpc("admin_start_race", { p_school: school, p_starts: istToIso(str(fd, "start")), p_hours: hours }));
+  const grades = fd.getAll("grades").map(Number).filter((g) => [8, 9, 10].includes(g));
+  if (!grades.length) return { ok: false, error: "Pick at least one class." };
+  return run((s) => s.rpc("admin_start_race", { p_school: school, p_starts: istToIso(str(fd, "start")), p_hours: hours, p_grades: grades }));
 }
 
 export async function endRace(schoolId) {

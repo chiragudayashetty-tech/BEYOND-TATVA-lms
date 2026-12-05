@@ -1304,6 +1304,18 @@ select 'R808 starting again replaces it' t, (select count(*) = 1 and bool_and(en
 select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
 select 'R809 the student sees it' t, public.school_race() is not null as pass;
 select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+select public.admin_start_race((select school_id from public.profiles where id = '11111111-1111-1111-1111-111111111111'), now() - interval '1 minute', 24, '{8,10}');
+select 'R820 race for chosen classes only' t, (select grades = '{8,10}' from public.admin_races()) as pass;
+select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
+select 'R821 a class not in the race sees no race' t, public.school_race() is null as pass;
+select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+select public.admin_start_race((select school_id from public.profiles where id = '11111111-1111-1111-1111-111111111111'), now() - interval '1 minute', 24, '{9}');
+select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
+select 'R822 a class in the race sees it, leader only from that class' t, public.school_race() ->> 'enrolled' = 'Class 9' as pass;
+select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+do $$ begin perform public.admin_start_race((select id from public.schools limit 1), now(), 24, '{7}'); raise exception 'R823 FAIL'; exception when others then if sqlerrm like 'R823%' then raise; end if; raise notice 'R823 pass: only classes 8-10'; end $$;
+select public.admin_start_race((select school_id from public.profiles where id = '11111111-1111-1111-1111-111111111111'), now() - interval '1 minute', 24, '{8,9,10}');
+select 'R824 all three classes = everyone (null)' t, (select grades is null from public.admin_races()) as pass;
 select public.admin_end_race((select school_id from public.profiles where id = '11111111-1111-1111-1111-111111111111'));
 select 'R810 end now keeps the final result' t, (select status = 'ended' from public.admin_races()) as pass;
 select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
