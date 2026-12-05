@@ -31,7 +31,9 @@ test("run claims, sends and records each result", async () => {
   assert.deepEqual(r, { sent: 1, failed: 1 });
   assert.equal(calls[0][0], "automation_tick"); // due course messages are queued first
   assert.deepEqual(calls.filter((c) => c[0] === "wa_complete").map((c) => c[1].p_ok), [true, false]);
+  calls.length = 0;
   assert.deepEqual(await runAutomations(db, { now: new Date("2026-11-16T20:00:00Z") }), { waiting: true, sent: 0, failed: 0 });
+  assert.deepEqual(calls.map((c) => c[0]), ["automation_custom_tick"]); // night: queue only, never claim or send
 });
 
 test("AiSensy body carries contact tags, attributes and media", () => {
