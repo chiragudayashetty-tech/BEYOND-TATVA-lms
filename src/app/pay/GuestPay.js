@@ -205,7 +205,7 @@ function PaidVerify({ paid, help }) {
     try { claim = localStorage.getItem(`bt_claim_${paid.paymentId}`); } catch {}
     if (!claim) {
       queueMicrotask(() => setState("signin"));
-      const t = window.setTimeout(() => window.location.assign(signin), 4000);
+      const t = window.setTimeout(() => window.location.assign(signin), 8000);
       return () => window.clearTimeout(t);
     }
     let on = true;
@@ -224,29 +224,32 @@ function PaidVerify({ paid, help }) {
     return () => { on = false; };
   }, [paid.paymentId, signin]);
 
+  const steps = state === "signin"
+    ? ["Sign in with this number", "Add the student's details", "The course opens"]
+    : ["Add the student's details", "The course opens"];
   return (
     <div className="mt-5">
-      <div className="flex items-center gap-3 rounded-xl bg-success-soft p-3">
-        <CheckCircle2 className="h-6 w-6 shrink-0 text-success" />
-        {/* delayed: Razorpay said paid, but our server hasn't confirmed it yet (no signal, or the bank is still capturing). */}
-        <div><p className="font-semibold text-success">{paid.delayed ? "Payment received. We're confirming it." : "Payment done!"}</p><p className="text-xs text-muted">Payment ID: {paid.paymentId}</p></div>
+      <div className="rounded-2xl bg-success-soft p-5 text-center">
+        <CheckCircle2 className="mx-auto h-10 w-10 text-success" />
+        <p className="mt-2 text-lg font-semibold text-success">{paid.delayed ? "Payment received" : "Payment successful"}</p>
+        <p className="mt-1 text-sm text-muted">{paid.delayed ? "Your bank is confirming it. That's normal and takes a minute." : "Your money is safe with us."}</p>
       </div>
-      <div className="mt-4 rounded-xl border border-border p-4 text-sm">
-        <p>Your course is saved on this WhatsApp number:</p>
-        <p className="mt-1 text-xl font-bold">+91 {paid.phone}</p>
-        {state === "signin"
-          ? <p className="mt-3 text-muted">To open the course, sign in with <b>this same number</b>. The course unlocks by itself. No need to pay again.</p>
-          : <p className="mt-3 text-muted">Next: a few details about the student, and the course opens.</p>}
+      <div className="mt-4 rounded-2xl border border-border p-4 text-center">
+        <p className="text-xs uppercase tracking-wide text-muted">Course saved on</p>
+        <p className="mt-1 text-2xl font-bold tracking-wide">+91 {paid.phone}</p>
+        <p className="mt-1 text-xs text-muted">Don&apos;t worry if you close this page. Sign in with this number any time and the course is there.</p>
       </div>
+      <ol className="mt-4 space-y-2 text-sm">
+        {steps.map((s, i) => (
+          <li key={s} className="flex items-center gap-3"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-primary text-xs font-semibold text-white">{i + 1}</span>{s}</li>
+        ))}
+      </ol>
       {error && <p className="mt-3 text-sm text-danger">{error}</p>}
       {state === "signin"
-        ? <>
-            <a href={signin} className="btn-primary mt-4 w-full !py-3 text-base">Sign in and open the course</a>
-            {!error && <p className="mt-2 flex items-center justify-center gap-1.5 text-xs text-muted"><Loader2 className="h-3 w-3 animate-spin" /> Taking you to sign in…</p>}
-          </>
-        : <p className="mt-4 flex items-center justify-center gap-2 text-sm text-muted"><Loader2 className="h-4 w-4 animate-spin" /> Setting up your account…</p>}
-      <p className="mt-2 text-center text-xs text-muted">Wrong number? Message us with your payment ID and we&apos;ll move it.</p>
-      {help && <a href={help} target="_blank" rel="noopener" className="btn-secondary mt-4 w-full"><MessageCircle className="h-4 w-4" /> Need help? WhatsApp us</a>}
+        ? <a href={signin} className="btn-primary mt-5 w-full !py-3 text-base">Continue</a>
+        : <p className="mt-5 flex items-center justify-center gap-2 text-sm text-muted"><Loader2 className="h-4 w-4 animate-spin" /> Getting things ready…</p>}
+      <p className="mt-4 text-center text-xs text-subtle">Payment ID {paid.paymentId}</p>
+      {help && <a href={help} target="_blank" rel="noopener" className="mt-2 block text-center text-xs text-primary underline">Wrong number or need help? WhatsApp us</a>}
     </div>
   );
 }
