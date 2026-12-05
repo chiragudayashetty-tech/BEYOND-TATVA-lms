@@ -55,7 +55,8 @@ export function filterQuery(f, change = {}) {
   return p.map(([k, x]) => `${k}=${encodeURIComponent(x)}`).join("&");
 }
 
-export const isDueRow = (r, today) => Boolean(r.next_date) && r.next_date <= today && (r.outcome ?? "open") === "open";
+// Follow-ups stop when the student has paid (Bought = won) or is lost / do not contact.
+export const isDueRow = (r, today) => Boolean(r.next_date) && r.next_date <= today && r.stage !== 5 && !["lost", "dnc"].includes(r.outcome);
 
 export function applyFilters(rows, f, today, extraDue = () => false) {
   const q = f.q?.toLowerCase();
