@@ -2296,3 +2296,48 @@ select 'Z9536 no login for the set time: one message for that quiet spell' t,
   (select count(*) from public.message_queue where rule_key = 'v3_quiet' and student_id = 'a5000000-0000-0000-0000-000000000001') = 1 as pass;
 update public.automation_rules set mode = 'off' where key like 'v3\_%';
 update public.wa_settings set test_mode = true, school_days = '{1,2,3,4,5,6}';
+
+-- ── WhatsApp v3 Studio RPCs (C2) ─────────────────────────────────────────────
+select pg_temp.as_user('99999999-9999-9999-9999-999999999999');
+do $$ begin perform public.wa_v3_catalog(); raise exception 'Z9601 FAIL'; exception when insufficient_privilege then raise notice 'Z9601 pass: catalog is admin-only'; end $$;
+do $$ begin perform public.admin_wa_v3_save('{"title":"x"}'); raise exception 'Z9602 FAIL'; exception when insufficient_privilege then raise notice 'Z9602 pass: save is admin-only'; end $$;
+select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+select 'Z9603 catalog lists events, fields and templates' t,
+  (select jsonb_array_length(c -> 'events') = 31 and jsonb_array_length(c -> 'fields') = 31 and c -> 'templates' @> '[{"key":"v3_en"}]' from public.wa_v3_catalog() c) as pass;
+create temp table c2 (k text);
+insert into c2 select public.admin_wa_v3_save(jsonb_build_object('title', 'C2 grade 9', 'event_kind', 'quiz_failed', 'recipient', 'student', 'template_key', 'v3_en',
+  'cond_tree', jsonb_build_object('all', jsonb_build_array(jsonb_build_object('field', 'grade', 'op', 'eq', 'value', 9),
+    jsonb_build_object('field', 'school', 'op', 'eq', 'value', (select id from public.schools where name = 'St Test'))))));
+select 'Z9604 save creates a v3 rule that starts Off' t, (select engine = 'v3' and mode = 'off' and key like 'v3\_%' from public.automation_rules where key = (select k from c2)) as pass;
+do $$ begin perform public.admin_wa_v3_save(jsonb_build_object('key', (select k from c2), 'title', 'C2', 'cond_tree', '{"all":[{"field":"nope","op":"eq","value":1}]}'::jsonb));
+  raise exception 'Z9605 FAIL'; exception when others then if sqlerrm like 'Z9605%' then raise; end if; raise notice 'Z9605 pass: %', sqlerrm; end $$;
+select public.admin_wa_v3_set_mode((select k from c2), 'test');
+select 'Z9606 set mode to test' t, (select mode = 'test' and test_only and enabled from public.automation_rules where key = (select k from c2)) as pass;
+select public.admin_wa_v3_save(jsonb_build_object('key', (select k from c2), 'title', 'C2 renamed'));
+select 'Z9607 an edit keeps the mode' t, (select mode = 'test' and title = 'C2 renamed' from public.automation_rules where key = (select k from c2)) as pass;
+select 'Z9608 preview: Asha matches, others left out with a reason' t,
+  (select (p ->> 'count')::int >= 1 and p -> 'sample' ? 'Asha' and p -> 'excluded' @> '[{"reason":"Conditions not met"}]' from public.wa_v3_preview((select k from c2)) p) as pass;
+select 'Z9609 sample shows first name and a masked number only' t,
+  (select s @> jsonb_build_array(jsonb_build_object('name', 'Asha', 'phone', '+91 •••••0002', 'lang', 'en', 'template_key', 'v3_en'))
+     and s::text not like '%9811300002%' from public.wa_v3_sample((select k from c2)) s) as pass;
+create temp table c2t as select public.wa_v3_test_send((select k from c2), 'a5000000-0000-0000-0000-000000000001') id;
+select 'Z9610 test send goes to the test number, filled for a real match' t,
+  (select phone = (select test_phone from public.wa_settings limit 1) and test_send and params = '["Asha"]'::jsonb
+   from public.message_queue where id = (select id from c2t)) as pass;
+create temp table c2d as select public.admin_wa_v3_duplicate((select k from c2)) k;
+select 'Z9611 duplicate is a new Off copy' t,
+  (select title = 'Copy of C2 renamed' and mode = 'off' and cond_tree = (select cond_tree from public.automation_rules where key = (select k from c2))
+   from public.automation_rules where key = (select k from c2d)) as pass;
+select 'Z9612 why-log returns a list' t, jsonb_typeof(public.wa_v3_decisions(null, 'a5000000-0000-0000-0000-000000000001')) = 'array' as pass;
+select public.admin_wa_v3_archive((select k from c2));
+select 'Z9613 archive switches the rule off and hides it from the list' t,
+  (select mode = 'off' and archived_at is not null from public.automation_rules where key = (select k from c2))
+  and not public.wa_v3_rules() @> jsonb_build_array(jsonb_build_object('key', (select k from c2)))
+  and public.wa_v3_rules(true) @> jsonb_build_array(jsonb_build_object('key', (select k from c2))) as pass;
+do $$ begin perform public.admin_wa_v3_set_mode((select k from c2), 'on'); raise exception 'Z9614 FAIL';
+exception when others then if sqlerrm like 'Z9614%' then raise; end if; raise notice 'Z9614 pass: %', sqlerrm; end $$;
+select public.admin_wa_school((select id from public.schools where name = 'St Test'), '{"price_inr": 1499}');
+select 'Z9615 school price saved' t, (select price_inr = 1499 from public.schools where name = 'St Test') as pass;
+select public.admin_wa_template_pair('v3_solo', 'V3G', true);
+select 'Z9616 template paired by group' t, (select group_key = 'v3g' and parent_english_ok from public.wa_templates where key = 'v3_solo') as pass;
+update public.wa_templates set group_key = null, parent_english_ok = false where key = 'v3_solo';
