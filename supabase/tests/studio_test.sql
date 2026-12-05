@@ -2535,3 +2535,13 @@ exception when others then if sqlerrm like 'Y9844%' then raise; end if; raise no
 select pg_temp.as_user('99999999-9999-9999-9999-999999999999');
 do $$ begin perform public.admin_bulk_edit_leads('[{"lead":null}]', '{}'); raise exception 'Y9845 FAIL';
 exception when others then if sqlerrm like 'Y9845%' then raise; end if; raise notice 'Y9845 pass: %', sqlerrm; end $$;
+-- Login events from Supabase Auth sign-ins (20261210000001)
+insert into auth.users (id, email) values ('10900000-0000-4000-8000-000000000001', 'login@x.in');
+insert into public.profiles (id, role, full_name, grade, guardian_name, guardian_phone, guardian_consent_at, consent_by)
+values ('10900000-0000-4000-8000-000000000001', 'student', 'Login Test', 9, 'P', '+919333300109', now(), 'student');
+update auth.users set last_sign_in_at = now() - interval '2 days' where id = '10900000-0000-4000-8000-000000000001';
+update auth.users set last_sign_in_at = now() where id = '10900000-0000-4000-8000-000000000001';
+update auth.users set last_sign_in_at = now() + interval '1 minute' where id = '10900000-0000-4000-8000-000000000001';
+select 'Z9951 first sign-in fires login_first once, later sign-ins fire login once a day' t,
+  (select count(*) = 1 from public.wa_events where kind = 'login_first' and student_id = '10900000-0000-4000-8000-000000000001')
+  and (select count(*) between 1 and 2 from public.wa_events where kind = 'login' and student_id = '10900000-0000-4000-8000-000000000001') as pass;

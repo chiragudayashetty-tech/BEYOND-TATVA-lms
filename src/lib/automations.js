@@ -68,7 +68,13 @@ const waEvent = (track, outcome, msg, error) => track(`whatsapp_${outcome}`, `wh
 
 export async function runAutomations(db, { now = new Date(), force = false, send = sendAisensy, track = trackServer } = {}) {
   const minuteIST = (now.getUTCHours() * 60 + now.getUTCMinutes() + 330) % 1440;
-  if (!force && (minuteIST < 480 || minuteIST >= 1260)) return { waiting: true, sent: 0, failed: 0 };
+  if (!force && (minuteIST < 480 || minuteIST >= 1260)) {
+    // Quiet hours: send nothing, but still turn tonight's events into queued messages (they go out from 8:00),
+    // so the why-log and Studio counts are up to date.
+    const { error: nightError } = await db.rpc("automation_custom_tick");
+    if (nightError) console.error("automation_custom_tick failed", nightError.message);
+    return { waiting: true, sent: 0, failed: 0 };
+  }
   if (!process.env.AISENSY_API_KEY && send === sendAisensy) return { off: true, sent: 0, failed: 0 };
   // Queue the time-based course messages that are due now (m0 nudges, weekly modules, reports…). A failure here
   // must not stop the sending of messages already queued.
