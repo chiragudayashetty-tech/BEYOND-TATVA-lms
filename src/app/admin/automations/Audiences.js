@@ -30,12 +30,26 @@ export default function Audiences({ segments }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ids, revision]);
   const countLabel = id => counts[id] === undefined ? "Counting…" : counts[id] === "error" ? "Count unavailable" : `${counts[id]} ${counts[id] === 1 ? "number" : "numbers"}`;
+  const router = useRouter();
+  const [deleting, setDeleting] = useState(null);
+  const [listNotice, setListNotice] = useState("");
+  const remove = async segment => {
+    if (!window.confirm(`Delete the audience "${segment.name}"? This can't be undone.`)) return;
+    setDeleting(segment.id); setListNotice("");
+    try {
+      const {error} = await createClient().from("wa_segments").delete().eq("id", segment.id);
+      if (error) setListNotice(error.code === "23503" ? `"${segment.name}" is used by a rule. Delete or change that rule first.` : "Could not delete this audience. Please try again.");
+      else { if (selected?.id === segment.id) setSelected(null); router.refresh(); }
+    } catch { setListNotice("Could not delete this audience. Please try again."); }
+    setDeleting(null);
+  };
   const edit = segment => { setSelected(segment); setRevision(r => r+1); };
   return <div className="space-y-4">
     <Card title="Saved audiences" action={<button className="btn-primary" onClick={() => edit({})}>Create audience</button>}>
       <p className="text-sm text-muted">Choose who should receive a message. Every filter you add must match.</p>
       {!segments.length && <p className="mt-3 text-sm">No audiences yet. Start by creating one.</p>}
-      <ul className="mt-3 space-y-2">{segments.map(s => <li key={s.id} className="flex min-w-0 items-center justify-between gap-3"><span className="min-w-0"><span className="block break-words">{s.name}</span><span className="block text-sm text-muted">{countLabel(s.id)}</span></span><button className="btn-secondary" onClick={() => edit(s)}>Edit</button></li>)}</ul>
+      <ul className="mt-3 space-y-2">{segments.map(s => <li key={s.id} className="flex min-w-0 items-center justify-between gap-3"><span className="min-w-0"><span className="block break-words">{s.name}</span><span className="block text-sm text-muted">{countLabel(s.id)}</span></span><span className="flex shrink-0 gap-2"><button className="btn-secondary" onClick={() => edit(s)}>Edit</button><button className="btn-secondary text-red-500" disabled={deleting === s.id} onClick={() => remove(s)}>{deleting === s.id ? "Deleting…" : "Delete"}</button></span></li>)}</ul>
+      {listNotice && <p role="alert" className="mt-3 text-sm text-red-500">{listNotice}</p>}
     </Card>
     {catalog === null ? <p role="status">Loading filters…</p> : !catalog.length && <Card title="Audience filters coming soon"><p className="text-sm text-muted">We&apos;re setting up the filter choices. Your saved audiences are kept safe.</p></Card>}
     {selected && <AudienceEditor key={revision} segment={selected} catalog={catalog || []} close={() => setSelected(null)} />}
