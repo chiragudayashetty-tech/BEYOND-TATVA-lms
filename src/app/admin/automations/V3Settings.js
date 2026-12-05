@@ -22,6 +22,7 @@ function SettingsForm({ settings }) {
   const [draft, setDraft] = useState({
     marketing_cap: settings?.marketing_cap ?? 1,
     utility_cap: settings?.utility_cap ?? 2,
+    weekly_cap: settings?.weekly_cap ?? 7,
     school_from: String(settings?.school_from || "08:30").slice(0, 5),
     school_to: String(settings?.school_to || "15:30").slice(0, 5),
     school_days: (settings?.school_days || [1, 2, 3, 4, 5, 6]).map(Number),
@@ -41,7 +42,7 @@ function SettingsForm({ settings }) {
     start(async () => {
       setNotice("");
       const { error } = await createClient().rpc("admin_wa_v3_settings", { p: {
-        marketing_cap: Number(draft.marketing_cap), utility_cap: Number(draft.utility_cap),
+        marketing_cap: Number(draft.marketing_cap), utility_cap: Number(draft.utility_cap), weekly_cap: Number(draft.weekly_cap),
         school_from: draft.school_from, school_to: draft.school_to, school_days: draft.school_days,
         workshop_status: draft.workshop_status, callback_status: draft.callback_status,
       } });
@@ -56,6 +57,7 @@ function SettingsForm({ settings }) {
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="label">Marketing messages per number each day<input className="input" type="number" min="0" max="10" required value={draft.marketing_cap} onChange={(event) => set("marketing_cap", event.target.value)} /></label>
         <label className="label">Utility messages per number each day<input className="input" type="number" min="0" max="10" required value={draft.utility_cap} onChange={(event) => set("utility_cap", event.target.value)} /></label>
+        <label className="label">Weekly limit per number<input className="input" type="number" min="1" max="20" required value={draft.weekly_cap} onChange={(event) => set("weekly_cap", event.target.value)} /></label>
         <label className="label">School hours start (India time)<input className="input" type="time" required value={draft.school_from} onChange={(event) => set("school_from", event.target.value)} /></label>
         <label className="label">School hours end (India time)<input className="input" type="time" required value={draft.school_to} onChange={(event) => set("school_to", event.target.value)} /></label>
       </div>
@@ -64,7 +66,6 @@ function SettingsForm({ settings }) {
         <label className="label">Workshop-completed status pattern<input className="input" required minLength="3" maxLength="60" value={draft.workshop_status} onChange={(event) => set("workshop_status", event.target.value)} /></label>
         <label className="label">Callback status pattern<input className="input" required minLength="3" maxLength="60" value={draft.callback_status} onChange={(event) => set("callback_status", event.target.value)} /></label>
       </div>
-      <div className="rounded-xl bg-surface-2 p-3 text-sm"><b>Weekly backstop: {settings?.weekly_cap ?? 7}</b><p className="text-muted">The current settings RPC does not let Studio change this limit.</p></div>
       <div className="flex flex-wrap items-center gap-3"><button className="btn-primary min-h-11" disabled={pending}>{pending ? "Saving…" : "Save sending rules"}</button><p role="status" className="text-sm">{notice}</p></div>
     </form>
   </Card>;
