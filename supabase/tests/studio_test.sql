@@ -2452,3 +2452,26 @@ do $$ begin perform public.admin_wa_v3_settings('{"weekly_cap": 50}'); raise exc
 insert into public.wa_decisions (rule_key, outcome, reason) values ((select k from c2), 'sent', ''), ((select k from c2), 'skipped', 'x'), ((select k from c2), 'skipped', 'y');
 select 'Z9804 rules list has today''s sent and skipped counts' t,
   (select r ->> 'sent_today' = '1' and r ->> 'skipped_today' = '2' from jsonb_array_elements(public.wa_v3_rules(true)) r where r ->> 'key' = (select k from c2)) as pass;
+-- Admin edits a lead / moves a child to the right school (20261208000002)
+select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+insert into public.schools (name, code, teacher_code) values ('St Right', 'RIGHT-ABC', 'RIGHT-T-XYZ');
+insert into public.classes (school_id, name, grade) values ((select id from public.schools where name = 'St Test'), 'X9 old', 9);
+insert into public.enrollments (class_id, student_id) values ((select id from public.classes where name = 'X9 old'), '5c0ffee0-0000-4000-8000-000000000099');
+create temp table e1 as select public.admin_edit_lead((select id from public.leads where reference = 'sc-6'), ' Preetham D ', 'Sumana', 10::smallint, 'b',
+  (select id from public.schools where name = 'St Right')) r;
+select 'Y9811 edit lead moves the lead and the account to the right school' t,
+  (select r from e1) @> '{"account_moved":true,"classes_left":1,"school":"St Right"}'
+  and (select student_name = 'Preetham D' and section = 'B' and grade = 10 and school_name = 'St Right' and updated_source = 'studio'
+       from public.leads where reference = 'sc-6')
+  and (select school_id = (select id from public.schools where name = 'St Right') and school_name is null and grade = 10
+       from public.profiles where id = '5c0ffee0-0000-4000-8000-000000000099')
+  and not exists (select 1 from public.enrollments where student_id = '5c0ffee0-0000-4000-8000-000000000099') as pass;
+create temp table e2 as select public.admin_edit_lead((select id from public.leads where reference = 'sc-6'), 'Preetham D', 'Sumana', 10::smallint, null,
+  null, 'Some Other School', false) r;
+select 'Y9812 typed school without moving the account leaves the account alone' t,
+  (select r ->> 'account_moved' = 'false' from e2)
+  and (select school_name = 'Some Other School' from public.leads where reference = 'sc-6')
+  and (select school_id = (select id from public.schools where name = 'St Right') from public.profiles where id = '5c0ffee0-0000-4000-8000-000000000099') as pass;
+select pg_temp.as_user('99999999-9999-9999-9999-999999999999');
+do $$ begin perform public.admin_edit_lead((select id from public.leads limit 1), 'x', null, null, null); raise exception 'Y9813 FAIL';
+exception when others then if sqlerrm like 'Y9813%' then raise; end if; raise notice 'Y9813 pass: %', sqlerrm; end $$;

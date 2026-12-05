@@ -412,6 +412,22 @@ export async function restoreLead(id) {
   return res.ok ? { ok: true, message: "Restored." } : res;
 }
 
+// Fix a lead's details; school = an LMS school id, or "other" + a typed name. move: the linked account moves too.
+export async function editLead(_, fd) {
+  const id = str(fd, "id"), pick = str(fd, "school");
+  if (!id) return { ok: false, error: "Nothing selected." };
+  const res = await rpc("admin_edit_lead", {
+    p_lead: id, p_student_name: str(fd, "student_name"), p_parent_name: str(fd, "parent_name"),
+    p_grade: num(fd, "grade") || null, p_section: str(fd, "section"),
+    p_school: pick && pick !== "other" ? pick : null, p_school_name: pick === "other" ? str(fd, "school_name") : null,
+    p_move_account: fd.get("move") === "on",
+  }, "/admin");
+  if (!res.ok) return res;
+  const d = res.data ?? {};
+  return { ok: true, message: ["Saved.", d.account_moved && `Student account moved to ${d.school ?? "no school"}.`,
+    d.classes_left > 0 && `Removed from ${d.classes_left} class${d.classes_left > 1 ? "es" : ""} at the old school.`].filter(Boolean).join(" ") };
+}
+
 // Offline leads (typed in or pasted).
 export async function addLead(_, fd) {
   const res = await rpc("admin_add_lead", {
