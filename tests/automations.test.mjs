@@ -94,3 +94,12 @@ test("provider reply is bounded and cannot echo the API key", async () => {
   assert.equal(result.reply.length,200);
   assert.ok(!result.reply.includes("private-key"));
 });
+
+test("a stored v3 engine error is returned so the route reports it to Sentry", async () => {
+  const db = {
+    rpc: async (fn) => (fn === "automation_claim" ? { data: [] } : { data: 1 }),
+    from: () => ({ select: () => ({ maybeSingle: async () => ({ data: { last_tick_error: "UPDATE requires a WHERE clause" } }) }) }),
+  };
+  const r = await runAutomations(db, { now: new Date("2026-12-05T20:00:00Z") });
+  assert.deepEqual(r.errors, ["wa_v3_tick: UPDATE requires a WHERE clause"]);
+});
