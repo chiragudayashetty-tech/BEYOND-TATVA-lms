@@ -561,3 +561,95 @@ export async function setSchoolBatch(_, fd) {
   if (!school) return { ok: false, error: "Pick a school." };
   return run((s) => s.rpc("admin_set_school_batch", { p_school: school, p_start: istToIso(str(fd, "start")) }));
 }
+
+// ── Pipeline: select several people at once (Chirag 2026-12-05) ────────────────────────────────────────
+// items: [{ lead, student, phone }] from the Pipeline rows. Names and dates are read here, never trusted
+// from the browser. Leads go to the 30-day trash; accounts are deleted for good only with typed confirm.
+const UUID = /^[0-9a-f-]{36}$/i;
+const pick = (items, k) => [...new Set((Array.isArray(items) ? items : []).map((i) => i?.[k]).filter((v) => UUID.test(String(v))))];
+const tenOf = (p) => String(p || "").replace(/\D/g, "").slice(-10);
+
+export async function bulkDelete(items, typed = "") {
+  const leads = pick(items, "lead"), students = pick(items, "student");
+  if (!leads.length && !students.length) return { ok: false, error: "Nothing selected." };
+  const supabase = await studioClient();
+  if (!supabase) return NOT_ADMIN;
+  if (students.length && String(typed).trim() !== `DELETE ${students.length}`)
+    return { ok: false, error: `Type DELETE ${students.length} to delete ${students.length} student account${students.length === 1 ? "" : "s"}.` };
+  const done = [];
+  if (leads.length) {
+    const { data, error } = await supabase.rpc("admin_delete_leads", { p_ids: leads });
+    if (error) return { ok: false, error: friendly(error.message) };
+    done.push(`${data ?? 0} lead${data === 1 ? "" : "s"} moved to the trash`);
+  }
+  let gone = 0;
+  const failed = [];
+  for (const id of students) {
+    const { data: p } = await supabase.from("profiles").select("full_name").eq("id", id).maybeSingle();
+    const res = p?.full_name ? await deleteStudent(id, p.full_name) : { ok: false, error: "no name" };
+    if (res.ok) gone++; else failed.push(p?.full_name || id.slice(0, 8));
+  }
+  if (students.length) done.push(`${gone} account${gone === 1 ? "" : "s"} deleted`);
+  revalidatePath("/admin/pipeline", "layout");
+  return { ok: failed.length === 0, message: done.join(", ") + ".", error: failed.length ? `${done.join(", ")}. Not deleted: ${failed.join(", ")}.` : undefined };
+}
+
+// Same child in several rows: leads merge into one (the one linked to an account, else the oldest), and
+// extra accounts are marked as duplicates of the main one (the one with course access, else the oldest).
+// Undo: Pipeline → Merged & siblings.
+export async function bulkMerge(items) {
+  const leads = pick(items, "lead"), students = pick(items, "student");
+  if (leads.length + students.length < 2 || (leads.length < 2 && students.length < 2 && !(leads.length && students.length)))
+    return { ok: false, error: "Pick at least two rows of the same child." };
+  const supabase = await studioClient();
+  if (!supabase) return NOT_ADMIN;
+  const out = [];
+  if (students.length > 1) {
+    const [{ data: profs }, { data: access }] = await Promise.all([
+      supabase.from("profiles").select("id, created_at, duplicate_of").in("id", students),
+      supabase.from("course_access").select("student_id").in("student_id", students),
+    ]);
+    const paid = new Set((access ?? []).map((a) => a.student_id));
+    const main = [...(profs ?? [])].filter((p) => !p.duplicate_of)
+      .sort((a, b) => Number(paid.has(b.id)) - Number(paid.has(a.id)) || String(a.created_at).localeCompare(String(b.created_at)))[0];
+    if (!main) return { ok: false, error: "These accounts are already merged." };
+    for (const id of students.filter((s) => s !== main.id)) {
+      const { error } = await supabase.rpc("admin_mark_duplicate_account", { p_duplicate: id, p_main: main.id });
+      if (error) return { ok: false, error: friendly(error.message) };
+    }
+    out.push(`${students.length - 1} account${students.length === 2 ? "" : "s"} merged`);
+  }
+  if (leads.length > 1) {
+    const { data: rows } = await supabase.from("leads").select("id, created_at, student_id").in("id", leads);
+    const keep = [...(rows ?? [])].sort((a, b) => Number(Boolean(b.student_id)) - Number(Boolean(a.student_id)) || String(a.created_at).localeCompare(String(b.created_at)))[0];
+    if (!keep) return { ok: false, error: "Leads not found." };
+    for (const id of leads.filter((l) => l !== keep.id)) {
+      const { error } = await supabase.rpc("admin_merge_leads", { p_keep: keep.id, p_merge: id });
+      if (error) return { ok: false, error: friendly(error.message) };
+    }
+    out.push(`${leads.length - 1} lead${leads.length === 2 ? "" : "s"} merged`);
+  }
+  revalidatePath("/admin/pipeline", "layout");
+  return { ok: true, message: `${out.join(", ") || "Nothing to merge"}. Undo under Merged & siblings.` };
+}
+
+// Different children on one parent number: mark that number as siblings (they stop counting as duplicates).
+export async function bulkSiblings(items, siblings = true) {
+  const phones = (Array.isArray(items) ? items : []).map((i) => tenOf(i?.phone)).filter((p) => /^[6-9]\d{9}$/.test(p));
+  const counts = phones.reduce((m, p) => m.set(p, (m.get(p) ?? 0) + 1), new Map());
+  const keys = siblings ? [...counts].filter(([, n]) => n > 1).map(([p]) => p) : [...counts.keys()];
+  if (!keys.length) return { ok: false, error: siblings ? "Pick two or more children with the same phone number." : "Nothing selected." };
+  const supabase = await studioClient();
+  if (!supabase) return NOT_ADMIN;
+  for (const key of keys) {
+    const { error } = await supabase.rpc("admin_mark_siblings", { p_phone_key: key, p_siblings: siblings });
+    if (error) return { ok: false, error: friendly(error.message) };
+  }
+  revalidatePath("/admin/pipeline", "layout");
+  return { ok: true, message: siblings ? `Marked as siblings (${keys.length} number${keys.length === 1 ? "" : "s"}).` : "No longer siblings." };
+}
+
+export async function unmergeAccount(id) {
+  const res = await rpc("admin_unmark_duplicate", { p_duplicate: id }, "/admin/pipeline");
+  return res.ok ? { ok: true, message: "Separated again." } : res;
+}
