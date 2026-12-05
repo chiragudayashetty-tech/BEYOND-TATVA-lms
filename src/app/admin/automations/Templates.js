@@ -6,8 +6,9 @@ import { Card, Badge } from "@/components/ui";
 import { saveTemplate, deleteTemplate } from "./actions";
 import { MediaPicker } from "./AutomationControls";
 import TemplatePreview from "./TemplatePreview";
+import V3TemplatePairControls from "./V3TemplatePairControls";
 
-export default function Templates({ messages, catalog, catalogReady }) {
+export default function Templates({ messages, catalog, catalogReady, v3Ready }) {
   const [editing, setEditing] = useState(null);
   const [deleteNote, setDeleteNote] = useState("");
   const [deleting, startDelete] = useTransition();
@@ -31,6 +32,7 @@ export default function Templates({ messages, catalog, catalogReady }) {
     {messages.map(message => <Card key={message.key} title={message.title} action={<Badge>{message.active ? "Ready" : "Off"}</Badge>}>
       <p className="break-words text-sm text-muted">{message.campaign} · {message.language} · {message.category}</p>
       <TemplatePreview message={message} />
+      {v3Ready ? <V3TemplatePairControls template={message} /> : <p className="mt-3 text-sm text-muted">Pairing language versions needs the WhatsApp v3 database update.</p>}
       <div className="mt-3 flex flex-wrap gap-2">
         <button className="btn-secondary" onClick={() => open(message)}>Edit</button>
         <button className="btn-secondary" onClick={() => open({...message, key: undefined, title: `${message.title} copy`, campaign: "", active: false})}>Duplicate</button>
