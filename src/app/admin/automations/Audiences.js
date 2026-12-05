@@ -16,12 +16,26 @@ export default function Audiences({ segments }) {
     createClient().rpc("wa_filter_catalog").then(({data,error}) => { if(active) setCatalog(!error && Array.isArray(data) ? data : []); }).catch(() => { if(active) setCatalog([]); });
     return () => { active = false; };
   }, []);
+  const [counts, setCounts] = useState({});
+  const ids = segments.map(s => s.id).join(",");
+  useEffect(() => {
+    let active = true;
+    const db = createClient();
+    segments.forEach(s => {
+      db.rpc("wa_audience_sample", {p_segment: s.id})
+        .then(({data,error}) => { if(active) setCounts(c => ({...c,[s.id]: error || typeof data?.count !== "number" ? "error" : data.count})); })
+        .catch(() => { if(active) setCounts(c => ({...c,[s.id]:"error"})); });
+    });
+    return () => { active = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ids, revision]);
+  const countLabel = id => counts[id] === undefined ? "Counting…" : counts[id] === "error" ? "Count unavailable" : `${counts[id]} ${counts[id] === 1 ? "number" : "numbers"}`;
   const edit = segment => { setSelected(segment); setRevision(r => r+1); };
   return <div className="space-y-4">
     <Card title="Saved audiences" action={<button className="btn-primary" onClick={() => edit({})}>Create audience</button>}>
       <p className="text-sm text-muted">Choose who should receive a message. Every filter you add must match.</p>
       {!segments.length && <p className="mt-3 text-sm">No audiences yet. Start by creating one.</p>}
-      <ul className="mt-3 space-y-2">{segments.map(s => <li key={s.id} className="flex min-w-0 items-center justify-between gap-3"><span className="break-words">{s.name}</span><button className="btn-secondary" onClick={() => edit(s)}>Edit</button></li>)}</ul>
+      <ul className="mt-3 space-y-2">{segments.map(s => <li key={s.id} className="flex min-w-0 items-center justify-between gap-3"><span className="min-w-0"><span className="block break-words">{s.name}</span><span className="block text-sm text-muted">{countLabel(s.id)}</span></span><button className="btn-secondary" onClick={() => edit(s)}>Edit</button></li>)}</ul>
     </Card>
     {catalog === null ? <p role="status">Loading filters…</p> : !catalog.length && <Card title="Audience filters coming soon"><p className="text-sm text-muted">We&apos;re setting up the filter choices. Your saved audiences are kept safe.</p></Card>}
     {selected && <AudienceEditor key={revision} segment={selected} catalog={catalog || []} close={() => setSelected(null)} />}
