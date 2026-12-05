@@ -2475,3 +2475,11 @@ select 'Y9812 typed school without moving the account leaves the account alone' 
 select pg_temp.as_user('99999999-9999-9999-9999-999999999999');
 do $$ begin perform public.admin_edit_lead((select id from public.leads limit 1), 'x', null, null, null); raise exception 'Y9813 FAIL';
 exception when others then if sqlerrm like 'Y9813%' then raise; end if; raise notice 'Y9813 pass: %', sqlerrm; end $$;
+-- Today activity (20261209000001)
+select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+select 'Y9821 today activity has every part' t,
+  (select v ?& array['signups', 'sign_ins', 'active', 'paid', 'modules', 'quizzes', 'people'] and jsonb_typeof(v -> 'modules') = 'array'
+   from (select public.admin_today_activity(now() - interval '1 day') v) x) as pass;
+select pg_temp.as_user('99999999-9999-9999-9999-999999999999');
+do $$ begin perform public.admin_today_activity(now()); raise exception 'Y9822 FAIL';
+exception when others then if sqlerrm like 'Y9822%' then raise; end if; raise notice 'Y9822 pass: %', sqlerrm; end $$;
