@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Badge, Card, Empty } from "@/components/ui";
 import { createClient } from "@/lib/supabase/client";
+import V3RuleEditor from "./V3RuleEditor";
 
 const MODES = { off: ["neutral", "Off"], test: ["warning", "Test"], on: ["success", "On"] };
 
@@ -13,9 +14,11 @@ function eventName(rule, events) {
   return events.find((event) => event.kind === rule.event_kind)?.label || rule.event_kind.replaceAll("_", " ");
 }
 
-export default function V3Rules({ rules, events, archived }) {
+export default function V3Rules({ rules, catalog, archived }) {
   const [notice, setNotice] = useState("");
+  const [editing, setEditing] = useState(null);
   const [pending, startTransition] = useTransition();
+  const events = catalog?.events || [];
   const router = useRouter();
 
   function run(rpc, args, success) {
@@ -33,7 +36,7 @@ export default function V3Rules({ rules, events, archived }) {
   }
 
   return <div className="space-y-4">
-    <Card title="Automation rules" action={<span className="text-sm text-muted">Rule editor coming soon</span>}>
+    <Card title="Automation rules" action={!archived && <button type="button" className="btn-primary min-h-11" onClick={() => setEditing({})}>New rule</button>}>
       <p className="mb-4 text-sm text-muted">New rules start Off. Test mode sends only to the saved test number. Each message is checked again before sending; daily limits and school hours can delay it.</p>
       <div className="mb-4 flex flex-wrap gap-2" aria-label="Rule list filter">
         <Link className={`${!archived ? "btn-primary" : "btn-secondary"} min-h-11`} href="/admin/automations?tab=auto">Active rules</Link>
@@ -55,6 +58,7 @@ export default function V3Rules({ rules, events, archived }) {
               </div>
               <div className="flex flex-wrap gap-2">
                 {!archived && <label className="sr-only" htmlFor={`mode-${rule.key}`}>Mode for {rule.title}</label>}
+                {!archived && <button type="button" className="btn-secondary min-h-11" onClick={() => setEditing(rule)}>Edit</button>}
                 {!archived && <select id={`mode-${rule.key}`} className="input min-h-11 w-auto" value={rule.mode || "off"} disabled={pending} onChange={(e) => { const mode = e.target.value; if (mode === "on" && !window.confirm(`Switch "${rule.title}" On? It will message real students and parents.`)) return; run("admin_wa_v3_set_mode", { p_key: rule.key, p_mode: mode }, "Rule mode updated."); }}>
                   <option value="off">Off</option><option value="test">Test</option><option value="on">On</option>
                 </select>}
@@ -66,6 +70,7 @@ export default function V3Rules({ rules, events, archived }) {
         </ul>}
       <p role="status" className="mt-3 text-sm">{notice}</p>
     </Card>
+    {editing && <V3RuleEditor key={editing.key || "new-rule"} rule={editing.key ? editing : null} catalog={catalog} onClose={() => setEditing(null)} onSaved={() => router.refresh()} />}
     <p className="text-xs text-muted">Counts show sends over the last 7 days and messages waiting. Per-day sent and skipped counts are not included in the current Studio RPC contract.</p>
   </div>;
 }
