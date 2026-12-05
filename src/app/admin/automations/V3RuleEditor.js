@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { Badge, Card } from "@/components/ui";
 import V3ConditionBuilder from "./V3ConditionBuilder";
@@ -82,13 +83,14 @@ export default function V3RuleEditor({ rule, catalog, onClose, onSaved }) {
   const [preview, setPreview] = useState(null);
   const [samples, setSamples] = useState([]);
   const [pending, startTransition] = useTransition();
+  const [stale, setStale] = useState(false);
   const groupedTemplates = templateGroups(catalog.templates || []);
   const timingMode = draft.timing.mode || (draft.event_kind ? "after" : "daily");
   const selectedEvent = catalog.events?.find((event) => event.kind === draft.event_kind);
   const timingChoices = catalog.timings || [];
   const events = (catalog.events || []).filter((event) => timingMode !== "before" || BEFORE_KINDS.includes(event.kind));
 
-  const set = (key, value) => setDraft((current) => ({ ...current, [key]: value }));
+  const set = (key, value) => { setDraft((current) => ({ ...current, [key]: value })); if (key !== "key" && key !== "mode") setStale(true); };
   const setTiming = (key, value) => setDraft((current) => ({ ...current, timing: { ...current.timing, [key]: value } }));
   const setEventParam = (key, value) => setDraft((current) => ({ ...current, event_params: { ...current.event_params, [key]: value } }));
   const toggleDay = (day) => set("days", draft.days.includes(day) ? draft.days.filter((value) => value !== day) : [...draft.days, day].sort());
@@ -103,7 +105,22 @@ export default function V3RuleEditor({ rule, catalog, onClose, onSaved }) {
     if (sampleResult.error) throw sampleResult.error;
     setPreview(previewResult.data);
     setSamples(sampleResult.data || []);
+    setStale(false);
   }
+
+  // An existing rule shows who it reaches as soon as it opens.
+  useEffect(() => {
+    if (!rule?.key) return;
+    let live = true;
+    const supabase = createClient();
+    Promise.all([supabase.rpc("wa_v3_preview", { p_key: rule.key }), supabase.rpc("wa_v3_sample", { p_key: rule.key, p_limit: 5 })])
+      .then(([p, s]) => {
+        if (!live) return;
+        if (p.error || s.error) { setNotice((p.error || s.error).message); return; }
+        setPreview(p.data); setSamples(s.data || []);
+      });
+    return () => { live = false; };
+  }, [rule?.key]);
 
   function submit(event) {
     event.preventDefault();
@@ -192,6 +209,7 @@ export default function V3RuleEditor({ rule, catalog, onClose, onSaved }) {
       <section className="space-y-3">
         <h3 className="font-semibold">Who should get it?</h3>
         <label className="label">Saved audience<select className="input" value={draft.segment_id} onChange={(event) => set("segment_id", event.target.value)}><option value="">Everyone who matches</option>{(catalog.segments || []).map((segment) => <option key={segment.id} value={segment.id}>{segment.name}</option>)}</select></label>
+        <p className="text-xs text-muted">Need a new audience? Make it in <Link className="underline" href="/admin/automations?tab=audiences">Audiences</Link>; it appears here when you reopen this rule. Saving the rule updates who gets it.</p>
         <V3ConditionBuilder value={draft.cond_tree} onChange={(value) => set("cond_tree", value)} catalog={catalog} title="Conditions" />
         <V3ConditionBuilder value={draft.stop_tree} onChange={(value) => set("stop_tree", value)} catalog={catalog} title="Stop conditions" />
       </section>
@@ -199,6 +217,7 @@ export default function V3RuleEditor({ rule, catalog, onClose, onSaved }) {
       <section className="space-y-3">
         <h3 className="font-semibold">Message</h3>
         <label className="label">Template group<select className="input" required value={draft.template_key} onChange={(event) => set("template_key", event.target.value)}><option value="">Choose a template group</option>{groupedTemplates.map((group) => <option key={group.id} value={group.key}>{group.label}</option>)}</select></label>
+        {groupedTemplates.length === 0 && <p role="alert" className="text-sm text-amber-700">No templates are ready to send yet. Open <Link className="underline" href="/admin/automations?tab=templates">Templates</Link>, add your AiSensy campaign (or open an existing one) and tick <b>Can be sent</b>. Then come back here.</p>}
         <p className="text-xs text-muted">Parents get Kannada and students’ own numbers get English. Pair both languages under Templates or some messages may be skipped.</p>
         <label className="label">Send to<select className="input" value={draft.recipient} onChange={(event) => set("recipient", event.target.value)}><option value="student">Student (own number, if available)</option><option value="parent">Parent</option><option value="both">Student and parent</option></select></label>
         <label className="label">Purpose<select className="input" value={draft.purpose} onChange={(event) => set("purpose", event.target.value)}>{(catalog.purposes || ["conversion", "learning", "service"]).map((purpose) => <option key={purpose} value={purpose}>{purpose[0].toUpperCase() + purpose.slice(1)}</option>)}</select></label>
@@ -223,6 +242,7 @@ export default function V3RuleEditor({ rule, catalog, onClose, onSaved }) {
 
     {draft.key && <section className="mt-6 space-y-3 border-t border-border pt-5">
       <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">Preview</h3><button className="btn-secondary min-h-11" disabled={pending} onClick={() => startTransition(async () => { try { await loadPreview(draft.key); setNotice(""); } catch (error) { setNotice(error.message); } })}>Refresh preview</button></div>
+      {stale && <p role="status" className="rounded-lg bg-surface-2 p-2 text-sm">You changed the rule. Save it to update this preview.</p>}
       {preview && <>
         <p className="text-sm">{preview.count} recipient numbers ({preview.people} people) match{Object.entries(preview.by_role || {}).map(([role, count]) => ` · ${count} ${role}`).join("")}</p>
         {preview.sample?.length > 0 && <p className="text-sm text-muted">Example names: {preview.sample.join(", ")}</p>}
