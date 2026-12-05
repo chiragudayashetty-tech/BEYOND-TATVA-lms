@@ -18,7 +18,8 @@ export const metadata = { title: "Pipeline · Studio · Beyond Tatva" };
 
 const date = (t) => (t ? new Date(t).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }) : null);
 const mins = (s) => `${Math.round((s ?? 0) / 60)} min`;
-const isClosed = (r) => (r.outcome ?? "open") !== "open";
+// Closed = lost or do not contact. Won is only for paid students, who live on the Bought tab (never Closed).
+const isClosed = (r) => r.outcome === "lost" || r.outcome === "dnc";
 
 // School → status → rows, keeping the sorted order inside each group. Schools with most rows first.
 // byClass: the Closed tab splits each school by class instead of status.
@@ -58,7 +59,7 @@ export default async function PipelinePage({ searchParams }) {
   const paidAt = new Map((waiting ?? []).map((w) => [ten(w.phone), w.created_at]));
   const data = (raw ?? []).map((r) => {
     const at = r.stage < 5 && !r.student_id && paidAt.get(ten(r.phone));
-    return at ? { ...r, stage: 5, bought_at: at, paid_waiting: true } : r;
+    return at ? { ...r, stage: 5, outcome: "won", bought_at: at, paid_waiting: true } : r;
   });
   const byPerson = new Map();
   // A note may carry a student id, a lead id or both; index it under each so it follows the person after sign-up.
@@ -77,13 +78,14 @@ export default async function PipelinePage({ searchParams }) {
   // School / class / section / status / source / siblings / due / search (src/lib/crm.js). Stage cards count after these.
   const filteredAll = applyFilters(everyone, f, today, isDue);
   const realFiltered = tab === "test" ? applyFilters(inView.filter((r) => !r.is_test), f, today, isDue) : filteredAll;
-  // Tabs: Open, Closed (lost / do not contact), Bought (has the course, stage 5), Test accounts.
+  // Tabs: Open, Closed (lost / do not contact), Bought (won) (has the course, stage 5), Test accounts.
   const isBought = (r) => r.stage === 5;
   const notBought = realFiltered.filter((r) => !isBought(r));
   const openCount = notBought.filter((r) => !isClosed(r)).length, closedCount = notBought.length - openCount;
   const boughtCount = realFiltered.length - notBought.length;
-  // Open / Closed tabs (closed = won, lost or do not contact). A status filter picks its own tab.
-  const all = tab === "test" ? filteredAll : tab === "bought" ? filteredAll.filter(isBought)
+  // Open / Closed tabs (closed = lost or do not contact; paid = won, Bought tab only). A status filter picks its own tab.
+  // Status "Won" means paid, so it shows the Bought list.
+  const all = tab === "test" ? filteredAll : tab === "bought" || f.outcome === "won" ? filteredAll.filter(isBought)
     : (f.outcome ? filteredAll : filteredAll.filter((r) => isClosed(r) === (tab === "closed"))).filter((r) => !isBought(r));
   const rows = sortRows(all.filter((r) => (stage ? r.stage === stage : true) && (stalled ? r.stalled : true) && (followups ? isDue(r) : true)));
   const bySchool = f.group === "school" && !f.school ? groupBySchool(all) : null;
@@ -248,7 +250,7 @@ export default async function PipelinePage({ searchParams }) {
                     </div>
                     <div className="flex flex-col items-end gap-1">
                       <Badge tone={STAGES[r.stage - 1].tone}>{STAGES[r.stage - 1].label}</Badge>
-                      {r.outcome && r.outcome !== "open" && <Badge tone={OUTCOMES.find((o) => o.id === r.outcome)?.tone}>{OUTCOMES.find((o) => o.id === r.outcome)?.label}</Badge>}
+                      {isBought(r) ? <Badge tone="success">Won</Badge> : isClosed(r) && <Badge tone={OUTCOMES.find((o) => o.id === r.outcome)?.tone}>{OUTCOMES.find((o) => o.id === r.outcome)?.label}</Badge>}
                       {r.stalled && <Badge tone="danger">Stopped</Badge>}
                       {r.source && <span className="text-[11px] text-subtle">from {r.source}</span>}
                       <NotesButton person={r} notes={notesFor(r)} />
