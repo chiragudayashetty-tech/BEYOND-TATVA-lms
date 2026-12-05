@@ -191,7 +191,7 @@ export default function GuestPay({ title, price, enabled, whatsapp, paidPhone, p
 // purchase). They sign up / sign in later through the normal /login flow with that number (WhatsApp code there),
 // and claim_purchases unlocks the course for it.
 function PaidVerify({ paid, help }) {
-  const signin = `/login?phone=${paid.phone}&next=${encodeURIComponent("/course")}`;
+  const signin = `/login?phone=${paid.phone}&paid=1&next=${encodeURIComponent("/course")}`;
   // Show "Payment done" for a moment, then take them to sign up with this number.
   useEffect(() => {
     const t = window.setTimeout(() => window.location.assign(signin), 4000);

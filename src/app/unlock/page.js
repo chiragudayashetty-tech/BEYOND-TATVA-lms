@@ -1,7 +1,7 @@
 import Shell from "@/components/shell/Shell";
 import Logo from "@/components/Logo";
 import RazorpayPay from "./RazorpayPay";
-import { hasPendingPurchase } from "@/lib/pending-purchase";
+import { hasPendingPurchase, provenLoginPhone } from "@/lib/pending-purchase";
 import { PageTitle } from "@/components/ui";
 import { getCourse } from "@/lib/data";
 import { createClient, getSession, isPreview } from "@/lib/supabase/server";
@@ -28,7 +28,7 @@ export default async function UnlockPage() {
   };
   // Just signed in with Google, no details yet: pay first, fill in the details right after.
   if (user && !session.profile && !isPreview) {
-    const paid = await hasPendingPurchase(user.email, user.phone_confirmed_at ? user.phone : null);
+    const paid = await hasPendingPurchase(user.email, provenLoginPhone(user));
     return (
       <main className="grid min-h-screen place-items-center bg-bg px-4 py-10">
         <div className="w-full max-w-md">

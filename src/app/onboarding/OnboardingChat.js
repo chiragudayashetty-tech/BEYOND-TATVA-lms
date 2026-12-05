@@ -18,7 +18,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const digits = (v) => String(v || "").replace(/\D/g, "").slice(-10);
 const first = (n) => String(n || "").trim().split(/\s+/)[0];
 
-export default function OnboardingChat({ defaultName, next, signedInAs, loginPhone }) {
+export default function OnboardingChat({ paid, defaultName, next, signedInAs, loginPhone }) {
   const router = useRouter();
   const [log, setLog] = useState([]); // { from: "loki" | "me", en, kn? , note? }
   const [typing, setTyping] = useState(false);
@@ -237,6 +237,12 @@ export default function OnboardingChat({ defaultName, next, signedInAs, loginPho
         <span className="bt-blob bt-blob-a" aria-hidden="true" /><span className="bt-blob bt-blob-b" aria-hidden="true" /><span className="bt-blob bt-blob-c" aria-hidden="true" />
         <div className="relative z-10 w-full max-w-md">
           <div className="mb-5 flex justify-center"><Logo /></div>
+          {paid && (
+            <div role="status" className="mb-4 rounded-xl bg-success-soft p-3 text-sm text-success">
+              <p className="font-semibold">Payment received ✓ <span lang="kn" className="font-normal">· ಪಾವತಿ ಸ್ವೀಕರಿಸಲಾಗಿದೆ</span></p>
+              <p className="mt-1">Answer these few questions and the full course opens. No need to pay again.</p>
+            </div>
+          )}
           <div className="card overflow-hidden shadow-xl shadow-black/5">
             <div className="px-5 pt-5 sm:px-6">
               <div className="flex items-center justify-between text-xs font-semibold text-muted">
