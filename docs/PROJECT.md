@@ -87,6 +87,14 @@ cross-student tests for guardians / sessions / purchases / lesson_media.
 - Parent WhatsApp confirmation: built (`/api/parent-consent`, Profile card hidden until `WHATSAPP_TOKEN` is set).
   When WhatsApp is connected, Claude adds "parent confirmed" as a requirement to join the leaderboard.
 
+## Claude connector (2026-12-05, branch `claude/festive-bohr-sea8gn`, migration 20261210000001 NOT applied yet)
+- `POST /api/mcp` (src/lib/mcp.js): MCP server so Claude can run the LMS. Token `LMS_MCP_TOKEN` (Bearer header or `?key=`);
+  unset = off. Service-role client; writes only through service_role-only `mcp_*` functions or narrow table updates.
+- Read: overview, find people, purchases, follow-ups, outreach schools, student progress, coupons, audit log.
+  Write: log lead contact, update outreach school, record manual payment, assign pending payment, create/toggle coupon.
+  **Not available on purpose:** refunds, deletes, data exports, passwords, WhatsApp sends.
+- Every call is in `mcp_audit` (names, phones, notes masked). Claude's CRM notes start with `[Claude]`.
+
 ## Removed features (don't rebuild without Chirag asking)
 - **Workshop registrations** (removed 2026-11-14). Parents booking a child into a Beyond Tatva workshop via a public
   link, seats, attendance, attendee follow-up. Gone from database, Studio and analytics.

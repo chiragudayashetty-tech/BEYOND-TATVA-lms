@@ -2492,3 +2492,23 @@ select 'Y9821 today activity has every part' t,
 select pg_temp.as_user('99999999-9999-9999-9999-999999999999');
 do $$ begin perform public.admin_today_activity(now()); raise exception 'Y9822 FAIL';
 exception when others then if sqlerrm like 'Y9822%' then raise; end if; raise notice 'Y9822 pass: %', sqlerrm; end $$;
+-- Claude connector (20261210000001): service_role only, no admin login needed
+reset role; set role service_role; select pg_temp.as_user('');
+create temp table m1 as select public.mcp_log_lead_contact((select id from public.leads where reference = 'sc-6'), 'call', 'Asked about batch', 'Interested', null, '2026-12-20') r;
+select 'M1 connector logs a lead contact with a [Claude] note' t,
+  (select r ->> 'status' = 'Interested' from m1)
+  and exists (select 1 from public.crm_notes where id = (select (r ->> 'note_id')::uuid from m1) and body = '[Claude] Asked about batch') as pass;
+create temp table m2 as select public.mcp_record_purchase(null, '+919812300077', 'Mcp Kid', null, 49900, 'mcp-test-1') r;
+select 'M2 connector records a manual payment' t, (select r = 'pending' from m2)
+  and exists (select 1 from public.purchases where reference = 'mcp-test-1' and source = 'manual') as pass;
+do $$ begin perform public.mcp_record_purchase(null, null); raise exception 'M3 FAIL';
+exception when others then if sqlerrm like 'M3%' then raise; end if; raise notice 'M3 pass: %', sqlerrm; end $$;
+do $$ begin perform public.mcp_assign_purchase((select id from public.purchases where reference = 'mcp-test-1'), gen_random_uuid()); raise exception 'M4 FAIL';
+exception when others then if sqlerrm like 'M4%' then raise; end if; raise notice 'M4 pass: %', sqlerrm; end $$;
+insert into public.mcp_audit (tool, args, ok) values ('lms_overview', '{}', true);
+reset role; set role authenticated; select pg_temp.as_user('99999999-9999-9999-9999-999999999999');
+do $$ begin perform public.mcp_log_lead_contact((select id from public.leads limit 1), 'call'); raise exception 'M5 FAIL';
+exception when insufficient_privilege then raise notice 'M5 pass: signed-in users cannot call connector functions'; end $$;
+select 'M6 non-admins see no audit rows' t, (select count(*) = 0 from public.mcp_audit) as pass;
+select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+select 'M7 admins read the audit log' t, (select count(*) >= 1 from public.mcp_audit) as pass;
