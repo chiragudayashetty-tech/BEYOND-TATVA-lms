@@ -109,8 +109,27 @@ Conditions: groups `{"all": [...]}` / `{"any": [...]}`, up to 3 levels; leaf `{f
 - Each rule: `{key, title, mode (off/test/on), event_kind, event_label, timing, recipient, purpose, template_key, sent_7d}`,
   sorted by delay after the event. A rule's stage comes from its event (e.g. quiz failed → learning, payment failed → payment).
 - `other` = rules not tied to a journey step (schedules, inactivity, calendar, content released, opt-out).
-- Drawing: a vertical funnel, one bar per stage with width ∝ `people` (min width so 0 still shows), and between/beside bars the
-  "% of previous stage" drop-off. Next to each bar, chips for its rules (mode colour: On green, Test amber, Off grey) showing
-  title, "after 2 h"/"before 1 day" from `timing`, recipient, and `sent_7d`. Clicking a chip opens that rule in the editor.
-  `other` rules go in a "Not tied to a step" row under the funnel. A stage with no rules shows "No messages here yet" — that
-  is the gap to spot. Mobile first (375px): bars full width, chips wrap below each bar. No chart library needed (plain divs).
+- Drawing = an **automation flow map** (how messages move a person through the journey), not just a bar chart.
+  Data: `wa_v3_funnel()` for stages, people counts and rule order; `wa_v3_rules()` for each rule's full detail
+  (`cond_tree`, `stop_tree`, `frequency`, `max_sends`, `at_time`, `days`, `segment_id`); `wa_v3_catalog()` for labels
+  (event, field, template titles, segments). No new backend needed.
+
+  Layout: the 6 stages top to bottom, joined by a down arrow labelled with the people count and "% of previous stage".
+  Inside each stage, rules are **grouped by trigger event**. Each group is one flow, drawn left to right (top to bottom under 640px):
+
+  ```
+  [⚡ Payment abandoned] → ⏱ after 1 h  → ✓ Not paid · Grade 9 → ✉ "Pay now" → Parent  · Stops when: paid
+                         → ⏱ after 24 h → ✓ Not paid           → ✉ "Last chance" → Both · Stops when: paid
+  ```
+  - ⚡ Trigger node: `event_label` (+ module / % from `event_params`). Clock rules (daily/weekly/monthly/check/once) and
+    inactivity rules have no event: their trigger node reads "Every day 18:00", "Mon, Wed 18:00", "No login for 3 days", etc.
+  - ⏱ Wait node: from `timing` ("right away", "after 2 h", "1 day before").
+  - ✓ Check node: conditions in plain words from `cond_tree` + audience name (`segment_id`); "Everyone" if none.
+    Nested `any` groups read "A or B". Keep it to one line, full text on tap.
+  - ✉ Send node: template title → Student / Parent / Both; frequency ("once", "up to 3 times, 1 day apart").
+  - Stop: from `stop_tree`; conversion rules also show "Stops when paid".
+  - Rules of the same trigger are branches sorted by delay, so a sequence (1 h → 24 h → 3 days) reads as steps 1, 2, 3.
+  - Each flow shows mode (On green, Test amber, Off grey; Off flows faded) and `sent_7d`. Tapping opens the rule editor.
+  - Stage with no rules: dashed box "No messages here yet" with a "+ Add rule" button (opens editor with that stage's
+    first event preselected). `other` rules: a "Not tied to a step" section at the bottom, same flow drawing.
+  - Plain divs + CSS arrows, no chart/diagram library. Mobile first (375px).
