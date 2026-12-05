@@ -1,0 +1,71 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { Badge, Card, Empty } from "@/components/ui";
+import { createClient } from "@/lib/supabase/client";
+
+const MODES = { off: ["neutral", "Off"], test: ["warning", "Test"], on: ["success", "On"] };
+
+function eventName(rule, events) {
+  if (!rule.event_kind) return rule.timing?.mode || "Scheduled";
+  return events.find((event) => event.kind === rule.event_kind)?.label || rule.event_kind.replaceAll("_", " ");
+}
+
+export default function V3Rules({ rules, events, archived }) {
+  const [notice, setNotice] = useState("");
+  const [pending, startTransition] = useTransition();
+  const router = useRouter();
+
+  function run(rpc, args, success) {
+    startTransition(async () => {
+      setNotice("");
+      try {
+        const { error } = await createClient().rpc(rpc, args);
+        if (error) { setNotice(error.message); return; }
+        setNotice(success);
+        router.refresh();
+      } catch (error) {
+        setNotice(error?.message || "Could not update this rule. Please try again.");
+      }
+    });
+  }
+
+  return <div className="space-y-4">
+    <Card title="Automation rules" action={<span className="text-sm text-muted">Rule editor coming soon</span>}>
+      <p className="mb-4 text-sm text-muted">New rules start Off. Test mode sends only to the saved test number. Each message is checked again before sending; daily limits and school hours can delay it.</p>
+      <div className="mb-4 flex flex-wrap gap-2" aria-label="Rule list filter">
+        <Link className={`${!archived ? "btn-primary" : "btn-secondary"} min-h-11`} href="/admin/automations?tab=auto">Active rules</Link>
+        <Link className={`${archived ? "btn-primary" : "btn-secondary"} min-h-11`} href="/admin/automations?tab=auto&archived=1">Archived</Link>
+      </div>
+      {rules.length === 0 ? <Empty title={archived ? "No archived rules" : "No v3 rules yet"} body={archived ? "Archived rules will appear here." : "Create a rule to choose when a WhatsApp message should be sent."} /> :
+        <ul className="divide-y divide-border">
+          {rules.map((rule) => {
+            const [tone, label] = MODES[rule.mode] || MODES.off;
+            return <li key={rule.key} className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-semibold">{rule.title}</span><Badge tone={tone}>{label}</Badge>
+                <span className="text-sm text-muted">{eventName(rule, events)}</span>
+              </div>
+              <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">
+                <span>{rule.sent_7d ?? 0} sent · last 7 days</span>
+                <span>{rule.queued ?? 0} waiting</span>
+                <span>Last sent: {rule.last_sent ? new Date(rule.last_sent).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" }) : "Never"}</span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {!archived && <label className="sr-only" htmlFor={`mode-${rule.key}`}>Mode for {rule.title}</label>}
+                {!archived && <select id={`mode-${rule.key}`} className="input min-h-11 w-auto" value={rule.mode || "off"} disabled={pending} onChange={(e) => run("admin_wa_v3_set_mode", { p_key: rule.key, p_mode: e.target.value }, "Rule mode updated.")}>
+                  <option value="off">Off</option><option value="test">Test</option><option value="on">On</option>
+                </select>}
+                <button type="button" className="btn-secondary min-h-11" disabled={pending} onClick={() => run("admin_wa_v3_duplicate", { p_key: rule.key }, "Rule duplicated. The copy is Off.")}>Duplicate</button>
+                <button type="button" className="btn-secondary min-h-11" disabled={pending} onClick={() => run("admin_wa_v3_archive", { p_key: rule.key, p_archive: !archived }, archived ? "Rule restored. It is Off." : "Rule archived; queued messages are cancelled.")}>{archived ? "Restore" : "Archive"}</button>
+              </div>
+            </li>;
+          })}
+        </ul>}
+      <p role="status" className="mt-3 text-sm">{notice}</p>
+    </Card>
+    <p className="text-xs text-muted">Counts show sends over the last 7 days and messages waiting. Per-day sent and skipped counts are not included in the current Studio RPC contract.</p>
+  </div>;
+}

@@ -8,6 +8,7 @@ import Audiences from "./Audiences";
 import Outreach from "./Outreach";
 import Templates from "./Templates";
 import Rules from "./Rules";
+import V3Rules from "./V3Rules";
 
 
 // Studio → WhatsApp. Templates are written and approved in AiSensy; here: which AiSensy campaign is which
@@ -26,6 +27,7 @@ export default async function WhatsAppPage({ searchParams }) {
   const sp = await searchParams;
   const tab = ["rules","auto"].includes(sp?.tab) ? "auto" : sp?.tab === "history" ? "messages" : TABS.some(([t]) => t === sp?.tab) ? sp.tab : "auto";
   const filter = FILTERS.some(([f]) => f === sp?.status) ? sp.status : "";
+  const showArchivedV3 = sp?.archived === "1";
   const { supabase } = await requireAdmin();
   let history = supabase.from("message_queue")
     .select("id, test_send, status, name, phone, error, provider_reply, created_at, sent_at, lead_id, attributes, template_key, wa_templates(title), automation_rules(title)")
@@ -51,6 +53,11 @@ export default async function WhatsAppPage({ searchParams }) {
   const notReady = Boolean(setupError || audienceError || settingsError);
   const count = (s, key) => (week ?? []).filter((m) => (Array.isArray(s) ? s.includes(m.status) : m.status === s) && (!key || m.template_key === key)).length;
   const { data: fillerCatalog, error: fillerError } = await supabase.rpc("wa_filler_catalog");
+  const [{ data: v3Catalog, error: v3CatalogError }, { data: allV3Rules, error: v3RulesError }] = tab === "auto" ? await Promise.all([
+    supabase.rpc("wa_v3_catalog"),
+    supabase.rpc("wa_v3_rules", { p_archived: showArchivedV3 }),
+  ]) : [{ data: null, error: null }, { data: null, error: null }];
+  const v3Rules = (allV3Rules || []).filter((rule) => showArchivedV3 ? Boolean(rule.archived_at) : !rule.archived_at);
   const active = (messages ?? []).filter((m) => m.active);
 
   return (
@@ -88,7 +95,12 @@ export default async function WhatsAppPage({ searchParams }) {
       {tab === "broadcast" && (settings ? <Outreach tab={tab} segments={segments || []} settings={settings} schools={schools || []} messages={active} broadcasts={customRules.filter(r=>r.segment_id)} configured={Boolean(process.env.AISENSY_API_KEY)} /> : <Card title="Setup required">Apply the WhatsApp Studio database update to use this tab.</Card>)}
       {tab === "templates" && <Templates messages={messages ?? []} catalog={Array.isArray(fillerCatalog) ? fillerCatalog : []} catalogReady={!fillerError && Array.isArray(fillerCatalog)} />}
 
-      {tab === "auto" && <Rules rules={allRules || []} templates={messages || []} audiences={segments || []} modules={modules || []} />}
+      {tab === "auto" && <>
+        {v3CatalogError || v3RulesError
+          ? <Card title="WhatsApp v3 setup required">Install the WhatsApp Studio v3 database update before using this rule list.</Card>
+          : <V3Rules rules={v3Rules || []} events={v3Catalog?.events || []} archived={showArchivedV3} />}
+        <details className="mt-4"><summary className="cursor-pointer text-sm font-semibold">Older automation rules</summary><div className="mt-3"><Rules rules={(allRules || []).filter((rule) => rule.engine !== "v3")} templates={messages || []} audiences={segments || []} modules={modules || []} /></div></details>
+      </>}
 
       {tab === "messages" && (
         <Card pad={false} title="Last 100 messages">
