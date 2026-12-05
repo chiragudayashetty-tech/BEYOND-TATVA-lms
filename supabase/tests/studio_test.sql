@@ -2440,3 +2440,15 @@ values ('5c0ffee0-0000-4000-8000-000000000099', 'student', 'Preetham devadiga', 
 select 'Y9806 account links to its own child, not the sibling' t,
   (select student_id is null from public.leads where reference = 'sc-5')
   and (select student_id = '5c0ffee0-0000-4000-8000-000000000099' from public.leads where reference = 'sc-6') as pass;
+-- v3 gaps (20261208000001)
+select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+select 'Z9801 preview shows the message filled in for the first match' t,
+  (select p -> 'message' ->> 'name' = 'Asha' and p -> 'message' ->> 'text' like '%Asha%' and p -> 'message' ->> 'text' not like '%{{%'
+     and (p ->> 'count')::int >= 1 from public.wa_v3_preview((select k from c2)) p) as pass;
+select public.admin_wa_v3_settings('{"weekly_cap": 9}');
+select 'Z9802 settings change the weekly limit' t, (select weekly_cap = 9 from public.wa_settings limit 1) as pass;
+do $$ begin perform public.admin_wa_v3_settings('{"weekly_cap": 50}'); raise exception 'Z9803 FAIL';
+  exception when others then if sqlerrm like 'Z9803%' then raise; end if; raise notice 'Z9803 pass: %', sqlerrm; end $$;
+insert into public.wa_decisions (rule_key, outcome, reason) values ((select k from c2), 'sent', ''), ((select k from c2), 'skipped', 'x'), ((select k from c2), 'skipped', 'y');
+select 'Z9804 rules list has today''s sent and skipped counts' t,
+  (select r ->> 'sent_today' = '1' and r ->> 'skipped_today' = '2' from jsonb_array_elements(public.wa_v3_rules(true)) r where r ->> 'key' = (select k from c2)) as pass;
