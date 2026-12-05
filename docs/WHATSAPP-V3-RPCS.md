@@ -80,3 +80,20 @@ Conditions: groups `{"all": [...]}` / `{"any": [...]}`, up to 3 levels; leaf `{f
 - Every message is checked again just before sending; per number per day: 1 marketing + 2 utility (more wait for the next day);
   student numbers wait until school is over.
 - Parents get Kannada, students' own numbers get English. Pair the two templates (same group) or the message is skipped.
+
+## Calendar and payments (C3, task X6)
+
+| RPC | Args | Returns |
+|---|---|---|
+| `wa_calendar_list` | `p_from`, `p_to` (default: last 7 days to next 60) | `[{id, kind, title, starts_at, ends_at, school_id, school, batch, notes, queued, sent}]` |
+| `admin_wa_calendar_save` | `p` `{id?, kind (doubt_session/offer/content_release/custom), title, starts_at, ends_at?, school_id?, batch?, notes?}` | id |
+| `admin_wa_calendar_delete` | `p_id` | nothing |
+| `wa_payment_attempts` | `p_status` (initiated/paid/failed/abandoned, optional), `p_limit` | `[{order_id, status, via, amount_inr, coupon, reason, phone (masked), student_id, name, created_at, updated_at}]` |
+
+- Each calendar entry is an event rules can use: doubt session → `doubt_session`, content release → `content_released`,
+  custom → `calendar_event` ("before" or "after" timing). An entry with a school reaches only that school.
+- An **offer** needs a school; saving it sets that school's offer end, which fires `offer_expiry`.
+- Moving or deleting an entry cancels messages still queued for the old date (the UI should say so before saving).
+- A "before" reminder whose moment has already passed is not sent.
+- Payment events: `payment_initiated`, `payment_failed`, `payment_abandoned` (still unpaid after
+  `abandon_minutes`, default 60, and the family has not paid another way). Paying cancels pending `conversion` messages.

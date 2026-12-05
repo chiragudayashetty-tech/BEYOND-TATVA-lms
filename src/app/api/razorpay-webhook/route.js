@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { COURSE_ID } from "@/lib/catalog";
 import { fullRefundPaymentId, webhookSignatureValid } from "@/lib/razorpay";
 import { trackServer } from "@/lib/track";
+import { recordAttempt } from "@/lib/payment-attempts";
 import { readLimited } from "@/lib/body";
 import { recordGuestPurchase, tenDigits, validMobile } from "@/lib/guest-pay";
 
@@ -10,7 +11,7 @@ import { recordGuestPurchase, tenDigits, validMobile } from "@/lib/guest-pay";
 // the browser or lost signal after paying. Records the purchase for the student in the order notes.
 // Safe to receive many times: record_purchase uses the payment id as reference, so a payment counts once.
 // Razorpay → Settings → Webhooks → URL https://learn.beyondtatva.in/api/razorpay-webhook,
-// events payment.captured + order.paid + refund.processed, secret = RAZORPAY_WEBHOOK_SECRET in Vercel.
+// events payment.captured + order.paid + refund.processed + payment.failed (WhatsApp follow-up only), secret = RAZORPAY_WEBHOOK_SECRET in Vercel.
 export async function POST(request) {
   const secret = (process.env.RAZORPAY_WEBHOOK_SECRET || "").trim();
   if (!secret) return NextResponse.json({ error: "webhook not set up" }, { status: 500 });
@@ -37,6 +38,15 @@ export async function POST(request) {
     }
     return NextResponse.json({ ok: true, status: outcome });
   }
+  // A failed attempt is only recorded (for a WhatsApp follow-up); nothing is unlocked or changed.
+  if (event.event === "payment.failed") {
+    const failed = event.payload?.payment?.entity;
+    const fnotes = failed?.notes || {};
+    if (!failed?.order_id || fnotes.source !== "lms" || fnotes.course !== COURSE_ID) return NextResponse.json({ ignored: true });
+    await recordAttempt({ orderId: failed.order_id, status: "failed", phone: fnotes.phone || fnotes.guest_phone || null, amountPaise: failed.amount,
+      via: fnotes.student_id ? "checkout" : "guest", reason: failed.error_description || failed.error_reason || null });
+    return NextResponse.json({ ok: true, recorded: "failed" });
+  }
   if (event.event !== "payment.captured" && event.event !== "order.paid") return NextResponse.json({ ignored: true });
 
   const payment = event.payload?.payment?.entity;
@@ -54,6 +64,7 @@ export async function POST(request) {
       console.error("razorpay webhook: guest record_purchase failed", payment.id, error.message);
       return NextResponse.json({ error: "retry" }, { status: 500 });
     }
+    if (payment.order_id) await recordAttempt({ orderId: payment.order_id, status: "paid", phone, via: "guest" });
     if (status === "claimed" || status === "pending") await trackServer("payment_completed", `guest:${payment.order_id || payment.id}`, { amount_inr: Number.isInteger(payment.amount) ? payment.amount / 100 : null, coupon: notes.coupon || null, via: "webhook_guest" });
     return NextResponse.json({ ok: true, status });
   }
@@ -82,6 +93,7 @@ export async function POST(request) {
     console.error("razorpay webhook: record_purchase failed", payment.id, error.message);
     return NextResponse.json({ error: "retry" }, { status: 500 }); // Razorpay retries
   }
+  if (payment.order_id) await recordAttempt({ orderId: payment.order_id, status: "paid" });
   if (status === "claimed" || status === "pending") await trackServer("payment_completed", user.id, { amount_inr: Number.isInteger(payment.amount) ? payment.amount / 100 : null, coupon: notes.coupon || null, via: "webhook", $set: { paid: true } });
   return NextResponse.json({ ok: true, status });
 }
