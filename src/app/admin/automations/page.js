@@ -9,6 +9,7 @@ import Outreach from "./Outreach";
 import Templates from "./Templates";
 import Rules from "./Rules";
 import V3Rules from "./V3Rules";
+import V3Settings from "./V3Settings";
 
 
 // Studio → WhatsApp. Templates are written and approved in AiSensy; here: which AiSensy campaign is which
@@ -16,7 +17,7 @@ import V3Rules from "./V3Rules";
 export const metadata = { title: "WhatsApp · Studio · Beyond Tatva" };
 export const dynamic = "force-dynamic";
 
-const TABS = [["auto", "Rules"], ["broadcast", "Broadcast"], ["audiences", "Audiences"], ["templates", "Templates"], ["messages", "History"]];
+const TABS = [["auto", "Rules"], ["broadcast", "Broadcast"], ["audiences", "Audiences"], ["templates", "Templates"], ["settings", "Settings"], ["messages", "History"]];
 const STATUS = { sent: ["success", "Sent"], failed: ["danger", "Failed"], skipped: ["neutral", "Not sent"], optout: ["warning", "Opted out"], queued: ["warning", "Waiting"], sending: ["primary", "Sending"] };
 const FILTERS = [["", "All"], ["sent", "Sent"], ["failed", "Failed"], ["optout", "Opted out"], ["waiting", "Waiting"], ["skipped", "Not sent"]];
 const when = (iso) => (iso ? new Date(iso).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "");
@@ -53,9 +54,9 @@ export default async function WhatsAppPage({ searchParams }) {
   const notReady = Boolean(setupError || audienceError || settingsError);
   const count = (s, key) => (week ?? []).filter((m) => (Array.isArray(s) ? s.includes(m.status) : m.status === s) && (!key || m.template_key === key)).length;
   const { data: fillerCatalog, error: fillerError } = await supabase.rpc("wa_filler_catalog");
-  const [{ data: v3Catalog, error: v3CatalogError }, { data: allV3Rules, error: v3RulesError }] = tab === "auto" ? await Promise.all([
+  const [{ data: v3Catalog, error: v3CatalogError }, { data: allV3Rules, error: v3RulesError }] = ["auto", "templates", "settings"].includes(tab) ? await Promise.all([
     supabase.rpc("wa_v3_catalog"),
-    supabase.rpc("wa_v3_rules", { p_archived: showArchivedV3 }),
+    tab === "auto" ? supabase.rpc("wa_v3_rules", { p_archived: showArchivedV3 }) : Promise.resolve({ data: [], error: null }),
   ]) : [{ data: null, error: null }, { data: null, error: null }];
   const v3Rules = (allV3Rules || []).filter((rule) => showArchivedV3 ? Boolean(rule.archived_at) : !rule.archived_at);
   const active = (messages ?? []).filter((m) => m.active);
@@ -93,7 +94,10 @@ export default async function WhatsAppPage({ searchParams }) {
 
       {tab === "audiences" && <Audiences segments={segments || []} />}
       {tab === "broadcast" && (settings ? <Outreach tab={tab} segments={segments || []} settings={settings} schools={schools || []} messages={active} broadcasts={customRules.filter(r=>r.segment_id)} configured={Boolean(process.env.AISENSY_API_KEY)} /> : <Card title="Setup required">Apply the WhatsApp Studio database update to use this tab.</Card>)}
-      {tab === "templates" && <Templates messages={messages ?? []} catalog={Array.isArray(fillerCatalog) ? fillerCatalog : []} catalogReady={!fillerError && Array.isArray(fillerCatalog)} />}
+      {tab === "templates" && <>
+        <Templates messages={messages ?? []} catalog={Array.isArray(fillerCatalog) ? fillerCatalog : []} catalogReady={!fillerError && Array.isArray(fillerCatalog)} v3Ready={!v3CatalogError} />
+      </>}
+      {tab === "settings" && (v3CatalogError ? <Card title="WhatsApp v3 setup required">Install the WhatsApp Studio v3 database update before changing these settings.</Card> : <V3Settings settings={v3Catalog?.settings} schools={v3Catalog?.schools || []} />)}
 
       {tab === "auto" && <>
         {v3CatalogError || v3RulesError
