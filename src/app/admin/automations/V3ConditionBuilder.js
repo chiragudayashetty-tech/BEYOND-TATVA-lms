@@ -13,6 +13,7 @@ function optionsFor(field, catalog) {
 function patchPath(tree, path, transform) {
   if (!path.length) return transform(tree);
   const [key, ...rest] = path;
+  if (Array.isArray(tree)) return tree.map((item, index) => (index === key ? patchPath(item, rest, transform) : item));
   return { ...tree, [key]: patchPath(tree[key], rest, transform) };
 }
 
