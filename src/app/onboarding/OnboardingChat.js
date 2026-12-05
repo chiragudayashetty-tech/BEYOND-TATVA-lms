@@ -18,7 +18,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const digits = (v) => String(v || "").replace(/\D/g, "").slice(-10);
 const first = (n) => String(n || "").trim().split(/\s+/)[0];
 
-export default function OnboardingChat({ paid, matches = [], defaultName, next, signedInAs, loginPhone }) {
+export default function OnboardingChat({ paid, defaultName, next, signedInAs, loginPhone }) {
   const router = useRouter();
   const [log, setLog] = useState([]); // { from: "loki" | "me", en, kn? , note? }
   const [typing, setTyping] = useState(false);
@@ -30,9 +30,6 @@ export default function OnboardingChat({ paid, matches = [], defaultName, next, 
   const [field, setField] = useState("");
   const [field2, setField2] = useState("");
   const started = useRef(false);
-  // "Is this the student?" (workshop / website lead on this number): the lead picked for Edit, and Sibling.
-  const prefill = useRef(null);
-  const sibling = useRef(false);
 
   useEffect(() => {
     let on = true;
@@ -56,40 +53,10 @@ export default function OnboardingChat({ paid, matches = [], defaultName, next, 
     started.current = true;
     (async () => {
       await say("Hi! I'm Loki 👋 Quick game: answer a few taps and your AI course is ready. Under 1 minute, promise!", "ನಮಸ್ಕಾರ! ನಾನು ಲೋಕಿ. ಒಂದು ನಿಮಿಷದಲ್ಲಿ ಕೋರ್ಸ್ ಸಿದ್ಧ ಮಾಡೋಣ.");
-      if (matches.length) {
-        await say(matches.length > 1 ? "We already have these children from your workshop sign-up. Which one is joining?" : "We already have these details from your workshop sign-up. Is this the student?",
-          "ಕಾರ್ಯಾಗಾರದಲ್ಲಿ ನೀಡಿದ ವಿವರಗಳು ಇವೆ. ಇದು ನಿಮ್ಮ ಮಗುವೇ?");
-        return go("match");
-      }
       await say("Who is setting up?", "ಯಾರು ಸೈನ್ ಅಪ್ ಮಾಡುತ್ತಿದ್ದೀರಿ?");
       go("who");
     })();
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Yes: the server finishes sign-up from the lead (full details never reach this page before the number is proven).
-  async function acceptMatch(m) {
-    me(`Yes, ${m.name}`);
-    setBusy(true);
-    setError("");
-    const res = await fetch("/api/lead-match", { method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ action: "use", lead_id: m.id, who: "parent" }) }).then((x) => x.json()).catch(() => ({ error: "No internet connection." }));
-    if (res.error) { setBusy(false); setError(res.error); return editMatch(m); }
-    track("onboarding_completed", { role: "student", grade: m.grade, via: "lead_match", $set: { role: "student", grade: m.grade } });
-    await afterSaved(createClient(), false);
-  }
-  async function editMatch(m) {
-    prefill.current = m;
-    me("Edit details");
-    await say("Sure, let's check them. Who is setting up?", "ವಿವರ ಸರಿಪಡಿಸೋಣ. ಯಾರು ಸೈನ್ ಅಪ್ ಮಾಡುತ್ತಿದ್ದೀರಿ?");
-    go("who");
-  }
-  async function siblingMatch() {
-    sibling.current = true;
-    me("Another child (brother or sister)");
-    fetch("/api/lead-match", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "sibling" }) }).catch(() => {});
-    await say("Great, a new student! Who is setting up?", "ಹೊಸ ವಿದ್ಯಾರ್ಥಿ! ಯಾರು ಸೈನ್ ಅಪ್ ಮಾಡುತ್ತಿದ್ದೀರಿ?");
-    go("who");
-  }
+  }, []);
 
   const parent = a.who === "parent";
   const teacher = a.who === "teacher";
@@ -111,7 +78,7 @@ export default function OnboardingChat({ paid, matches = [], defaultName, next, 
     setA((x) => ({ ...x, grade: g }));
     const cheer = { 8: "Class 8! 🚀 Starting early is a superpower.", 9: "Class 9! 💪 The perfect year to level up.", 10: "Class 10, board year! 📚 AI study tricks incoming." }[g];
     await say(`${cheer} ${parent ? "What's your child's full name?" : "What's your full name?"}`, parent ? "ನಿಮ್ಮ ಮಗುವಿನ ಪೂರ್ಣ ಹೆಸರು?" : "ನಿಮ್ಮ ಪೂರ್ಣ ಹೆಸರು?");
-    go("name", prefill.current?.name || (parent ? "" : defaultName));
+    go("name", parent ? "" : defaultName);
   }
 
   async function sendName(e) {
@@ -154,7 +121,7 @@ export default function OnboardingChat({ paid, matches = [], defaultName, next, 
 
   async function askParent() {
     await say(parent ? "Your name, please?" : "What's your parent's or guardian's name?", parent ? "ನಿಮ್ಮ ಹೆಸರು?" : "ಪೋಷಕರ ಹೆಸರು?");
-    go("gName", prefill.current?.parent || (parent ? defaultName : ""));
+    go("gName", parent ? defaultName : "");
   }
 
   async function sendGName(e) {
@@ -227,14 +194,6 @@ export default function OnboardingChat({ paid, matches = [], defaultName, next, 
       return setError(error.message);
     }
     track("onboarding_completed", { role: teacher ? "teacher" : "student", grade: teacher ? null : Number(a.grade) || null, $set: { role: teacher ? "teacher" : "student", grade: teacher ? null : Number(a.grade) || null } });
-    if (!teacher && prefill.current) {
-      await fetch("/api/lead-match", { method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ action: "link", lead_id: prefill.current.id }) }).catch(() => {});
-    }
-    await afterSaved(supabase, teacher);
-  }
-
-  async function afterSaved(supabase, teacher) {
     let to = next ?? "/dashboard";
     if (!teacher) {
       await supabase.rpc("claim_purchases"); // paid on /pay or the website before signing up? unlock now
@@ -260,7 +219,7 @@ export default function OnboardingChat({ paid, matches = [], defaultName, next, 
   }
 
   function restart() {
-    setLog([]); setA({}); setError(""); started.current = false; prefill.current = null; sibling.current = false;
+    setLog([]); setA({}); setError(""); started.current = false;
     (async () => { await say("No problem, let's start again. Who is setting up?", "ಮತ್ತೆ ಆರಂಭಿಸೋಣ. ಯಾರು ಸೈನ್ ಅಪ್ ಮಾಡುತ್ತಿದ್ದೀರಿ?"); go("who"); })();
   }
 
@@ -321,22 +280,6 @@ export default function OnboardingChat({ paid, matches = [], defaultName, next, 
 
               <div className="mt-5">
             {error && <p role="alert" className="mb-3 animate-[chat-in_.2s] rounded-xl bg-danger-soft p-3 text-sm text-danger">{error}</p>}
-            {ask === "match" && (
-              <div className="space-y-3">
-                {matches.map((m) => (
-                  <div key={m.id} className="rounded-2xl border-2 border-border bg-surface p-4">
-                    <p className="text-lg font-bold">{m.name}</p>
-                    <p className="text-sm text-muted">{[m.grade && `Class ${m.grade}`, m.school, m.parent && `Parent: ${m.parent}`].filter(Boolean).join(" · ")}</p>
-                    <div className="mt-3 grid grid-cols-2 gap-2">
-                      {m.ready && <button type="button" disabled={busy} onClick={() => acceptMatch(m)} className="btn-primary min-h-12">Yes, that&apos;s right</button>}
-                      <button type="button" disabled={busy} onClick={() => editMatch(m)} className={`btn-secondary min-h-12 ${m.ready ? "" : "col-span-2"}`}>{m.ready ? "Edit details" : "Yes, check details"}</button>
-                    </div>
-                    {m.ready && <p className="mt-2 text-xs text-muted">Tapping Yes means the parent agrees to the student using Beyond Tatva.</p>}
-                  </div>
-                ))}
-                <Chip onClick={siblingMatch} icon={Users} en="No, another child (brother or sister)" kn="ಇಲ್ಲ, ಇನ್ನೊಂದು ಮಗು" />
-              </div>
-            )}
             {ask === "who" && (
               <div className="grid gap-2">
                 {[["student", GraduationCap, "I'm the student", "ನಾನು ವಿದ್ಯಾರ್ಥಿ"], ["parent", House, "I'm a parent", "ನಾನು ಪೋಷಕ"], ["teacher", Users, "I'm a teacher", "ನಾನು ಶಿಕ್ಷಕ"]].map(([id, Icon, en, kn]) => (
