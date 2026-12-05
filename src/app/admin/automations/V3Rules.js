@@ -54,6 +54,8 @@ export default function V3Rules({ rules, catalog, archived }) {
               </div>
               <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">
                 <span>{rule.sent_7d ?? 0} sent · last 7 days</span>
+                <span>{rule.sent_today ?? 0} sent today</span>
+                <span>{rule.skipped_today ?? 0} skipped today</span>
                 <span>{rule.queued ?? 0} waiting</span>
                 <span>Last sent: {rule.last_sent ? new Date(rule.last_sent).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" }) : "Never"}</span>
               </div>
@@ -73,6 +75,6 @@ export default function V3Rules({ rules, catalog, archived }) {
       <p role="status" className="mt-3 text-sm">{notice}</p>
     </Card>
     {editing && <V3RuleEditor key={editing.key || "new-rule"} rule={editing.key ? editing : null} catalog={catalog} onClose={() => setEditing(null)} onSaved={() => router.refresh()} />}
-    <p className="text-xs text-muted">Counts show sends over the last 7 days and messages waiting. Per-day sent and skipped counts are not included in the current Studio RPC contract.</p>
+    <p className="text-xs text-muted">Skipped today includes cancelled messages.</p>
   </div>;
 }
