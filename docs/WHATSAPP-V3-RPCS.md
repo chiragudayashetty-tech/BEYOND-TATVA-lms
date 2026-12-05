@@ -97,3 +97,20 @@ Conditions: groups `{"all": [...]}` / `{"any": [...]}`, up to 3 levels; leaf `{f
 - A "before" reminder whose moment has already passed is not sent.
 - Payment events: `payment_initiated`, `payment_failed`, `payment_abandoned` (still unpaid after
   `abandon_minutes`, default 60, and the family has not paid another way). Paying cancels pending `conversion` messages.
+
+## Funnel map (task X7: "Funnel" tab)
+
+| RPC | Args | Returns |
+|---|---|---|
+| `wa_v3_funnel` | none | `{stages: [{key, label, people, rules[]}], other: rules[]}` |
+
+- `stages` is always 6, in order: `lead` (Leads and students), `account`, `learning`, `payment`, `paid`, `completed`.
+  `people` = how many real people reached that stage (totals only; no names or numbers).
+- Each rule: `{key, title, mode (off/test/on), event_kind, event_label, timing, recipient, purpose, template_key, sent_7d}`,
+  sorted by delay after the event. A rule's stage comes from its event (e.g. quiz failed → learning, payment failed → payment).
+- `other` = rules not tied to a journey step (schedules, inactivity, calendar, content released, opt-out).
+- Drawing: a vertical funnel, one bar per stage with width ∝ `people` (min width so 0 still shows), and between/beside bars the
+  "% of previous stage" drop-off. Next to each bar, chips for its rules (mode colour: On green, Test amber, Off grey) showing
+  title, "after 2 h"/"before 1 day" from `timing`, recipient, and `sent_7d`. Clicking a chip opens that rule in the editor.
+  `other` rules go in a "Not tied to a step" row under the funnel. A stage with no rules shows "No messages here yet" — that
+  is the gap to spot. Mobile first (375px): bars full width, chips wrap below each bar. No chart library needed (plain divs).
