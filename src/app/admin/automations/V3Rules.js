@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Badge, Card, Empty } from "@/components/ui";
 import { createClient } from "@/lib/supabase/client";
+import V3DecisionLog from "./V3DecisionLog";
 
 const MODES = { off: ["neutral", "Off"], test: ["warning", "Test"], on: ["success", "On"] };
 
@@ -61,6 +62,7 @@ export default function V3Rules({ rules, events, archived }) {
                 <button type="button" className="btn-secondary min-h-11" disabled={pending} onClick={() => run("admin_wa_v3_duplicate", { p_key: rule.key }, "Rule duplicated. The copy is Off.")}>Duplicate</button>
                 <button type="button" className="btn-secondary min-h-11" disabled={pending} onClick={() => run("admin_wa_v3_archive", { p_key: rule.key, p_archive: !archived }, archived ? "Rule restored. It is Off." : "Rule archived; queued messages are cancelled.")}>{archived ? "Restore" : "Archive"}</button>
               </div>
+              <V3DecisionLog rule={rule.key} />
             </li>;
           })}
         </ul>}
