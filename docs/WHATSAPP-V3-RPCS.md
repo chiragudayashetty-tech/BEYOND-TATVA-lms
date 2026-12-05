@@ -1,0 +1,82 @@
+# WhatsApp automation v3: Studio RPCs (contract for the UI, tasks X1–X5)
+
+Backend: `supabase/migrations/20261206000002_wa_v3_rpcs.sql` (engine: `20261206000001_wa_v3_engine.sql`, plan:
+`docs/WHATSAPP-AUTOMATION-V3-PLAN.md`). All functions are **admin-only**: call them with the signed-in Supabase client
+(`supabase.rpc(name, args)`). A non-admin gets error code `42501`. Every other error is a plain English
+sentence in `error.message`: show it as is.
+
+Codex: don't write SQL or touch `supabase/**`. If the UI needs something not listed here, describe it in the PR.
+
+## Read
+
+| RPC | Args | Returns |
+|---|---|---|
+| `wa_v3_catalog` | none | `{events[], fields[], templates[], segments[], schools[], settings{}, timings[], frequencies[], purposes[], operators{type: op[]}}` |
+| `wa_v3_rules` | `p_archived` (bool, default false: hide archived) | array of rule rows (all `automation_rules` columns) plus `sent_7d`, `queued`, `last_sent` |
+| `wa_v3_preview` | `p_key` | `{count, people, by_role{student,parent}, sample[5 first names], excluded[{reason, count}]}` |
+| `wa_v3_sample` | `p_key`, `p_limit` (1–50, default 20) | `[{student_id, lead_id, name (first), phone ("+91 •••••1234"), role, lang, template_key}]` |
+| `wa_v3_decisions` | `p_rule`, `p_student`, `p_lead` (all optional), `p_limit` (≤500, default 100), `p_before` (id, for "load more") | `[{id, at, rule_key, rule, outcome, reason, phone (masked), student_id, lead_id, name, queue_id}]` newest first |
+
+- `events[]`: `{kind, label, scope (person/everyone/school), has_module, param (pct/min/max/null), available}`.
+  `available: false` = show "coming soon"; the server refuses to switch such a rule on.
+- `fields[]`: `{key, label, type (number/text/bool/enum/list), options, needs_module}`. `options` is an array of
+  `{value,label}`, or the string `"schools"` / `"templates"` (use `catalog.schools` / `catalog.templates`).
+- Preview runs on the saved rule, as if it were on. For event rules it answers "who would qualify if the event happened now".
+  `excluded` reasons are the same words as the why-log (e.g. "Conditions not met", "Opted out", "Already paid",
+  "No Kannada version of this template", "No WhatsApp number").
+- `outcome` is one of `queued, sent, skipped, delayed, cancelled, failed`.
+
+## Write
+
+| RPC | Args | Returns |
+|---|---|---|
+| `admin_wa_v3_save` | `p` (object, below) | rule key. No `key` = create (always **Off**); with `key` = update (mode unchanged) |
+| `admin_wa_v3_set_mode` | `p_key`, `p_mode` (`off`/`test`/`on`) | the mode |
+| `admin_wa_v3_duplicate` | `p_key` | new key ("Copy of …", Off) |
+| `admin_wa_v3_archive` | `p_key`, `p_archive` (default true; false = restore, stays Off) | nothing. Archiving cancels its queued messages |
+| `wa_v3_test_send` | `p_key`, `p_student` or `p_lead` (optional: default first match) | queue id. Goes **only** to the saved test number, filled in for that person |
+| `admin_wa_v3_settings` | `p` `{marketing_cap, utility_cap, school_from "08:30", school_to, school_days [1..7, Mon=1], workshop_status, callback_status}` (any subset) | nothing |
+| `admin_wa_school` | `p_school`, `p` `{price_inr, offer_ends_at (ISO), school_from, school_to}` (any subset; `""` clears) | nothing |
+| `admin_wa_template_pair` | `p_key`, `p_group` (a–z 0–9 _, `""` = unpair), `p_parent_english_ok` (optional) | nothing |
+
+### Rule object for `admin_wa_v3_save`
+Send only what the form has. Omitted keys keep their value; `""` clears `segment_id`, `template_key`, `max_sends`,
+`at_time`, `media_url`, `event_kind`.
+
+```jsonc
+{
+  "key": "v3_ab12cd34ef",            // omit to create
+  "title": "Module 1 nudge",          // required, 1–80
+  "description": "",
+  "event_kind": "video_progress",     // for timing after/before
+  "event_params": {"pct": "50", "module": "1"},   // pct: 10..100 step 10; min/max kinds: {"value": "500"}; module "0"-"5" optional
+  "timing": {"mode": "after", "minutes": 120},
+  "segment_id": "uuid or empty",
+  "cond_tree": {"all": [{"field": "paid", "op": "eq", "value": false},
+                        {"any": [{"field": "video_pct", "module": "event", "op": "lt", "value": 90},
+                                 {"field": "quiz_status", "module": 1, "op": "eq", "value": "not_started"}]}]},
+  "stop_tree": {},
+  "recipient": "student",             // student / parent / both
+  "template_key": "m1_nudge_en",
+  "frequency": "once_per_event",      // once_per_person / once_per_event / once_per_module / recurring
+  "max_sends": 3, "min_gap_minutes": 1440,
+  "at_time": "18:00", "days": [1, 3, 5],
+  "priority": 0, "purpose": "learning",   // conversion messages stop when the family pays
+  "expiry_hours": 24, "include_past": false,
+  "send_values": {}, "media_url": ""
+}
+```
+
+Timing modes: `after` / `before` (event + `minutes`; `before` only for `offer_expiry`), `once` (`{"at": ISO}`),
+`daily` / `check` (at `at_time`), `weekly` (`days`), `monthly` (`{"day": 1-28}`), `inactivity`
+(`{"what": "login|learning|video", "minutes": n}`).
+
+Conditions: groups `{"all": [...]}` / `{"any": [...]}`, up to 3 levels; leaf `{field, op, value, module?, days?}`.
+`between` takes `[low, high]`; `empty` / `not_empty` take no value; `needs_module` fields need `module` 0–5 or `"event"`;
+`templates_sent` takes `days` to look back. Missing data never matches anything except "is empty".
+
+## What the UI must say (no promises the server does not keep)
+- New rules are Off. "Test" mode sends to the test number only.
+- Every message is checked again just before sending; per number per day: 1 marketing + 2 utility (more wait for the next day);
+  student numbers wait until school is over.
+- Parents get Kannada, students' own numbers get English. Pair the two templates (same group) or the message is skipped.
