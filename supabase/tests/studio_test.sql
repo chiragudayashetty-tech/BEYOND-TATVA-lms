@@ -2545,3 +2545,8 @@ update auth.users set last_sign_in_at = now() + interval '1 minute' where id = '
 select 'Z9951 first sign-in fires login_first once, later sign-ins fire login once a day' t,
   (select count(*) = 1 from public.wa_events where kind = 'login_first' and student_id = '10900000-0000-4000-8000-000000000001')
   and (select count(*) between 1 and 2 from public.wa_events where kind = 'login' and student_id = '10900000-0000-4000-8000-000000000001') as pass;
+insert into auth.users (id, email, last_sign_in_at) values ('10900000-0000-4000-8000-000000000002', 'new@x.in', now());
+insert into public.profiles (id, role, full_name, grade, guardian_name, guardian_phone, guardian_consent_at, consent_by)
+values ('10900000-0000-4000-8000-000000000002', 'student', 'New Signup', 9, 'P', '+919333300110', now(), 'student');
+select 'Z9952 a new account (signed in before its profile existed) gets login_first' t,
+  (select count(*) = 1 from public.wa_events where kind = 'login_first' and student_id = '10900000-0000-4000-8000-000000000002') as pass;
