@@ -23,6 +23,8 @@ export async function POST(request) {
     console.error("automations run failed", e.message);
     return NextResponse.json({ error: "temporary failure" }, { status: 500 });
   }
+  // A database step that failed without stopping the run (e.g. the v3 engine) still becomes a Sentry issue.
+  for (const message of result?.errors ?? []) Sentry.captureMessage(`WhatsApp automation step failed: ${message}`, "error");
   const since = Date.parse(new URL(request.url).searchParams.get("since") ?? "");
   const from = Number.isFinite(since) ? new Date(Math.max(since, Date.now() - 7 * 86400_000)) : new Date(Date.now() - 86400_000);
   const { data: log } = await db.rpc("automation_log", { p_since: from.toISOString() });

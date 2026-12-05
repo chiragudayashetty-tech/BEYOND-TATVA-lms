@@ -66,6 +66,18 @@ const waEvent = (track, outcome, msg, error) => track(`whatsapp_${outcome}`, `wh
   rule_key: msg.rule_key || "manual", campaign: msg.campaign || null, error: error ? String(error).slice(0, 120) : null, $process_person_profile: false,
 });
 
+// Errors the database caught and stored instead of throwing (the v3 engine must not stop older rules sending).
+// The API route reports them to Sentry, so a broken engine can never fail silently again.
+async function engineErrors(db, errors) {
+  try {
+    const { data } = await db.from("wa_settings").select("last_tick_error").maybeSingle();
+    if (data?.last_tick_error) errors.push(`wa_v3_tick: ${data.last_tick_error}`);
+  } catch {
+    // Reading the error must never stop the sender.
+  }
+  return errors;
+}
+
 export async function runAutomations(db, { now = new Date(), force = false, send = sendAisensy, track = trackServer } = {}) {
   const minuteIST = (now.getUTCHours() * 60 + now.getUTCMinutes() + 330) % 1440;
   if (!force && (minuteIST < 480 || minuteIST >= 1260)) {
@@ -73,7 +85,8 @@ export async function runAutomations(db, { now = new Date(), force = false, send
     // so the why-log and Studio counts are up to date.
     const { error: nightError } = await db.rpc("automation_custom_tick");
     if (nightError) console.error("automation_custom_tick failed", nightError.message);
-    return { waiting: true, sent: 0, failed: 0 };
+    const errors = await engineErrors(db, nightError ? [`automation_custom_tick: ${nightError.message}`] : []);
+    return { waiting: true, sent: 0, failed: 0, ...(errors.length ? { errors } : {}) };
   }
   if (!process.env.AISENSY_API_KEY && send === sendAisensy) return { off: true, sent: 0, failed: 0 };
   // Queue the time-based course messages that are due now (m0 nudges, weekly modules, reports…). A failure here
@@ -83,6 +96,10 @@ export async function runAutomations(db, { now = new Date(), force = false, send
   // Rules built in Studio (custom triggers, delays, audiences).
   const { error: customError } = await db.rpc("automation_custom_tick");
   if (customError) console.error("automation_custom_tick failed", customError.message);
+  const errors = await engineErrors(db, [
+    ...(tickError ? [`automation_tick: ${tickError.message}`] : []),
+    ...(customError ? [`automation_custom_tick: ${customError.message}`] : []),
+  ]);
   const { data: batch, error } = await db.rpc("automation_claim", { p_limit: PER_RUN });
   if (error) throw new Error(error.message);
   let sent = 0, failed = 0;
@@ -108,5 +125,5 @@ export async function runAutomations(db, { now = new Date(), force = false, send
       console.warn("automation send failed", msg.rule_key, r.error);
     }
   }
-  return { sent, failed };
+  return { sent, failed, ...(errors.length ? { errors } : {}) };
 }

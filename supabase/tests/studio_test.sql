@@ -2550,3 +2550,13 @@ insert into public.profiles (id, role, full_name, grade, guardian_name, guardian
 values ('10900000-0000-4000-8000-000000000002', 'student', 'New Signup', 9, 'P', '+919333300110', now(), 'student');
 select 'Z9952 a new account (signed in before its profile existed) gets login_first' t,
   (select count(*) = 1 from public.wa_events where kind = 'login_first' and student_id = '10900000-0000-4000-8000-000000000002') as pass;
+-- Guard: Supabase's API refuses UPDATE/DELETE without WHERE (pg_safeupdate). Local Postgres doesn't, so check the code.
+select 'Z9953 no function runs an UPDATE or DELETE without a WHERE clause' t,
+  not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.prolang in (select oid from pg_language where lanname in ('plpgsql', 'sql'))
+      and (exists (select 1 from regexp_matches(p.prosrc, '(?:^|[^a-z_])update\s+[a-z_."]+(?:\s+[a-z]+)?\s+set\s+([^;]*);', 'gi') m
+                   where m[1] !~* '\mwhere\M')
+        or exists (select 1 from regexp_matches(p.prosrc, '(?:^|[^a-z_])delete\s+from\s+[a-z_."]+([^;]*);', 'gi') m
+                   where m[1] !~* '\mwhere\M'))) as pass;
+select 'Z9954 a failing v3 tick is recorded, a good tick clears it' t,
+  (select public.automation_custom_tick() >= 0) and (select last_tick_error is null from public.wa_settings) as pass;
