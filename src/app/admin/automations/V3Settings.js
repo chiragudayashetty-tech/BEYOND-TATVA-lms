@@ -101,7 +101,8 @@ function SchoolSettingsForm({ school }) {
     <p className="text-sm text-muted">Leave school hours blank to use the global school hours.</p>
     <p className="text-sm text-muted">Changing the offer end date also updates the offer-expiry event used by automation rules.</p>
     <div className="grid gap-3 sm:grid-cols-2">
-      <label className="label">School price (₹)<input className="input" type="number" min="1" max="100000" value={draft.price_inr} onChange={(event) => set("price_inr", event.target.value)} placeholder="Use course price" /></label>
+      <label className="label">School price for WhatsApp rules (₹)<input className="input" type="number" min="1" max="100000" value={draft.price_inr} onChange={(event) => set("price_inr", event.target.value)} placeholder="No school price set" /></label>
+      <p className="-mt-2 text-xs text-muted">Used by WhatsApp rule conditions. This does not change the checkout price.</p>
       <label className="label">Offer ends (India time)<input className="input" type="datetime-local" value={draft.offer_ends_at} onChange={(event) => set("offer_ends_at", event.target.value)} /></label>
       <label className="label">School hours start<input className="input" type="time" value={draft.school_from} onChange={(event) => set("school_from", event.target.value)} /></label>
       <label className="label">School hours end<input className="input" type="time" value={draft.school_to} onChange={(event) => set("school_to", event.target.value)} /></label>
