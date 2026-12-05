@@ -55,7 +55,7 @@ export default function V3Rules({ rules, events, archived }) {
               </div>
               <div className="flex flex-wrap gap-2">
                 {!archived && <label className="sr-only" htmlFor={`mode-${rule.key}`}>Mode for {rule.title}</label>}
-                {!archived && <select id={`mode-${rule.key}`} className="input min-h-11 w-auto" value={rule.mode || "off"} disabled={pending} onChange={(e) => run("admin_wa_v3_set_mode", { p_key: rule.key, p_mode: e.target.value }, "Rule mode updated.")}>
+                {!archived && <select id={`mode-${rule.key}`} className="input min-h-11 w-auto" value={rule.mode || "off"} disabled={pending} onChange={(e) => { const mode = e.target.value; if (mode === "on" && !window.confirm(`Switch "${rule.title}" On? It will message real students and parents.`)) return; run("admin_wa_v3_set_mode", { p_key: rule.key, p_mode: mode }, "Rule mode updated."); }}>
                   <option value="off">Off</option><option value="test">Test</option><option value="on">On</option>
                 </select>}
                 <button type="button" className="btn-secondary min-h-11" disabled={pending} onClick={() => run("admin_wa_v3_duplicate", { p_key: rule.key }, "Rule duplicated. The copy is Off.")}>Duplicate</button>
