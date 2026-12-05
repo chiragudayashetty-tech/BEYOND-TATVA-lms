@@ -24,6 +24,8 @@ export const metadata = {
   twitter: { card: "summary_large_image", images: ["/media/og-image.jpg"] },
   icons: { icon: [{ url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }], apple: "/icons/apple-touch-icon.png" },
   appleWebApp: { capable: true, title: "Beyond Tatva", statusBarStyle: "default" },
+  // iPhone Safari turns phone numbers into tap-to-call links before React loads: that broke /pay after paying (hydration error).
+  formatDetection: { telephone: false },
 };
 
 export const viewport = { themeColor: "#4f46e5" };
