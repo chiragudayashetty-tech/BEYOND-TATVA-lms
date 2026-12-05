@@ -9,6 +9,7 @@ import Outreach from "./Outreach";
 import Templates from "./Templates";
 import Rules from "./Rules";
 import V3Rules from "./V3Rules";
+import Funnel from "./Funnel";
 import V3Calendar from "./V3Calendar";
 import V3Settings from "./V3Settings";
 
@@ -18,7 +19,7 @@ import V3Settings from "./V3Settings";
 export const metadata = { title: "WhatsApp · Studio · Beyond Tatva" };
 export const dynamic = "force-dynamic";
 
-const TABS = [["auto", "Rules"], ["broadcast", "Broadcast"], ["calendar", "Calendar"], ["audiences", "Audiences"], ["templates", "Templates"], ["settings", "Settings"], ["messages", "History"]];
+const TABS = [["auto", "Rules"], ["funnel", "Funnel"], ["broadcast", "Broadcast"], ["calendar", "Calendar"], ["audiences", "Audiences"], ["templates", "Templates"], ["settings", "Settings"], ["messages", "History"]];
 const STATUS = { sent: ["success", "Sent"], failed: ["danger", "Failed"], skipped: ["neutral", "Not sent"], optout: ["warning", "Opted out"], queued: ["warning", "Waiting"], sending: ["primary", "Sending"] };
 const FILTERS = [["", "All"], ["sent", "Sent"], ["failed", "Failed"], ["optout", "Opted out"], ["waiting", "Waiting"], ["skipped", "Not sent"]];
 const when = (iso) => (iso ? new Date(iso).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "");
@@ -55,12 +56,13 @@ export default async function WhatsAppPage({ searchParams }) {
   const notReady = Boolean(setupError || audienceError || settingsError);
   const count = (s, key) => (week ?? []).filter((m) => (Array.isArray(s) ? s.includes(m.status) : m.status === s) && (!key || m.template_key === key)).length;
   const { data: fillerCatalog, error: fillerError } = await supabase.rpc("wa_filler_catalog");
-  const [{ data: v3Catalog, error: v3CatalogError }, { data: allV3Rules, error: v3RulesError }] = ["auto", "templates", "settings", "calendar"].includes(tab) ? await Promise.all([
+  const [{ data: v3Catalog, error: v3CatalogError }, { data: allV3Rules, error: v3RulesError }] = ["auto", "funnel", "templates", "settings", "calendar"].includes(tab) ? await Promise.all([
     supabase.rpc("wa_v3_catalog"),
-    tab === "auto" ? supabase.rpc("wa_v3_rules", { p_archived: showArchivedV3 }) : Promise.resolve({ data: [], error: null }),
+    ["auto","funnel"].includes(tab) ? supabase.rpc("wa_v3_rules", { p_archived: tab === "auto" && showArchivedV3 }) : Promise.resolve({ data: [], error: null }),
   ]) : [{ data: null, error: null }, { data: null, error: null }];
   const v3Rules = (allV3Rules || []).filter((rule) => showArchivedV3 ? Boolean(rule.archived_at) : !rule.archived_at);
   const { data: calendarEntries, error: calendarError } = tab === "calendar" ? await supabase.rpc("wa_calendar_list") : { data: [], error: null };
+  const funnel = tab === "funnel" ? await supabase.rpc("wa_v3_funnel") : null;
   const active = (messages ?? []).filter((m) => m.active);
 
   return (
@@ -87,13 +89,16 @@ export default async function WhatsAppPage({ searchParams }) {
         <p className="mt-3 text-xs text-muted">Do not contact = ticked in the sheet or Studio, or caught when AiSensy refused a message because the parent opted out. Those leads are marked automatically. Opted back in (START)? Untick Do not contact in the sheet.</p>
       </Card>
 
-      <div className="mb-4 grid grid-cols-2 gap-2 sm:flex" role="tablist">
+      <div className="mb-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap" role="tablist">
         {TABS.map(([id, label]) => (
           <Link key={id} href={`/admin/automations?tab=${id}`} role="tab" aria-selected={tab === id}
             className={`${tab === id ? "btn-primary" : "btn-secondary"} min-h-11`}>{label}</Link>
         ))}
       </div>
 
+      {tab === "funnel" && (funnel.error || !funnel.data || v3RulesError || v3CatalogError
+        ? <Card title="Funnel unavailable">Refresh the page to try again.</Card>
+        : <Funnel funnel={funnel.data} rules={allV3Rules} catalog={v3Catalog} />)}
       {tab === "audiences" && <Audiences segments={segments || []} />}
       {tab === "broadcast" && (settings ? <Outreach tab={tab} segments={segments || []} settings={settings} schools={schools || []} messages={active} broadcasts={customRules.filter(r=>r.segment_id)} configured={Boolean(process.env.AISENSY_API_KEY)} /> : <Card title="Setup required">Apply the WhatsApp Studio database update to use this tab.</Card>)}
       {tab === "calendar" && (v3CatalogError || calendarError ? <Card title="WhatsApp calendar unavailable">Install the WhatsApp v3 calendar update and try again.</Card> : <V3Calendar entries={calendarEntries || []} schools={v3Catalog?.schools || []} />)}
