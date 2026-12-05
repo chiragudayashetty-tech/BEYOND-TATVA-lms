@@ -1,4 +1,4 @@
-import { AlertTriangle, CalendarClock, IndianRupee, School, Users } from "lucide-react";
+import { Activity, AlertTriangle, CalendarClock, IndianRupee, LogIn, PlayCircle, School, UserPlus, Users } from "lucide-react";
 import PersonLink from "../PersonLink";
 import Shell from "@/components/shell/Shell";
 import { Badge, Card, Empty, PageTitle, StatCard } from "@/components/ui";
@@ -38,12 +38,14 @@ export default async function TodayPage({ searchParams }) {
   const { supabase } = await requireAdmin();
   const today = istToday();
   const weekAgo = `${addDays(today, -7)}T00:00:00+05:30`; // the last 7 days, IST
-  const [{ data: schoolRows }, { count: paidWeek }, { leads: leadRows, error: leadError }, { data: health }] = await Promise.all([
+  const [{ data: schoolRows }, { count: paidWeek }, { leads: leadRows, error: leadError }, { data: health }, { data: act }] = await Promise.all([
     supabase.from("outreach_schools").select("id, name, area, contact, phone, status, after_status, next_step, next_date, history, calls, visits"),
     supabase.from("purchases").select("id", { count: "exact", head: true }).in("status", ["pending", "claimed"]).gte("created_at", weekAgo),
     loadLeads(),
     supabase.from("sheet_sync_health").select("book, last_pull_at"),
+    supabase.rpc("admin_today_activity", { p_since: `${today}T00:00:00+05:30` }),
   ]);
+  const a = act ?? { signups: 0, sign_ins: 0, active: 0, paid: 0, modules: [], quizzes: [], people: [] };
   // A sheet that hasn't pulled for 30+ minutes has stopped syncing (timers off, key changed, script error).
   const SHEET_NAMES = { sheets: "School Outreach sheet", tracker: "School Leads Tracker" };
   const stale = staleSheets(health);
@@ -55,13 +57,53 @@ export default async function TodayPage({ searchParams }) {
 
   return (
     <Shell roles={["admin"]}>
-      <PageTitle title="Today" subtitle="Who to contact, and what happened. Every log also shows up in the Google Sheets within 5 minutes." />
+      <PageTitle title="Today" subtitle="What students did today (IST, test accounts left out), then who to contact." />
       {stale.map((h) => (
         <p key={h.book} role="alert" className="mb-4 flex items-start gap-2 rounded-xl bg-danger-soft p-3 text-sm text-danger">
           <AlertTriangle size={16} className="mt-0.5 shrink-0" />
           <span><b>{SHEET_NAMES[h.book] ?? h.book} stopped syncing</b>{h.last_pull_at ? ` (last sync ${new Date(h.last_pull_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })})` : ""}. Open the sheet → Beyond Tatva sync → Check sync. Cell A1 says why.</span>
         </p>
       ))}
+      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatCard label="New sign-ups" value={a.signups} hint="accounts made today" icon={UserPlus} tone="primary" />
+        <StatCard label="Signed in" value={a.sign_ins} hint="logged in today" icon={LogIn} tone="primary" />
+        <StatCard label="Active" value={a.active} hint="used the app today" icon={Activity} tone="success" />
+        <StatCard label="Paid today" value={a.paid} hint={`${paidWeek ?? 0} in the last 7 days`} icon={IndianRupee} tone="success" />
+      </div>
+      <div className="mb-6 grid gap-4 lg:grid-cols-2">
+        <Card title="Watching, by module">
+          {a.modules.length === 0 ? <p className="text-sm text-muted">No one watched yet today.</p> : (
+            <ul className="divide-y divide-border text-sm">{a.modules.map((m) => (
+              <li key={m.title} className="flex items-center justify-between gap-3 py-2">
+                <span className="min-w-0 truncate font-medium"><PlayCircle size={14} className="mr-1 inline text-muted" />{m.title}</span>
+                <span className="shrink-0 text-muted">{m.students} student{m.students === 1 ? "" : "s"} · {m.minutes} min · {m.finished} lesson{m.finished === 1 ? "" : "s"} done</span>
+              </li>))}</ul>)}
+        </Card>
+        <Card title="Quizzes">
+          {a.quizzes.length === 0 ? <p className="text-sm text-muted">No quiz tries yet today.</p> : (
+            <ul className="divide-y divide-border text-sm">{a.quizzes.map((q) => (
+              <li key={q.title} className="flex items-center justify-between gap-3 py-2">
+                <span className="min-w-0 truncate font-medium">{q.title}</span>
+                <span className="shrink-0 text-muted">{q.tries} tr{q.tries === 1 ? "y" : "ies"} · {q.passed} passed · {q.students} student{q.students === 1 ? "" : "s"}</span>
+              </li>))}</ul>)}
+        </Card>
+      </div>
+      <Card title={`Students today (${a.people.length})`} className="mb-6">
+        {a.people.length === 0 ? <p className="text-sm text-muted">No student activity yet today.</p> : (
+          <ul className="divide-y divide-border text-sm">{a.people.map((p) => (
+            <li key={p.id} className="py-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-medium"><PersonLink studentId={p.id}>{p.full_name || "No name"}</PersonLink>{p.grade ? <span className="font-normal text-muted"> · Class {p.grade}</span> : null}</span>
+                <span className="flex flex-wrap gap-1.5">
+                  {p.new && <Badge tone="primary">New</Badge>}
+                  {p.signed_in && <Badge tone="neutral">Signed in</Badge>}
+                  {p.finished > 0 && <Badge tone="success">{p.finished} lesson{p.finished === 1 ? "" : "s"} done</Badge>}
+                </span>
+              </div>
+              {(p.watched || p.quizzes) && <p className="mt-0.5 text-xs text-muted">{[p.watched && `Watched: ${p.watched}`, p.quizzes && `Quiz: ${p.quizzes}`].filter(Boolean).join(" · ")}</p>}
+            </li>))}</ul>)}
+      </Card>
+
       <form method="get" className="mb-4 flex flex-wrap items-end gap-2" aria-label="Filter by school">
         <label className="min-w-0 flex-1 basis-56"><span className="label">School</span>
           <select name="school" defaultValue={pick} className="input"><option value="">All schools</option>{schoolNames.map((x) => <option key={x}>{x}</option>)}</select>
@@ -69,10 +111,9 @@ export default async function TodayPage({ searchParams }) {
         <button className="btn-primary min-h-11">Show</button>
         {pick && <a href="/admin/today" className="btn-secondary min-h-11">All</a>}
       </form>
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-3">
+      <div className="mb-6 grid grid-cols-2 gap-3">
         <StatCard label="Schools due" value={schools.filter((s) => isDueNow(s, today)).length} hint="today or overdue" icon={School} tone="warning" />
         <StatCard label="Leads due" value={leads.filter((l) => isDueNow(l, today)).length} hint="today or overdue" icon={Users} tone="warning" />
-        <StatCard label="Paid this week" value={paidWeek ?? 0} hint="last 7 days" icon={IndianRupee} tone="success" />
       </div>
 
       <Card title={`Schools to follow up (${schools.length})`} className="mb-6">
@@ -107,7 +148,9 @@ export default async function TodayPage({ searchParams }) {
         )}
       </Card>
 
-      <Card title={`Leads to follow up (${leads.length})`}>
+      <details className="card p-4">
+        <summary className="flex min-h-11 cursor-pointer items-center font-semibold">Leads to follow up ({leads.length}) <span className="ml-2 text-sm font-normal text-muted">tap to open</span></summary>
+        <div className="mt-4">
         {leadError && (
           <p role="alert" className="mb-4 flex items-center gap-2 rounded-xl bg-danger-soft p-3 text-sm text-danger"><AlertTriangle size={16} /> Leads could not be loaded right now. Try again in a minute.</p>
         )}
@@ -142,7 +185,8 @@ export default async function TodayPage({ searchParams }) {
             ))}
           </div>
         )}
-      </Card>
+        </div>
+      </details>
     </Shell>
   );
 }
