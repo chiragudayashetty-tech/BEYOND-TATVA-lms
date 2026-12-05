@@ -102,7 +102,7 @@ Kannada (`bt_welcome_kn`):
 3. Tick **Can be sent**, then **Save template**.
 4. Repeat for the Kannada version. For it, set Blank `{{1}}` to *Student first name* as well: the parent reads their child's name.
 
-> ⚠️ **If a template isn't ticked *Can be sent*, it never appears in the rule's Template group list.** This is the most common reason the list is empty.
+> ⚠️ **A template without *Can be sent* shows as "· not ready" in rules and sends nothing.** This is the most common setup mistake.
 
 ### B3. Pair the languages (Templates → pairing controls)
 1. Give both versions the **same group name**, for example `welcome`. Use only lowercase letters, numbers and `_`.
@@ -419,7 +419,7 @@ Create, edit, duplicate or delete templates, tick **Can be sent**, and pair lang
 ### F3. Troubleshooting
 | You see | Why | Fix |
 |---|---|---|
-| Template group list is empty | No template has **Can be sent** ticked | Templates → Edit → tick *Can be sent* → Save |
+| Template shows "· not ready" in the rule | **Can be sent** isn't ticked on it | Templates → Edit → tick *Can be sent* → Save (the rule can be saved meanwhile, but sends nothing) |
 | "No Kannada version of this template" | No Kannada version in the same group | Add and pair it, or tick *parent English OK* |
 | Preview count is 0 | Conditions or audience too narrow, or nobody has the event yet | Read the "Not included" reasons; loosen one condition |
 | Rules are On but families get nothing | *Send only to my test number* is still ticked | Broadcast → settings → untick |

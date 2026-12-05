@@ -45,7 +45,7 @@ function inputToIst(value) {
 
 function templateGroups(templates) {
   const groups = new Map();
-  templates.filter((template) => template.active).forEach((template) => {
+  templates.forEach((template) => {
     const id = template.group_key ? `group:${template.group_key}` : `template:${template.key}`;
     const row = groups.get(id) || { id, group: template.group_key, items: [] };
     row.items.push(template);
@@ -54,8 +54,10 @@ function templateGroups(templates) {
   return [...groups.values()].map((row) => {
     const english = row.items.find((item) => item.language === "en") || row.items[0];
     const kannada = row.items.find((item) => item.language === "kn");
-    return { ...row, key: english.key, label: `${english.title}${kannada ? ` + ${kannada.title}` : ` (${english.language === "kn" ? "Kannada" : "English"} only)`}` };
-  }).sort((a, b) => a.label.localeCompare(b.label));
+    const ready = row.items.some((item) => item.active);
+    const label = `${english.title}${kannada ? ` + ${kannada.title}` : ` (${english.language === "kn" ? "Kannada" : "English"} only)`}`;
+    return { ...row, key: english.key, ready, label: ready ? label : `${label} · not ready` };
+  }).sort((a, b) => Number(b.ready) - Number(a.ready) || a.label.localeCompare(b.label));
 }
 
 function initialDraft(rule, catalog) {
@@ -217,7 +219,13 @@ export default function V3RuleEditor({ rule, catalog, onClose, onSaved }) {
       <section className="space-y-3">
         <h3 className="font-semibold">Message</h3>
         <label className="label">Template group<select className="input" required value={draft.template_key} onChange={(event) => set("template_key", event.target.value)}><option value="">Choose a template group</option>{groupedTemplates.map((group) => <option key={group.id} value={group.key}>{group.label}</option>)}</select></label>
-        {groupedTemplates.length === 0 && <p role="alert" className="text-sm text-amber-700">No templates are ready to send yet. Open <Link className="underline" href="/admin/automations?tab=templates">Templates</Link>, add your AiSensy campaign (or open an existing one) and tick <b>Can be sent</b>. Then come back here.</p>}
+        {(() => {
+          const chosen = groupedTemplates.find((group) => group.key === draft.template_key);
+          if (groupedTemplates.length === 0) return <p role="alert" className="text-sm text-amber-700">No templates yet. Open <Link className="underline" href="/admin/automations?tab=templates">Templates</Link> and click <b>Create template</b>.</p>;
+          if (chosen && !chosen.ready) return <p role="alert" className="text-sm text-amber-700">This template is <b>not ready</b>: nothing will be sent until you open <Link className="underline" href="/admin/automations?tab=templates">Templates</Link>, click <b>Edit</b> on it, tick <b>Can be sent</b> and save. You can still save this rule now.</p>;
+          if (chosen && chosen.items.length === 1 && chosen.items[0].language === "en" && draft.recipient !== "student" && !chosen.items[0].parent_english_ok) return <p className="text-sm text-amber-700">No Kannada version: parents will be skipped. Pair a Kannada template in Templates, or tick <b>parent English OK</b>.</p>;
+          return null;
+        })()}
         <p className="text-xs text-muted">Parents get Kannada and students’ own numbers get English. Pair both languages under Templates or some messages may be skipped.</p>
         <label className="label">Send to<select className="input" value={draft.recipient} onChange={(event) => set("recipient", event.target.value)}><option value="student">Student (own number, if available)</option><option value="parent">Parent</option><option value="both">Student and parent</option></select></label>
         <label className="label">Purpose<select className="input" value={draft.purpose} onChange={(event) => set("purpose", event.target.value)}>{(catalog.purposes || ["conversion", "learning", "service"]).map((purpose) => <option key={purpose} value={purpose}>{purpose[0].toUpperCase() + purpose.slice(1)}</option>)}</select></label>
