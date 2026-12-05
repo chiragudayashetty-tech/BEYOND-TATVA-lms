@@ -2303,7 +2303,7 @@ do $$ begin perform public.wa_v3_catalog(); raise exception 'Z9601 FAIL'; except
 do $$ begin perform public.admin_wa_v3_save('{"title":"x"}'); raise exception 'Z9602 FAIL'; exception when insufficient_privilege then raise notice 'Z9602 pass: save is admin-only'; end $$;
 select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
 select 'Z9603 catalog lists events, fields and templates' t,
-  (select jsonb_array_length(c -> 'events') = 31 and jsonb_array_length(c -> 'fields') = 31 and c -> 'templates' @> '[{"key":"v3_en"}]' from public.wa_v3_catalog() c) as pass;
+  (select jsonb_array_length(c -> 'events') >= 31 and jsonb_array_length(c -> 'fields') = 31 and c -> 'templates' @> '[{"key":"v3_en"}]' from public.wa_v3_catalog() c) as pass;
 create temp table c2 (k text);
 insert into c2 select public.admin_wa_v3_save(jsonb_build_object('title', 'C2 grade 9', 'event_kind', 'quiz_failed', 'recipient', 'student', 'template_key', 'v3_en',
   'cond_tree', jsonb_build_object('all', jsonb_build_array(jsonb_build_object('field', 'grade', 'op', 'eq', 'value', 9),
@@ -2341,3 +2341,66 @@ select 'Z9615 school price saved' t, (select price_inr = 1499 from public.school
 select public.admin_wa_template_pair('v3_solo', 'V3G', true);
 select 'Z9616 template paired by group' t, (select group_key = 'v3g' and parent_english_ok from public.wa_templates where key = 'v3_solo') as pass;
 update public.wa_templates set group_key = null, parent_english_ok = false where key = 'v3_solo';
+
+-- ── WhatsApp v3 payments + calendar (C3) ────────────────────────────────────
+select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+update public.wa_settings set test_mode = true;
+select public.wa_payment_attempt('order_Z9701aaaa', 'initiated', 'a5000000-0000-0000-0000-000000000001', '9811300001', 149900, 'X', 'checkout');
+select 'Z9701 a started payment is recorded with an event' t,
+  (select status = 'initiated' from public.payment_attempts where order_id = 'order_Z9701aaaa')
+  and exists (select 1 from public.wa_events where kind = 'payment_initiated' and ref = 'order_Z9701aaaa' and phone = '+919811300001') as pass;
+select public.wa_payment_attempt('order_Z9701aaaa', 'failed', null, null, null, null, 'checkout', 'card declined');
+select public.wa_payment_attempt('order_Z9701aaaa', 'failed');
+select 'Z9702 a failed payment records the failure once' t,
+  (select status = 'failed' and reason = 'card declined' from public.payment_attempts where order_id = 'order_Z9701aaaa')
+  and (select count(*) from public.wa_events where kind = 'payment_failed' and ref = 'order_Z9701aaaa') = 1 as pass;
+select 'Z9703 paid is final' t, public.wa_payment_attempt('order_Z9701aaaa', 'paid') = 'paid'
+  and public.wa_payment_attempt('order_Z9701aaaa', 'failed') = 'paid' and public.wa_payment_attempt('order_Z9701aaaa', 'initiated') = 'paid' as pass;
+select 'Z9704 tracking never raises' t, public.wa_payment_attempt('not-an-order', 'initiated') = 'error' as pass;
+select public.wa_payment_attempt('order_Z9705bbbb', 'initiated', null, '9811300009', 149900, null, 'guest');
+select public.wa_payment_attempt('order_Z9706cccc', 'initiated', null, '9811300008', 149900, null, 'guest');
+update public.payment_attempts set created_at = now() - interval '2 hours' where order_id in ('order_Z9705bbbb', 'order_Z9706cccc');
+insert into public.purchases (reference, course_id, phone, status, amount_paise) values ('pay_Z9706', 'ai-for-students', '+919811300008', 'pending', 149900);
+select public.wa_payment_abandon_sweep();
+select 'Z9705 unpaid after the wait: abandoned event' t,
+  (select status = 'abandoned' from public.payment_attempts where order_id = 'order_Z9705bbbb')
+  and exists (select 1 from public.wa_events where kind = 'payment_abandoned' and ref = 'order_Z9705bbbb') as pass;
+select 'Z9706 paid another way since: abandoned but no message event' t,
+  (select status = 'abandoned' from public.payment_attempts where order_id = 'order_Z9706cccc')
+  and not exists (select 1 from public.wa_events where kind = 'payment_abandoned' and ref = 'order_Z9706cccc') as pass;
+select 'Z9707 payment events can now be used in rules' t,
+  (select bool_and(available) from public.wa_event_kinds where kind in ('payment_initiated', 'payment_failed', 'payment_abandoned', 'doubt_session', 'calendar_event')) as pass;
+-- Calendar
+create temp table c3 as select public.admin_wa_calendar_save(jsonb_build_object('kind', 'doubt_session', 'title', 'Doubt session',
+  'starts_at', now() + interval '2 days', 'school_id', (select id from public.schools where name = 'St Test'))) id;
+select 'Z9708 a calendar entry becomes a school event' t,
+  exists (select 1 from public.wa_events e where e.kind = 'doubt_session' and e.payload ->> 'calendar' = (select id from c3)::text
+          and e.school_id = (select id from public.schools where name = 'St Test')) as pass;
+select pg_temp.v3rule('v3_cal', 'doubt_session', 'parent', 'v3_kn', '{"timing":{"mode":"before","minutes":1440},"past":true}');
+select public.wa_v3_tick();
+select 'Z9709 "1 day before" queues for that school only, due a day before' t,
+  (select count(*) > 0 and bool_and(q.student_id in (select id from public.profiles where school_id = (select id from public.schools where name = 'St Test')))
+     and bool_and(abs(extract(epoch from q.due_at - (now() + interval '1 day'))) < 120)
+   from public.message_queue q where q.rule_key = 'v3_cal') as pass;
+update public.wa_calendar set starts_at = now() + interval '3 days' where id = (select id from c3);
+select 'Z9710 moving the date cancels the old messages and makes a new event' t,
+  not exists (select 1 from public.message_queue q join public.wa_events e on e.id = q.event_id
+              where q.rule_key = 'v3_cal' and q.status = 'queued' and e.occurred_at < now() + interval '2 days 1 hour')
+  and (select count(*) from public.wa_events where payload ->> 'calendar' = (select id from c3)::text) = 2 as pass;
+select public.wa_v3_tick();
+select public.admin_wa_calendar_delete((select id from c3));
+select 'Z9711 deleting the entry cancels its queued messages' t,
+  not exists (select 1 from public.message_queue where rule_key = 'v3_cal' and status = 'queued') as pass;
+do $$ begin perform public.admin_wa_calendar_save('{"kind":"offer","title":"Offer","starts_at":"2030-01-01T00:00:00Z"}'); raise exception 'Z9712 FAIL';
+exception when others then if sqlerrm like 'Z9712%' then raise; end if; raise notice 'Z9712 pass: %', sqlerrm; end $$;
+select public.admin_wa_calendar_save(jsonb_build_object('kind', 'offer', 'title', 'Diwali offer', 'starts_at', '2030-01-01T00:00:00Z',
+  'school_id', (select id from public.schools where name = 'St Test')));
+select 'Z9713 an offer sets the school offer end (offer_expiry event)' t,
+  (select offer_ends_at = '2030-01-01T00:00:00Z' from public.schools where name = 'St Test')
+  and exists (select 1 from public.wa_events where kind = 'offer_expiry' and school_id = (select id from public.schools where name = 'St Test')) as pass;
+select 'Z9714 calendar list and payment list for the Studio' t,
+  jsonb_typeof(public.wa_calendar_list(now(), now() + interval '10 years')) = 'array'
+  and public.wa_payment_attempts('abandoned') @> '[{"order_id":"order_Z9705bbbb","phone":"+91 •••••0009"}]' as pass;
+update public.automation_rules set mode = 'off' where key = 'v3_cal';
+select pg_temp.as_user('99999999-9999-9999-9999-999999999999');
+do $$ begin perform public.wa_calendar_list(); raise exception 'Z9715 FAIL'; exception when insufficient_privilege then raise notice 'Z9715 pass: calendar is admin-only'; end $$;
