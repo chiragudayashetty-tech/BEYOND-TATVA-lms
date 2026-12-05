@@ -2001,7 +2001,7 @@ select set_config('wa.enqueue', '', false);
 select 'B218 a streak needs activity in that many weeks in a row' t, public.wa_streak_weeks('c3000000-0000-0000-0000-000000000001') = 0 as pass;
 
 -- Weekly limit: four real sends this week block the fifth; test sends and important rules are not blocked.
-update public.wa_settings set test_mode = false, test_phone = '+919000000000';
+update public.wa_settings set test_mode = false, test_phone = '+919000000000', weekly_cap = 4;
 update public.automation_rules set enabled = true where title = 'B both';
 insert into public.message_queue (rule_key, dedupe, phone, name, status, dispatch_at, sent_at)
   select key, 'cap-' || g, '+919811100001', 'Cap', 'sent', now() - make_interval(days => g), now() - make_interval(days => g)
@@ -2018,6 +2018,7 @@ select public.wa_dispatch((select id from public.message_queue where dedupe = 'c
 select 'B220 an important rule is not stopped by the weekly limit' t,
   (select coalesce(error, '') <> 'Weekly limit (4 a week)' from public.message_queue where dedupe = 'cap-6') as pass;
 update public.automation_rules set skip_cap = false where title = 'B both';
+update public.wa_settings set weekly_cap = 7;
 
 -- Automatic pause: the third opt-out since the rule was switched on pauses it; switching on clears the note.
 update public.automation_rules set enabled = true, enabled_at = now() - interval '1 hour' where title = 'B nudge';
@@ -2080,3 +2081,218 @@ select 'D7 a student without course access gets no leaderboard' t, public.xp_lea
 select pg_temp.as_user('ba000000-0000-0000-0000-000000000001');
 select 'D8 an enrolled student still gets it' t, public.xp_leaderboard(10, 'all') is not null as pass;
 reset role;
+
+-- ── WhatsApp v3 engine (20261206000001) ──────────────────────────────────────
+reset role;
+update public.message_queue set status = 'skipped', error = 'before v3 tests' where status in ('queued', 'sending');
+update public.wa_settings set test_mode = false, test_phone = '+919000000000', school_days = '{}', marketing_cap = 1, utility_cap = 2;
+-- India clock pinned to 12:00 today, inside default school hours.
+create or replace function public.wa_ist_now() returns timestamp language sql stable set search_path = '' as $$
+  select (now() at time zone 'Asia/Kolkata')::date + time '12:00' $$;
+insert into auth.users (id, email) values ('a5000000-0000-0000-0000-000000000001', 'v3a@x.in'), ('a5000000-0000-0000-0000-000000000002', 'v3b@x.in');
+insert into public.profiles (id, role, full_name, guardian_name, guardian_phone, student_phone, grade, school_id) values
+  ('a5000000-0000-0000-0000-000000000001', 'student', 'Asha Rao', 'Ravi', '+919811300001', '+919811300002', 9, (select id from public.schools where name = 'St Test')),
+  ('a5000000-0000-0000-0000-000000000002', 'student', 'Bina K', 'Kala', '+919811300003', null, 8, (select id from public.schools where name = 'St Test'))
+  on conflict (id) do update set role = excluded.role, full_name = excluded.full_name, guardian_name = excluded.guardian_name,
+    guardian_phone = excluded.guardian_phone, student_phone = excluded.student_phone, grade = excluded.grade, school_id = excluded.school_id;
+insert into public.wa_templates (key, title, campaign, language, category, body, params, group_key, active) values
+  ('v3_en', 'v3 en', 'v3_en', 'en', 'marketing', 'Hi {{1}}', array['{student_first}'], 'v3g', true),
+  ('v3_kn', 'v3 kn', 'v3_kn', 'kn', 'marketing', 'Namaskara {{1}}', array['{student_first}'], 'v3g', true),
+  ('v3_solo', 'v3 solo', 'v3_solo', 'en', 'marketing', 'Hi {{1}}', array['{student_first}'], null, true),
+  ('v3_u_en', 'v3 u en', 'v3_u_en', 'en', 'utility', 'Update {{1}}', array['{student_first}'], 'v3u', true),
+  ('v3_u_kn', 'v3 u kn', 'v3_u_kn', 'kn', 'utility', 'Update {{1}}', array['{student_first}'], 'v3u', true);
+create function pg_temp.v3rule(k text, kind text, rcp text, tpl text, extra jsonb default '{}') returns text language plpgsql as $$
+begin
+  update public.automation_rules set mode = 'off' where engine = 'v3' and mode <> 'off';   -- one rule at a time
+  insert into public.automation_rules (key, title, engine, event_kind, recipient, template_key, mode, timing)
+    values (k, k, 'v3', kind, rcp, tpl, 'on', coalesce(extra -> 'timing', '{}'));
+  update public.automation_rules set mode = 'on', frequency = coalesce(extra ->> 'frequency', frequency),
+    cond_tree = coalesce(extra -> 'cond', '{}'), stop_tree = coalesce(extra -> 'stop', '{}'), purpose = coalesce(extra ->> 'purpose', purpose),
+    timing = coalesce(extra -> 'timing', '{}'), event_params = coalesce(extra -> 'params', '{}'), include_past = coalesce((extra ->> 'past')::boolean, false)
+  where key = k;
+  return k;
+end $$;
+create function pg_temp.v3send() returns void language plpgsql as $$
+declare m record; begin
+  for m in select * from public.automation_claim(50) loop
+    if public.wa_dispatch(m.id) is not null then perform public.wa_complete(m.id, true, null, 'ok', false); end if;
+  end loop;
+end $$;
+
+-- Rules
+insert into public.automation_rules (key, title, engine, event_kind, template_key, mode) values ('v3_off', 'off', 'v3', 'quiz_failed', 'v3_en', 'on');
+select 'Z9501 a new v3 rule always starts Off' t, (select mode = 'off' and not enabled and not custom from public.automation_rules where key = 'v3_off') as pass;
+do $$ begin update public.automation_rules set cond_tree = '{"all":[{"field":"nope","op":"eq","value":1}]}' where key = 'v3_off'; raise exception 'Z9502 FAIL';
+exception when others then if sqlerrm like 'Z9502%' then raise; end if; raise notice 'Z9502 pass: %', sqlerrm; end $$;
+do $$ begin update public.automation_rules set cond_tree = '{"all":[{"field":"video_pct","op":"gt","value":50}]}' where key = 'v3_off'; raise exception 'Z9503 FAIL';
+exception when others then if sqlerrm like 'Z9503%' then raise; end if; raise notice 'Z9503 pass: %', sqlerrm; end $$;
+select 'Z9504 old rules keep their engine and mode follows On/Off' t,
+  (select bool_and(engine = 'v1' and mode = case when not enabled then 'off' when test_only then 'test' else 'on' end) from public.automation_rules where key <> 'v3_off') as pass;
+select 'Z9505 weekly backstop raised to 7, daily caps 1 marketing + 2 utility' t,
+  (select weekly_cap >= 7 and marketing_cap = 1 and utility_cap = 2 from public.wa_settings) as pass;
+
+-- Events
+select 'Z9506 account created is recorded once per student' t,
+  (select count(*) from public.wa_events where kind = 'account_created' and student_id = 'a5000000-0000-0000-0000-000000000001') = 1 as pass;
+insert into public.activity_sessions (user_id) values ('a5000000-0000-0000-0000-000000000001'), ('a5000000-0000-0000-0000-000000000001'), ('a5000000-0000-0000-0000-000000000001');
+select 'Z9507 first login once, then one "came back" a day' t,
+  (select count(*) from public.wa_events where kind = 'login_first' and student_id = 'a5000000-0000-0000-0000-000000000001') = 1
+  and (select count(*) from public.wa_events where kind = 'login' and student_id = 'a5000000-0000-0000-0000-000000000001') = 1 as pass;
+insert into public.lesson_progress (student_id, lesson_id, watched_pct) values ('a5000000-0000-0000-0000-000000000001', (select min(l.id::text)::uuid from public.lessons l where l.chapter_id = pg_temp.chapter(0)), 55);
+select 'Z9508 video progress: module started + every 10% crossed' t,
+  (select count(*) from public.wa_events where kind = 'video_progress' and student_id = 'a5000000-0000-0000-0000-000000000001') = 5
+  and (select count(*) from public.wa_events where kind = 'module_started' and student_id = 'a5000000-0000-0000-0000-000000000001' and module = 0) = 1 as pass;
+update public.lesson_progress set watched_pct = 95 where student_id = 'a5000000-0000-0000-0000-000000000001' and lesson_id = (select min(l.id::text)::uuid from public.lessons l where l.chapter_id = pg_temp.chapter(0));
+select 'Z9509 crossing 90% adds the rest and video completed' t,
+  (select count(*) from public.wa_events where kind = 'video_progress' and student_id = 'a5000000-0000-0000-0000-000000000001') = 9
+  and (select count(*) from public.wa_events where kind = 'video_completed' and student_id = 'a5000000-0000-0000-0000-000000000001') = 1 as pass;
+select 'Z9510 the same event can never be recorded twice' t, (select count(*) = count(distinct (kind, ref)) from public.wa_events) as pass;
+
+-- Conditions
+select 'Z9511 operators' t, public.wa_cmp('5', 'gt', '3') and public.wa_cmp('5', 'lt', '9') and public.wa_cmp('5', 'between', '[1,5]')
+  and public.wa_cmp('"Hello"', 'contains', '"ell"') and public.wa_cmp('"a"', 'neq', '"b"') and public.wa_cmp('true', 'eq', 'true')
+  and public.wa_cmp('["t1","t2"]', 'contains', '"t2"') and not public.wa_cmp('5', 'eq', '6') as pass;
+select 'Z9512 missing data only matches "is empty"' t, public.wa_cmp(null, 'empty', null) and not public.wa_cmp(null, 'lt', '5')
+  and not public.wa_cmp(null, 'neq', '5') and not public.wa_cmp(null, 'eq', 'false') as pass;
+select 'Z9513 nested any/all groups' t,
+  public.wa_eval('{"any":[{"all":[{"field":"grade","op":"eq","value":9},{"field":"has_student_phone","op":"eq","value":true}]},{"field":"grade","op":"eq","value":12}]}',
+    'a5000000-0000-0000-0000-000000000001', null)
+  and not public.wa_eval('{"all":[{"field":"grade","op":"eq","value":9},{"field":"has_student_phone","op":"eq","value":false}]}', 'a5000000-0000-0000-0000-000000000001', null) as pass;
+select 'Z9514 no quiz attempt: no score is invented' t,
+  public.wa_eval('{"field":"quiz_score","op":"empty","module":0}', 'a5000000-0000-0000-0000-000000000002', null)
+  and not public.wa_eval('{"field":"quiz_score","op":"lt","value":101,"module":0}', 'a5000000-0000-0000-0000-000000000002', null) as pass;
+
+-- Recipients and language
+select pg_temp.v3rule('v3_lang_s', 'quiz_failed', 'student', 'v3_en');
+select 'Z9515 student with own number: English to the student' t,
+  (select array_agg(role || ':' || lang order by role) from public.wa_recipients((select r from public.automation_rules r where key = 'v3_lang_s'), 'a5000000-0000-0000-0000-000000000001', null))
+  = array['student:en'] as pass;
+select 'Z9516 no own number: Kannada to the parent' t,
+  (select array_agg(phone || ':' || lang) from public.wa_recipients((select r from public.automation_rules r where key = 'v3_lang_s'), 'a5000000-0000-0000-0000-000000000002', null))
+  = array['+919811300003:kn'] as pass;
+update public.wa_templates set parent_english_ok = true where key = 'v3_en';
+select 'Z9517 template marked "may go to parent in English": English to the parent' t,
+  (select array_agg(lang) from public.wa_recipients((select r from public.automation_rules r where key = 'v3_lang_s'), 'a5000000-0000-0000-0000-000000000002', null)) = array['en'] as pass;
+update public.wa_templates set parent_english_ok = false where key = 'v3_en';
+select 'Z9518 paired template picked by language; no pair = none' t,
+  public.wa_template_for('v3_en', 'kn') = 'v3_kn' and public.wa_template_for('v3_kn', 'en') = 'v3_en' and public.wa_template_for('v3_solo', 'kn') is null as pass;
+
+-- Event → queue
+insert into public.quizzes (chapter_id, title, published) values (pg_temp.chapter(0), 'v3 quiz', true) on conflict (chapter_id) do update set published = true;
+insert into public.quiz_attempts (quiz_id, student_id, answers, score, total, passed) values
+  ((select id from public.quizzes where chapter_id = pg_temp.chapter(0)), 'a5000000-0000-0000-0000-000000000001', '{1}', 1, 4, false),
+  ((select id from public.quizzes where chapter_id = pg_temp.chapter(0)), 'a5000000-0000-0000-0000-000000000002', '{1}', 1, 4, false);
+select 'Z9519 quiz failed recorded with module and score %' t,
+  (select count(*) from public.wa_events where kind = 'quiz_failed' and module = 0 and value = 25) = 2 as pass;
+select public.wa_v3_tick();
+select 'Z9520 rule queues the student (English) and the parent of the student without a number (Kannada)' t,
+  (select array_agg(phone || ':' || template_key || ':' || recipient_role order by phone) from public.message_queue where rule_key = 'v3_lang_s')
+  = array['+919811300002:v3_en:student', '+919811300003:v3_kn:parent'] as pass;
+select public.wa_v3_tick();
+select 'Z9521 running again queues nothing new (event-level dedupe)' t, (select count(*) from public.message_queue where rule_key = 'v3_lang_s') = 2 as pass;
+select 'Z9522 queueing is logged' t, (select count(*) from public.wa_decisions where rule_key = 'v3_lang_s' and outcome = 'queued') = 2 as pass;
+select pg_temp.v3rule('v3_cond', 'quiz_failed', 'parent', 'v3_kn', '{"past":true,"cond":{"field":"grade","op":"eq","value":9}}');
+select public.wa_v3_tick();
+select 'Z9523 conditions: only the matching student queued, the other logged as skipped' t,
+  (select count(*) from public.message_queue where rule_key = 'v3_cond' and student_id::text like 'a5000000%') = 1
+  and (select reason from public.wa_decisions where rule_key = 'v3_cond' and outcome = 'skipped' and student_id = 'a5000000-0000-0000-0000-000000000002') = 'Conditions not met' as pass;
+select pg_temp.v3rule('v3_solo', 'quiz_failed', 'parent', 'v3_solo', '{"past":true}');
+select public.wa_v3_tick();
+select 'Z9524 never sent in the wrong language' t, (select count(*) from public.message_queue where rule_key = 'v3_solo') = 0
+  and (select count(*) from public.wa_decisions where rule_key = 'v3_solo' and reason = 'No Kannada version of this template' and student_id::text like 'a5000000%') = 2 as pass;
+
+-- Sending
+update public.message_queue set status = 'skipped', error = 'park' where rule_key in ('v3_cond') and status = 'queued';
+update public.automation_rules set mode = 'on' where key = 'v3_lang_s';
+select pg_temp.v3send();
+select 'Z9525 two different numbers: both sent, logged as sent' t,
+  (select count(*) from public.message_queue where rule_key = 'v3_lang_s' and status = 'sent') = 2
+  and (select count(*) from public.wa_decisions where rule_key = 'v3_lang_s' and outcome = 'sent') = 2 as pass;
+select pg_temp.v3rule('v3_cap', 'quiz_failed', 'student', 'v3_en', '{"frequency":"recurring"}');
+insert into public.quiz_attempts (quiz_id, student_id, answers, score, total, passed) values
+  ((select id from public.quizzes where chapter_id = pg_temp.chapter(0)), 'a5000000-0000-0000-0000-000000000001', '{1}', 2, 4, false);
+select public.wa_v3_tick();
+select pg_temp.v3send();
+select 'Z9526 a second marketing message the same day is moved to tomorrow, not dropped' t,
+  (select status = 'queued' and next_try > now() and (next_try at time zone 'Asia/Kolkata')::date = (now() at time zone 'Asia/Kolkata')::date + 1
+   from public.message_queue where rule_key = 'v3_cap' and phone = '+919811300002' order by created_at desc limit 1)
+  and exists (select 1 from public.wa_decisions where rule_key = 'v3_cap' and outcome = 'delayed' and reason like 'Daily marketing limit (1)%') as pass;
+select pg_temp.v3rule('v3_util', 'quiz_failed', 'student', 'v3_u_en', '{"frequency":"recurring"}');
+insert into public.quiz_attempts (quiz_id, student_id, answers, score, total, passed) values
+  ((select id from public.quizzes where chapter_id = pg_temp.chapter(0)), 'a5000000-0000-0000-0000-000000000001', '{1}', 3, 4, false),
+  ((select id from public.quizzes where chapter_id = pg_temp.chapter(0)), 'a5000000-0000-0000-0000-000000000001', '{1}', 3, 4, false),
+  ((select id from public.quizzes where chapter_id = pg_temp.chapter(0)), 'a5000000-0000-0000-0000-000000000001', '{1}', 3, 4, false);
+update public.message_queue set status = 'skipped', error = 'park' where rule_key <> 'v3_util' and status = 'queued';
+select public.wa_v3_tick();
+select pg_temp.v3send();
+select 'Z9527 utility counts separately: 2 sent, the third waits for tomorrow' t,
+  (select count(*) filter (where status = 'sent') = 2 and count(*) filter (where status = 'queued' and next_try > now()) = 1
+   from public.message_queue where rule_key = 'v3_util' and phone = '+919811300002') as pass;
+-- School hours (clock pinned to 12:00, school every day 08:30–15:30) only hold the student's own number.
+update public.wa_settings set school_days = '{1,2,3,4,5,6,7}';
+update public.message_queue set status = 'skipped', error = 'park' where status = 'queued';
+delete from public.message_queue where phone in ('+919811300002', '+919811300003') and status = 'sent';
+select pg_temp.v3rule('v3_both', 'quiz_failed', 'both', 'v3_u_en', '{"frequency":"recurring"}');
+insert into public.quiz_attempts (quiz_id, student_id, answers, score, total, passed) values
+  ((select id from public.quizzes where chapter_id = pg_temp.chapter(0)), 'a5000000-0000-0000-0000-000000000001', '{1}', 0, 4, false);
+select public.wa_v3_tick();
+select pg_temp.v3send();
+select 'Z9528 school hours: student number held until 15:30, parent (Kannada) sent now' t,
+  (select status = 'queued' and to_char(next_try at time zone 'Asia/Kolkata', 'HH24:MI') = '15:30' from public.message_queue where rule_key = 'v3_both' and recipient_role = 'student')
+  and (select status = 'sent' and template_key = 'v3_u_kn' from public.message_queue where rule_key = 'v3_both' and recipient_role = 'parent') as pass;
+update public.wa_settings set school_days = '{}';
+
+-- Re-check, payment, opt-out
+select pg_temp.v3rule('v3_stop', 'quiz_failed', 'parent', 'v3_u_kn', '{"frequency":"recurring","stop":{"field":"quiz_status","op":"eq","value":"passed","module":"event"}}');
+select pg_temp.v3rule('v3_conv', 'quiz_failed', 'parent', 'v3_u_kn', '{"frequency":"recurring","purpose":"conversion"}');
+update public.automation_rules set mode = 'on' where key = 'v3_stop';
+update public.message_queue set status = 'skipped', error = 'park' where status = 'queued';
+insert into public.quiz_attempts (quiz_id, student_id, answers, score, total, passed) values
+  ((select id from public.quizzes where chapter_id = pg_temp.chapter(0)), 'a5000000-0000-0000-0000-000000000002', '{1}', 1, 4, false);
+select public.wa_v3_tick();
+select 'Z9529 stop and conversion rules queued for the parent' t,
+  (select count(*) from public.message_queue where rule_key in ('v3_stop', 'v3_conv') and status = 'queued') = 2 as pass;
+insert into public.quiz_attempts (quiz_id, student_id, answers, score, total, passed) values
+  ((select id from public.quizzes where chapter_id = pg_temp.chapter(0)), 'a5000000-0000-0000-0000-000000000002', '{1}', 4, 4, true);
+insert into public.course_access (student_id, course_id, source) values ('a5000000-0000-0000-0000-000000000002', 'ai-for-students', 'payment');
+select 'Z9530 payment cancels conversion messages at once' t,
+  (select status = 'skipped' and error = 'Cancelled: payment received' from public.message_queue where rule_key = 'v3_conv' order by created_at desc limit 1)
+  and exists (select 1 from public.wa_events where kind = 'paid_access' and student_id = 'a5000000-0000-0000-0000-000000000002') as pass;
+select pg_temp.v3send();
+select 'Z9531 re-checked before sending: stop condition met → cancelled with the reason' t,
+  (select status = 'skipped' and error = 'Cancelled: Stop condition met' from public.message_queue where rule_key = 'v3_stop' order by created_at desc limit 1)
+  and exists (select 1 from public.wa_decisions where rule_key = 'v3_stop' and outcome = 'cancelled') as pass;
+select pg_temp.v3rule('v3_opt', 'quiz_failed', 'parent', 'v3_u_kn', '{"frequency":"recurring"}');
+update public.message_queue set status = 'skipped', error = 'park' where status = 'queued';
+insert into public.quiz_attempts (quiz_id, student_id, answers, score, total, passed) values
+  ((select id from public.quizzes where chapter_id = pg_temp.chapter(0)), 'a5000000-0000-0000-0000-000000000001', '{1}', 1, 4, false);
+select public.wa_v3_tick();
+select public.wa_record_optout('+919811300001', 'Said STOP');
+select 'Z9532 opt-out (even with no lead row) cancels everything pending and is remembered' t,
+  (select bool_and(status = 'skipped' and error = 'Cancelled: opted out') from public.message_queue where phone = '+919811300001' and rule_key = 'v3_opt')
+  and public.automation_dnc('+919811300001') and (select count(*) from public.wa_events where kind = 'opted_out' and phone = '+919811300001') = 1 as pass;
+select public.wa_record_optout('+919811300001', 'again');
+select 'Z9533 one opt-out event only, no confirmation message queued' t,
+  (select count(*) from public.wa_events where kind = 'opted_out' and phone = '+919811300001') = 1
+  and not exists (select 1 from public.message_queue where phone = '+919811300001' and status = 'queued') as pass;
+
+-- Frequency and time-based rules
+select pg_temp.v3rule('v3_once', 'quiz_failed', 'student', 'v3_en', '{"frequency":"once_per_person"}');
+select public.wa_v3_tick();
+insert into public.quiz_attempts (quiz_id, student_id, answers, score, total, passed) values
+  ((select id from public.quizzes where chapter_id = pg_temp.chapter(0)), 'a5000000-0000-0000-0000-000000000001', '{1}', 1, 4, false);
+select public.wa_v3_tick();
+select 'Z9534 once per person: later events do not queue again' t, (select count(*) from public.message_queue where rule_key = 'v3_once') = 1 as pass;
+select pg_temp.v3rule('v3_daily', null, 'student', 'v3_en', '{"frequency":"recurring","timing":{"mode":"daily"}}');
+update public.automation_rules set at_time = '00:00' where key = 'v3_daily';
+select public.wa_v3_tick(); select public.wa_v3_tick();
+select 'Z9535 daily rule runs once a day for its audience' t,
+  (select count(*) from public.message_queue where rule_key = 'v3_daily' and phone = '+919811300002') = 1
+  and (select last_occ from public.wa_rule_state where rule_key = 'v3_daily') = to_char(now() at time zone 'Asia/Kolkata', 'YYYYMMDD') as pass;
+select pg_temp.v3rule('v3_quiet', null, 'student', 'v3_en', '{"frequency":"recurring","timing":{"mode":"inactivity","what":"login","minutes":60}}');
+update public.activity_sessions set started_at = now() - interval '2 days' where user_id = 'a5000000-0000-0000-0000-000000000001';
+select public.wa_v3_tick();
+select 'Z9536 no login for the set time: one message for that quiet spell' t,
+  (select count(*) from public.message_queue where rule_key = 'v3_quiet' and student_id = 'a5000000-0000-0000-0000-000000000001') = 1 as pass;
+update public.automation_rules set mode = 'off' where key like 'v3\_%';
+update public.wa_settings set test_mode = true, school_days = '{1,2,3,4,5,6}';
