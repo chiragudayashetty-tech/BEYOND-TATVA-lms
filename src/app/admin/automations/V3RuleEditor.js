@@ -7,6 +7,29 @@ import V3ConditionBuilder from "./V3ConditionBuilder";
 
 const WEEKDAYS = [[1, "Mon"], [2, "Tue"], [3, "Wed"], [4, "Thu"], [5, "Fri"], [6, "Sat"], [7, "Sun"]];
 const MODULES = [0, 1, 2, 3, 4, 5];
+// Events that have a date in the future (offer ends, calendar entries): the only ones "before" timing can use.
+const BEFORE_KINDS = ["offer_expiry", "doubt_session", "calendar_event", "content_released"];
+const CLOCK_MODES = ["daily", "weekly", "monthly", "check"];
+
+// Drops empty groups and unfinished rows; refuses a condition with no value. The server rejects empty groups.
+function cleanTree(node, fields) {
+  if (!node || typeof node !== "object") return null;
+  const key = Array.isArray(node.any) ? "any" : Array.isArray(node.all) ? "all" : null;
+  if (key) {
+    const children = node[key].map((child) => cleanTree(child, fields)).filter(Boolean);
+    return children.length ? { [key]: children } : null;
+  }
+  if (!node.field) return null;
+  const empty = (v) => v === "" || v === undefined || v === null || (typeof v === "number" && Number.isNaN(v));
+  const needsValue = !["empty", "not_empty"].includes(node.op);
+  if (needsValue && (node.op === "between" ? !Array.isArray(node.value) || node.value.some(empty) : empty(node.value))) {
+    throw new Error(`Fill in a value for "${fields.find((f) => f.key === node.field)?.label || node.field}" or remove that condition.`);
+  }
+  const leaf = { ...node };
+  if (!needsValue) delete leaf.value;
+  if (node.op === "between") leaf.value = node.value.map(Number);
+  return leaf;
+}
 
 function istToInput(value) {
   if (!value) return "";
@@ -63,7 +86,7 @@ export default function V3RuleEditor({ rule, catalog, onClose, onSaved }) {
   const timingMode = draft.timing.mode || (draft.event_kind ? "after" : "daily");
   const selectedEvent = catalog.events?.find((event) => event.kind === draft.event_kind);
   const timingChoices = catalog.timings || [];
-  const events = (catalog.events || []).filter((event) => timingMode !== "before" || ["offer_expiry", "doubt_session"].includes(event.kind));
+  const events = (catalog.events || []).filter((event) => timingMode !== "before" || BEFORE_KINDS.includes(event.kind));
 
   const set = (key, value) => setDraft((current) => ({ ...current, [key]: value }));
   const setTiming = (key, value) => setDraft((current) => ({ ...current, timing: { ...current.timing, [key]: value } }));
@@ -84,20 +107,23 @@ export default function V3RuleEditor({ rule, catalog, onClose, onSaved }) {
 
   function submit(event) {
     event.preventDefault();
-    if (timingMode === "before" && !["offer_expiry", "doubt_session"].includes(draft.event_kind)) {
-      setNotice("Choose an offer end or doubt session for a before-event rule."); return;
+    if (timingMode === "before" && !BEFORE_KINDS.includes(draft.event_kind)) {
+      setNotice("Choose a scheduled event (offer end or a calendar entry) for a before-event rule."); return;
     }
     if (timingMode === "weekly" && draft.days.length === 0) { setNotice("Choose at least one weekday."); return; }
+    let cond_tree, stop_tree;
+    try { cond_tree = cleanTree(draft.cond_tree, catalog.fields || []) || {}; stop_tree = cleanTree(draft.stop_tree, catalog.fields || []) || {}; }
+    catch (error) { setNotice(error.message); return; }
     if (draft.mode === "on" && !window.confirm("Switch this rule On after saving? It may message real students and parents.")) return;
     startTransition(async () => {
       setNotice("");
       const p = {
         title: draft.title, description: draft.description, event_kind: ["after", "before"].includes(timingMode) ? draft.event_kind : "",
         event_params: draft.event_params, timing: { ...draft.timing, mode: timingMode },
-        segment_id: draft.segment_id, cond_tree: draft.cond_tree, stop_tree: draft.stop_tree,
+        segment_id: draft.segment_id, cond_tree, stop_tree,
         recipient: draft.recipient, template_key: draft.template_key, frequency: draft.frequency,
         max_sends: String(draft.max_sends), min_gap_minutes: Number(draft.min_gap_minutes) || 0,
-        at_time: draft.at_time, days: draft.days, priority: Number(draft.priority) || 0,
+        at_time: CLOCK_MODES.includes(timingMode) ? draft.at_time : "", days: draft.days, priority: Number(draft.priority) || 0,
         purpose: draft.purpose, expiry_hours: Number(draft.expiry_hours) || 24,
         include_past: draft.include_past, media_url: draft.media_url,
       };
@@ -141,7 +167,7 @@ export default function V3RuleEditor({ rule, catalog, onClose, onSaved }) {
 
       <section className="space-y-3">
         <h3 className="font-semibold">When should it run?</h3>
-        <label className="label">Timing<select className="input" value={timingMode} onChange={(event) => { const mode = event.target.value; setTiming("mode", mode); if (mode === "before" && !["offer_expiry", "doubt_session"].includes(draft.event_kind)) set("event_kind", catalog.events.find((item) => ["offer_expiry", "doubt_session"].includes(item.kind) && item.available)?.kind || ""); else if (mode === "after" && !draft.event_kind) set("event_kind", catalog.events.find((item) => item.available)?.kind || ""); }}>
+        <label className="label">Timing<select className="input" value={timingMode} onChange={(event) => { const mode = event.target.value; setTiming("mode", mode); if (mode === "before" && !BEFORE_KINDS.includes(draft.event_kind)) set("event_kind", catalog.events.find((item) => BEFORE_KINDS.includes(item.kind) && item.available)?.kind || ""); else if (mode === "after" && !draft.event_kind) set("event_kind", catalog.events.find((item) => item.available)?.kind || ""); }}>
           {timingChoices.map((mode) => <option key={mode} value={mode}>{mode === "after" ? "After an event" : mode === "before" ? "Before a scheduled event" : mode === "once" ? "Once, at a date and time" : mode === "inactivity" ? "After no activity" : mode === "check" ? "Check conditions daily" : `${mode[0].toUpperCase()}${mode.slice(1)}`}</option>)}
         </select></label>
         {["after", "before"].includes(timingMode) && <>
@@ -159,7 +185,7 @@ export default function V3RuleEditor({ rule, catalog, onClose, onSaved }) {
         {timingMode === "monthly" && <label className="label">Day of month (1–28)<input className="input" type="number" min="1" max="28" value={draft.timing.day ?? 1} onChange={(event) => setTiming("day", Number(event.target.value))} /></label>}
         {timingMode === "inactivity" && <label className="label">No activity in<select className="input" value={draft.timing.what || "learning"} onChange={(event) => setTiming("what", event.target.value)}><option value="login">Login</option><option value="learning">Learning</option><option value="video">Video</option></select></label>}
         {timingMode === "inactivity" && <label className="label">For this many minutes<input className="input" type="number" min="1" max="999999" value={draft.timing.minutes ?? 10080} onChange={(event) => setTiming("minutes", Number(event.target.value))} /></label>}
-        {["daily", "weekly", "monthly", "check"].includes(timingMode) && <label className="label">Run time (India time)<input className="input" type="time" value={draft.at_time} onChange={(event) => set("at_time", event.target.value)} /></label>}
+        {CLOCK_MODES.includes(timingMode) && <label className="label">Run time (India time)<input className="input" type="time" value={draft.at_time} onChange={(event) => set("at_time", event.target.value)} /></label>}
         {timingMode === "weekly" && <fieldset className="space-y-2"><legend className="label">Days</legend><div className="flex flex-wrap gap-2">{WEEKDAYS.map(([day, label]) => <label key={day} className="flex min-h-11 items-center gap-2 rounded-lg border border-border px-3"><input type="checkbox" checked={draft.days.includes(day)} onChange={() => toggleDay(day)} />{label}</label>)}</div></fieldset>}
       </section>
 
