@@ -106,3 +106,31 @@ Order: A → its UI → B. Each migration goes live only after you approve it.
 - **D4 School-specific price:** no such data exists (one course price + coupons). Add a price per school, or use a school-linked coupon? (Recommended: coupon linked to a school; it already has an expiry, which gives "offer expiry".)
 - **D5 School hours:** block messages to **student** numbers during school hours (e.g. Mon–Sat 8:30–15:30, set per school)? Parents unaffected. (Recommended: yes.)
 - **D6 Over the daily cap:** delay to the next day (recommended) or skip?
+
+## 11. Chirag's answers (2026-12-05)
+
+D1 yes (lead status "Workshop done"). D2 keep a higher weekly backstop: 7. D3 no AiSensy upgrade, no confirmation message;
+opt-out is only known from a refused send. D4 no coupons now; add per-school price + offer end date (nullable) and an
+offer-expiry trigger. D5 yes, block student numbers in school hours. D6 over the daily cap: move to the next day, no
+limit on moves (the rule's own expiry still applies).
+
+## 12. Who builds what (AGENTS.md roles)
+
+Claude builds every SQL and backend piece first and merges it; Codex builds each UI task only after the RPCs it needs
+are on `main`. Each row is one branch and one PR.
+
+| # | Owner | Branch | Scope | Needs |
+|---|---|---|---|---|
+| C1 | Claude | `claude/wa-v3-engine` | Migration A: `wa_events` + triggers, daily sweep, condition engine `wa_eval`, field catalog, `wa_decisions`, v3 rule columns, `wa_v3_tick`, dispatch checks (caps 1M+2U, delay to next day, school hours, recheck, payment stops conversion, opt-out cancels pending, en/kn routing), weekly cap 7, school price/offer columns, SQL tests | — |
+| C2 | Claude | `claude/wa-v3-rpcs` | Studio RPCs: `wa_v3_catalog`, `admin_wa_v3_save`, `admin_wa_v3_set_mode`, `admin_wa_v3_duplicate`, `admin_wa_v3_archive`, `wa_v3_preview`, `wa_v3_sample`, `wa_v3_test_send`, `wa_v3_decisions`; sender calls `wa_v3_tick`; Node tests; RPC contract in `docs/WHATSAPP-V3-RPCS.md` | C1 |
+| X1 | Codex | `codex/wa-v3-rule-list` | New "Rules" list: name, trigger, mode Off/Test/On, sent/skipped today, Duplicate, Archive, archived filter | C2 merged |
+| X2 | Codex | `codex/wa-v3-rule-editor` | Rule editor: trigger + timing, audience, template group + recipients, frequency, max sends, min gap, preferred time, priority, mode. Side panel: live preview count + excluded reasons, sample message, Test send | C2 merged |
+| X3 | Codex | `codex/wa-v3-conditions` | AND/OR condition builder (3 levels), used for Conditions and Stop conditions; fields/operators come only from `wa_v3_catalog` | C2 merged |
+| X4 | Codex | `codex/wa-v3-why-log` | "Why" log per rule and on the person page: sent / skipped / delayed / cancelled / failed + reason | C2 merged |
+| X5 | Codex | `codex/wa-v3-template-pairs` | Templates tab: pair English + Kannada versions, tick "may go to parent in English"; Settings: daily caps, weekly backstop, school hours; School page: price + offer end | C1 + C2 |
+| C3 | Claude | `claude/wa-v3-payments-calendar` | Migration B: `payment_attempts` + payment routes, abandoned sweep, `wa_calendar`, before-event timing, RPCs | C2 |
+| X6 | Codex | `codex/wa-v3-calendar` | Calendar page: doubt sessions, offers, content releases, custom events | C3 merged |
+
+Rules for Codex on these tasks: no SQL, no `src/app/api/**`, no `src/lib/automations.js`; call only the RPCs in
+`docs/WHATSAPP-V3-RPCS.md`; every new rule is created Off; mobile first at 375px; plain copy; anything missing →
+stop and describe it in the PR. Live changes: Claude applies A and B only after Chirag's "apply A" / "apply B".
