@@ -9,6 +9,7 @@ import { NotesButton } from "../../CrmNotes";
 import { Badge } from "@/components/ui";
 import SendWhatsApp from "@/components/whatsapp/SendWhatsApp";
 import WhatsAppPerson from "../../../WhatsAppPerson";
+import V3DecisionLog from "../../../automations/V3DecisionLog";
 
 export const metadata = { title: "Lead · Pipeline · Studio · Beyond Tatva" };
 
@@ -38,6 +39,8 @@ export default async function LeadPage({ params }) {
         <Card title="WhatsApp details"><WhatsAppPerson leadId={lead.id} tags={lead.wa_tags} language={lead.wa_language}/></Card>
         <Card title={`WhatsApp (${messages?.length ?? 0})`} action={lead.do_not_contact ? <Badge tone="danger">Do not contact</Badge> : null}>
           {!lead.do_not_contact && <div className="mb-3"><SendWhatsApp templates={templates ?? []} targets={[{ lead_id: lead.id, student_id: lead.student_id }]} /></div>}
+          <V3DecisionLog lead={lead.id} />
+          {lead.student_id && <V3DecisionLog student={lead.student_id} />}
           {messages?.length ? <ul className="divide-y divide-border">{messages.map((m) => <li key={m.id} className="py-2 text-sm"><p><span className="font-medium">{m.wa_templates?.title ?? m.automation_rules?.title}</span> · {m.status}</p><p className="text-xs text-muted">{[when(m.sent_at ?? m.created_at), m.error].filter(Boolean).join(" · ")}</p></li>)}</ul>
             : <p className="text-sm text-muted">No WhatsApp messages yet.</p>}
         </Card>

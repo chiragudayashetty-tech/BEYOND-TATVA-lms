@@ -6,6 +6,7 @@ import { requireAdmin } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import LeadDetails from "../../../LeadDetails";
 import WhatsAppPerson from "../../../WhatsAppPerson";
+import V3DecisionLog from "../../../automations/V3DecisionLog";
 
 export const metadata = { title: "Student activity · Analytics · Beyond Tatva" };
 
@@ -52,6 +53,7 @@ export default async function StudentActivityPage({ params }) {
     </PageTitle>
     {extraLogin?.email && <p className="mb-5 rounded-xl border border-primary/20 bg-primary-soft p-3 text-sm"><span className="font-semibold">Also logs in with:</span> <span className="break-all">{extraLogin.email}</span></p>}
     <Card title="WhatsApp details" className="mb-5"><WhatsAppPerson studentId={id} tags={waPerson?.wa_tags} language={waPerson?.wa_language}/></Card>
+    <Card title="WhatsApp automations" className="mb-5"><V3DecisionLog student={id} /></Card>
     <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
       <StatCard label="Learning score" value={`${summary.score ?? 0}/100`} hint="Watching, quizzes, assignments, resources" />
       <StatCard label="Lessons finished" value={`${summary.lessons_completed}/${summary.lessons_total}`} hint={`${summary.watch_minutes ?? 0} minutes watched`} />

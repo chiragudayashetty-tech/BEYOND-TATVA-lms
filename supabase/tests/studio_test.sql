@@ -679,9 +679,9 @@ select 'E14 sheet row in a school tab with same phone links to it (no copy)' t,
 select 'E15 matched lead moved to the school tab' t,
   public.lead_tab(tab, source, school_name) = 'Durga EMS' and student_name = 'Kiran' and school_name = 'Durga EMS' as pass
   from public.leads where phone = '+919845077779';
-select 'E16 a later website copy is merged away' t,
+select 'E16 a later website copy is merged away (now on save, 20261207000001)' t,
   public.record_lead('web-merge-2', '9845077779', 'website', 'Parent 2', 'Kiran') = 'saved'
-  and public.sheet_merge_duplicates() >= 1 and (select count(*) from public.leads where phone = '+919845077779') = 1 as pass;
+  and public.sheet_merge_duplicates() >= 0 and (select count(*) from public.leads where phone = '+919845077779') = 1 as pass;
 select 'E17 merged lead keeps the school tab and fills the parent name' t,
   public.lead_tab(tab, source, school_name) = 'Durga EMS' and parent_name = 'Parent' as pass
   from public.leads where phone = '+919845077779';
@@ -2416,3 +2416,23 @@ select 'Z9714 calendar list and payment list for the Studio' t,
 update public.automation_rules set mode = 'off' where key = 'v3_cal';
 select pg_temp.as_user('99999999-9999-9999-9999-999999999999');
 do $$ begin perform public.wa_calendar_list(); raise exception 'Z9715 FAIL'; exception when insufficient_privilege then raise notice 'Z9715 pass: calendar is admin-only'; end $$;
+-- Same child, same phone (20261207000001)
+select 'Y9801 names match ignoring dots and spaces' t, public.lead_same_child_('Swarna.R.S', 'Swarna .R.S') and public.lead_same_child_('Preetham', 'Preetham devadiga') and public.lead_same_child_('Nikshith N', 'Nikshit N') and public.lead_same_child_('Asha R', 'Asha Rao') as pass;
+select 'Y9802 different names are siblings' t, not public.lead_same_child_('Aryan', 'Dhyan') and not public.lead_same_child_('Ravi K', 'Ravi M') as pass;
+select public.record_lead('sc-1', '9333300001', 'workshop-form', 'Ashwitha', 'Swarna.R.S', 10::smallint, 'Durga');
+select public.record_lead('sc-2', '9333300001', 'loki', 'Ashwitha', 'Swarna .R.S', 10::smallint);
+select public.record_lead('sc-3', '9333300001', 'loki', 'Ashwitha', 'Prathyak', 10::smallint);
+select 'Y9803 copy from Loki merged into the form lead, sibling kept' t,
+  (select count(*) = 2 and bool_or(reference = 'sc-1') and bool_or(reference = 'sc-3') from public.leads where phone = '+919333300001')
+  and exists (select 1 from public.leads_trash where reason like 'same child%') as pass;
+insert into public.leads (reference, phone, source, student_name) values ('sc-4', '+919333300001', 'manual', 'Swarna R S');
+select 'Y9804 staff-typed row is not merged' t, exists (select 1 from public.leads where reference = 'sc-4') as pass;
+select public.record_lead('sc-5', '9333300002', 'workshop-form', 'Sumana', 'Prathyak', 8::smallint);
+select public.record_lead('sc-6', '9333300002', 'loki', 'Sumana', 'Preetham', 9::smallint);
+select 'Y9805 different-name leads stay separate (siblings)' t, (select count(*) = 2 from public.leads where phone = '+919333300002') as pass;
+insert into auth.users (id, email) values ('5c0ffee0-0000-4000-8000-000000000099', 'preetham@x.in');
+insert into public.profiles (id, role, full_name, grade, guardian_name, guardian_phone, guardian_consent_at, consent_by)
+values ('5c0ffee0-0000-4000-8000-000000000099', 'student', 'Preetham devadiga', 9, 'Sumana', '+919333300002', now(), 'student');
+select 'Y9806 account links to its own child, not the sibling' t,
+  (select student_id is null from public.leads where reference = 'sc-5')
+  and (select student_id = '5c0ffee0-0000-4000-8000-000000000099' from public.leads where reference = 'sc-6') as pass;
