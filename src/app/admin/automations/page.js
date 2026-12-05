@@ -101,7 +101,7 @@ export default async function WhatsAppPage({ searchParams }) {
       {tab === "auto" && <>
         {v3CatalogError || v3RulesError
           ? <Card title="WhatsApp v3 setup required">Install the WhatsApp Studio v3 database update before using this rule list.</Card>
-          : <V3Rules rules={v3Rules || []} events={v3Catalog?.events || []} archived={showArchivedV3} />}
+          : <V3Rules rules={v3Rules || []} catalog={v3Catalog || {}} archived={showArchivedV3} />}
         <details className="mt-4" open={!showArchivedV3 && v3Rules.length === 0}><summary className="cursor-pointer text-sm font-semibold">Older automation rules</summary><div className="mt-3"><Rules rules={(allRules || []).filter((rule) => rule.engine !== "v3")} templates={messages || []} audiences={segments || []} modules={modules || []} /></div></details>
       </>}
 
