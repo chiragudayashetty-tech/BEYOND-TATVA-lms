@@ -5,6 +5,7 @@ import { createClient, getSession } from "@/lib/supabase/server";
 import { COURSE_ID } from "@/lib/catalog";
 import { trackServer } from "@/lib/track";
 import { recordAttempt } from "@/lib/payment-attempts";
+import { savePayDetails } from "@/lib/pay-details";
 import { captureState, fetchOrder, fetchPayment, paymentSignatureValid, razorpayKeys } from "@/lib/razorpay";
 
 // POST /api/verify-payment { razorpay_order_id, razorpay_payment_id, razorpay_signature }
@@ -38,9 +39,10 @@ export async function POST(request) {
   }
   // The money must be captured for this order before the course opens. Not yet / lookup failed: the webhook
   // (payment.captured) records it in a moment, and "Check for my payment" picks it up.
-  let capture = "pending";
+  let capture = "pending", payment = null;
   try {
     const p = await fetchPayment(keys, paymentId);
+    payment = p.ok ? p.data : null;
     capture = p.ok ? captureState(p.data, order) : "pending";
   } catch (e) {
     console.error("razorpay payment lookup failed", paymentId, e.message);
@@ -61,6 +63,7 @@ export async function POST(request) {
     console.error("record_purchase failed", paymentId, error.message);
     return NextResponse.json({ verified: true, unlocked: false, error: "Payment received; unlocking is delayed. We'll sort it out, or message us with your payment ID." }, { status: 500 });
   }
+  await savePayDetails(createAdminClient(), payment);
   // First to record this payment (here or the webhook) counts it once in analytics.
   await recordAttempt({ orderId, status: "paid", studentId: profile ? user.id : null });
   if (status === "claimed" || status === "pending") await trackServer("payment_completed", user.id, { amount_inr: Number.isInteger(order.amount) ? order.amount / 100 : null, coupon: order.notes?.coupon || null, via: "checkout", $set: { paid: true } });

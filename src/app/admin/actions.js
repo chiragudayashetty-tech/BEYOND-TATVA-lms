@@ -233,6 +233,34 @@ export async function revokeEnrollment(reference) {
   return res.ok ? { ok: true, message: "Access removed." } : res;
 }
 
+// Delete an enrollment (test rows, mistakes) and the course access it gave. No money moves.
+export async function deleteEnrollment(id) {
+  if (typeof id !== "string" || !id) return { ok: false, error: "Nothing selected." };
+  const res = await rpc("admin_delete_purchase", { p_id: id }, "/admin/enrollments");
+  return res.ok ? { ok: true, message: res.data === "access_removed" ? "Deleted. Course access removed." : "Deleted." } : res;
+}
+
+// Older website payments: fetch where the money came from (UPI ID, method, payer phone…) from Razorpay.
+export async function fetchPayDetails() {
+  const supabase = await studioClient();
+  if (!supabase) return NOT_ADMIN;
+  const keys = razorpayKeys();
+  if (!keys) return { ok: false, error: "Razorpay keys are not set." };
+  const { data: rows, error } = await supabase.from("purchases").select("reference").like("reference", "pay\\_%").is("pay_details", null).limit(25);
+  if (error) return { ok: false, error: friendly(error.message) };
+  const { createAdminClient } = await import("@/lib/supabase/admin");
+  const { savePayDetails } = await import("@/lib/pay-details");
+  const admin = createAdminClient();
+  let done = 0;
+  for (const r of rows ?? []) {
+    const got = await fetchPayment(keys, r.reference).catch(() => null);
+    if (got?.ok) { await savePayDetails(admin, got.data); done++; }
+  }
+  revalidatePath("/admin/enrollments");
+  const left = (rows ?? []).length - done;
+  return { ok: true, message: rows?.length ? `Filled in ${done} payment${done === 1 ? "" : "s"}${left ? `, ${left} couldn't be fetched` : ""}.` : "Every website payment already has its details." };
+}
+
 export async function assignEnrollment(_, fd) {
   const purchase = str(fd, "purchase");
   const student = str(fd, "student");

@@ -2475,7 +2475,40 @@ select 'Y9812 typed school without moving the account leaves the account alone' 
 select pg_temp.as_user('99999999-9999-9999-9999-999999999999');
 do $$ begin perform public.admin_edit_lead((select id from public.leads limit 1), 'x', null, null, null); raise exception 'Y9813 FAIL';
 exception when others then if sqlerrm like 'Y9813%' then raise; end if; raise notice 'Y9813 pass: %', sqlerrm; end $$;
--- Pipeline bulk edit (20261209000003)
+-- v3 funnel (20261209000010)
+select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+select 'Z9901 funnel has six stages with counts, and the rule sits in its stage' t,
+  (select jsonb_array_length(f -> 'stages') = 6 and (f -> 'stages' -> 0 ->> 'people')::int >= 1
+     and (f -> 'stages' -> 2 -> 'rules') @> '[{"key":"v3_cond","event_kind":"quiz_failed","event_label":"Quiz failed"}]'
+     and f::text not like '%+91%' from public.wa_v3_funnel() f) as pass;
+select 'Z9902 stage mapping' t, public.wa_v3_stage_of('payment_failed') = 'payment' and public.wa_v3_stage_of(null) = 'other' as pass;
+select pg_temp.as_user('99999999-9999-9999-9999-999999999999');
+do $$ begin perform public.wa_v3_funnel(); raise exception 'Z9903 FAIL'; exception when insufficient_privilege then raise notice 'Z9903 pass: funnel is admin-only'; end $$;
+-- Today activity (20261209000010)
+select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+select 'Y9821 today activity has every part' t,
+  (select v ?& array['signups', 'sign_ins', 'active', 'paid', 'modules', 'quizzes', 'people'] and jsonb_typeof(v -> 'modules') = 'array'
+   from (select public.admin_today_activity(now() - interval '1 day') v) x) as pass;
+select pg_temp.as_user('99999999-9999-9999-9999-999999999999');
+do $$ begin perform public.admin_today_activity(now()); raise exception 'Y9822 FAIL';
+exception when others then if sqlerrm like 'Y9822%' then raise; end if; raise notice 'Y9822 pass: %', sqlerrm; end $$;
+-- Enrollments: manual unlock on parent phone, delete (20261209000011)
+select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+select public.admin_record_purchase(null, '9333300002', 'Preetham', 'Sumana', 99900, 'upi-y9831');
+select pg_temp.as_user('5c0ffee0-0000-4000-8000-000000000099');
+select 'Y9831 an enrollment you add unlocks on the parent phone' t, public.claim_purchases() = 1 as pass;
+select 'Y9832 the student now has access' t,
+  exists (select 1 from public.course_access where student_id = '5c0ffee0-0000-4000-8000-000000000099' and reference = 'upi-y9831') as pass;
+select pg_temp.as_user('99999999-9999-9999-9999-999999999999');
+do $$ begin perform public.admin_delete_purchase((select id from public.purchases where reference = 'upi-y9831')); raise exception 'Y9833 FAIL';
+exception when others then if sqlerrm like 'Y9833%' then raise; end if; raise notice 'Y9833 pass: %', sqlerrm; end $$;
+select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+create temp table d1 as select public.admin_delete_purchase((select id from public.purchases where reference = 'upi-y9831')) r;
+select 'Y9834 delete removes the enrollment and the access it gave' t,
+  (select r = 'access_removed' from d1)
+  and not exists (select 1 from public.purchases where reference = 'upi-y9831')
+  and not exists (select 1 from public.course_access where reference = 'upi-y9831') as pass;
+-- Pipeline bulk edit (20261209000012)
 select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
 create temp table b1 as select public.admin_bulk_edit_leads(
   jsonb_build_array(jsonb_build_object('lead', (select id from public.leads where reference = 'sc-5')),

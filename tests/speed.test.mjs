@@ -42,7 +42,7 @@ test("every nav icon exists in NavLinks (no silent fallback circles)", async () 
 
 test("every Studio CSV download goes through the one formula-safe writer", () => {
   assert.match(src("lib/csv.js"), /\^\[=@\\t\\r\\n\]/);
-  for (const f of ["app/admin/reconcile/reconcile-controls.js", "app/admin/analytics/StudentTable.js", "app/admin/KeyGenerator.js", "app/admin/access/RosterUpload.js"]) {
+  for (const f of ["app/admin/enrollments/controls.js", "app/admin/analytics/StudentTable.js", "app/admin/KeyGenerator.js", "app/admin/access/RosterUpload.js"]) {
     assert.match(src(f), /import \{ downloadCsv \} from "@\/lib\/csv"/, f);
   }
   assert.match(src("lib/pipeline.js"), /csvCell/);
