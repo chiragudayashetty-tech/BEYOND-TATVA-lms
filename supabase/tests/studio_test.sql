@@ -2475,3 +2475,19 @@ select 'Y9812 typed school without moving the account leaves the account alone' 
 select pg_temp.as_user('99999999-9999-9999-9999-999999999999');
 do $$ begin perform public.admin_edit_lead((select id from public.leads limit 1), 'x', null, null, null); raise exception 'Y9813 FAIL';
 exception when others then if sqlerrm like 'Y9813%' then raise; end if; raise notice 'Y9813 pass: %', sqlerrm; end $$;
+-- Enrollments: manual unlock on parent phone, delete (20261209000002)
+select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+select public.admin_record_purchase(null, '9333300002', 'Preetham', 'Sumana', 99900, 'upi-y9831');
+select pg_temp.as_user('5c0ffee0-0000-4000-8000-000000000099');
+select 'Y9831 an enrollment you add unlocks on the parent phone' t, public.claim_purchases() = 1 as pass;
+select 'Y9832 the student now has access' t,
+  exists (select 1 from public.course_access where student_id = '5c0ffee0-0000-4000-8000-000000000099' and reference = 'upi-y9831') as pass;
+select pg_temp.as_user('99999999-9999-9999-9999-999999999999');
+do $$ begin perform public.admin_delete_purchase((select id from public.purchases where reference = 'upi-y9831')); raise exception 'Y9833 FAIL';
+exception when others then if sqlerrm like 'Y9833%' then raise; end if; raise notice 'Y9833 pass: %', sqlerrm; end $$;
+select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+create temp table d1 as select public.admin_delete_purchase((select id from public.purchases where reference = 'upi-y9831')) r;
+select 'Y9834 delete removes the enrollment and the access it gave' t,
+  (select r = 'access_removed' from d1)
+  and not exists (select 1 from public.purchases where reference = 'upi-y9831')
+  and not exists (select 1 from public.course_access where reference = 'upi-y9831') as pass;
