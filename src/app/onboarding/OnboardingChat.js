@@ -197,6 +197,8 @@ export default function OnboardingChat({ paid, defaultName, next, signedInAs, lo
     let to = next ?? "/dashboard";
     if (!teacher) {
       await supabase.rpc("claim_purchases"); // paid on /pay or the website before signing up? unlock now
+      // Account opened on /pay without a code yet: unlock the payment it was opened for.
+      await fetch("/api/guest-unlock", { method: "POST" }).catch(() => {});
       if (a.key) {
         const { data: key, error: keyError } = await supabase.rpc("redeem_access_key", { p_code: a.key });
         if (keyError || !key?.ok) to = "/unlock"; // wrong key: they can retype it in the key box there
