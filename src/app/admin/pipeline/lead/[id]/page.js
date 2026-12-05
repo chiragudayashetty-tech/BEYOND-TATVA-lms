@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui";
 import SendWhatsApp from "@/components/whatsapp/SendWhatsApp";
 import WhatsAppPerson from "../../../WhatsAppPerson";
 import V3DecisionLog from "../../../automations/V3DecisionLog";
+import EditLead from "../../EditLead";
 
 export const metadata = { title: "Lead · Pipeline · Studio · Beyond Tatva" };
 
@@ -19,14 +20,19 @@ export default async function LeadPage({ params }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const { supabase } = await requireAdmin();
-  const [{ data: lead }, { data: notes }, { data: templates }, { data: messages }] = await Promise.all([
+  const [{ data: lead }, { data: notes }, { data: templates }, { data: messages }, { data: schools }] = await Promise.all([
     supabase.from("leads").select("*").eq("id", id).maybeSingle(),
     supabase.from("crm_notes").select("*").eq("lead_id", id).order("created_at", { ascending: false }),
     supabase.from("wa_templates").select("key, title, language, category, params, body, active").order("key"),
     supabase.from("message_queue").select("id, status, error, created_at, sent_at, wa_templates(title), automation_rules(title)")
       .eq("lead_id", id).order("created_at", { ascending: false }).limit(50),
+    supabase.from("schools").select("id, name").order("name"),
   ]);
   if (!lead) notFound();
+  const { data: account } = lead.student_id
+    ? await supabase.from("profiles").select("school_id, school_name, schools(name)").eq("id", lead.student_id).maybeSingle()
+    : { data: null };
+  const accountSchool = account ? { id: account.school_id, name: account.schools?.name ?? account.school_name ?? "" } : null;
   const name = lead.student_name || lead.parent_name || lead.phone;
   return (
     <Shell roles={["admin"]}>
@@ -36,6 +42,7 @@ export default async function LeadPage({ params }) {
       </PageTitle>
       <div className="space-y-5">
         <LeadDetails lead={lead} />
+        <Card title="Edit details"><EditLead lead={lead} schools={schools ?? []} accountSchool={accountSchool} /></Card>
         <Card title="WhatsApp details"><WhatsAppPerson leadId={lead.id} tags={lead.wa_tags} language={lead.wa_language}/></Card>
         <Card title={`WhatsApp (${messages?.length ?? 0})`} action={lead.do_not_contact ? <Badge tone="danger">Do not contact</Badge> : null}>
           {!lead.do_not_contact && <div className="mb-3"><SendWhatsApp templates={templates ?? []} targets={[{ lead_id: lead.id, student_id: lead.student_id }]} /></div>}
