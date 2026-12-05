@@ -39,22 +39,23 @@ function groupRows(rows, byClass = false) {
 export default async function PipelinePage({ searchParams }) {
   const sp = await searchParams;
   const { stage: stageParam, stalled, view: viewParam, followups, tab: tabParam } = sp;
-  const tab = ["closed", "bought", "test"].includes(tabParam) ? tabParam : "open";
+  const tab = ["closed", "bought", "test", "conv"].includes(tabParam) ? tabParam : "open";
   const f = parseFilters(sp);
   const today = todayIST();
   const view = viewParam === "schools" ? "schools" : "parents";
   const stage = STAGES.find((s) => String(s.id) === stageParam)?.id ?? null;
   // admin_pipeline_all = every row as one JSON value (no 1,000-row cut); notes are read in full too.
-  const { raw, error, notes, templates, waiting, merged } = await adminPage(async (supabase) => {
-    const [{ data: raw, error }, { data: notes }, { data: templates }, { data: waiting }, { data: merged }] = await Promise.all([
+  const { raw, error, notes, templates, waiting, merged, schoolList } = await adminPage(async (supabase) => {
+    const [{ data: raw, error }, { data: notes }, { data: templates }, { data: waiting }, { data: merged }, { data: schoolList }] = await Promise.all([
       supabase.rpc("admin_pipeline_all", { p_course: COURSE_ID, p_stall_hours: STALL_HOURS }),
       fetchAll((a, b) => supabase.from("crm_notes").select("*").order("created_at", { ascending: false }).order("id").range(a, b)),
       supabase.from("wa_templates").select("key, title, language, category, params, body, active").order("key"),
       supabase.from("purchases").select("phone, created_at").eq("status", "pending").eq("course_id", COURSE_ID),
       // Accounts merged into another (Merged & siblings): hidden here, the main account stands for them.
       supabase.from("profiles").select("id").not("duplicate_of", "is", null),
+      supabase.from("schools").select("id, name").order("name"),
     ]);
-    return { raw, error, notes, templates, waiting, merged };
+    return { raw, error, notes, templates, waiting, merged, schoolList };
   });
   // Paid (e.g. on /pay) but not signed in yet: the payment waits on their phone and gives no access, so
   // admin_pipeline still says "Lead". Show them as Bought with a "Paid · not signed in yet" note to follow up.
@@ -83,16 +84,19 @@ export default async function PipelinePage({ searchParams }) {
   const filteredAll = applyFilters(everyone, f, today, isDue);
   const realFiltered = tab === "test" ? applyFilters(inView.filter((r) => !r.is_test), f, today, isDue) : filteredAll;
   // Tabs: Open, Closed (lost / do not contact), Bought (won) (has the course, stage 5), Test accounts.
-  const isBought = (r) => r.stage === 5;
+  // Bought = has the course (stage 5) or marked won by hand (Pipeline → Move to → Bought).
+  const isBought = (r) => r.stage === 5 || r.outcome === "won";
   const notBought = realFiltered.filter((r) => !isBought(r));
   const openCount = notBought.filter((r) => !isClosed(r)).length, closedCount = notBought.length - openCount;
   const boughtCount = realFiltered.length - notBought.length;
   // Open / Closed tabs (closed = lost or do not contact; paid = won, Bought tab only). A status filter picks its own tab.
   // Status "Won" means paid, so it shows the Bought list.
-  const all = tab === "test" ? filteredAll : tab === "bought" || f.outcome === "won" ? filteredAll.filter(isBought)
+  // Conversions (group by school only): open + closed + bought together, so each school's rate is real.
+  const conv = tab === "conv";
+  const all = tab === "test" ? filteredAll : conv ? realFiltered : tab === "bought" || f.outcome === "won" ? filteredAll.filter(isBought)
     : (f.outcome ? filteredAll : filteredAll.filter((r) => isClosed(r) === (tab === "closed"))).filter((r) => !isBought(r));
   const rows = sortRows(all.filter((r) => (stage ? r.stage === stage : true) && (stalled ? r.stalled : true) && (followups ? isDue(r) : true)));
-  const bySchool = f.group === "school" && !f.school ? groupBySchool(all) : null;
+  const bySchool = (conv || f.group === "school") && !f.school ? groupBySchool(all) : null;
   const breakdown = f.school ? classSections(all) : null;
   const filtered = Boolean(filterQuery({ ...f, group: null }));
   const count = (id) => all.filter((r) => r.stage === id).length;
@@ -148,8 +152,9 @@ export default async function PipelinePage({ searchParams }) {
       </form>
 
       {(!f.outcome || tab === "test") && (
-        <div className="mb-4 flex gap-2" role="tablist" aria-label="Open, closed or bought">
-          {[["open", `Open (${openCount})`], ["closed", `Closed (${closedCount})`], ["bought", `Bought (${boughtCount})`], ["test", `Test accounts (${testRows.length})`]].map(([id, label]) => (
+        <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Open, closed or bought">
+          {[["open", `Open (${openCount})`], ["closed", `Closed (${closedCount})`], ["bought", `Bought (${boughtCount})`], ["test", `Test accounts (${testRows.length})`],
+            ...(f.group === "school" || conv ? [["conv", "Conversions"]] : [])].map(([id, label]) => (
             <Link key={id} role="tab" aria-selected={tab === id} className={`${tab === id ? "btn-primary" : "btn-secondary"} min-h-11`}
               href={`/admin/pipeline?${[view === "schools" && "view=schools", id !== "open" && `tab=${id}`, filterQuery(f)].filter(Boolean).join("&")}`}>{label}</Link>
           ))}
@@ -163,7 +168,7 @@ export default async function PipelinePage({ searchParams }) {
       {/* WhatsApp everyone in the current filter (do-not-contact rows are left out; max 500 per send). */}
       {(() => {
         const targets = rows.filter((r) => !r.do_not_contact && r.outcome !== "do_not_contact").slice(0, 500).map((r) => ({ lead_id: r.lead_id, student_id: r.student_id }));
-        return targets.length > 0 && (
+        return !conv && targets.length > 0 && (
           <div className="mb-4"><SendWhatsApp templates={templates ?? []} targets={targets} label={`WhatsApp these ${targets.length}`} /></div>
         );
       })()}
@@ -174,8 +179,8 @@ export default async function PipelinePage({ searchParams }) {
             <Link key={g.school} href={href("", { school: g.school, group: null })} className="card p-4 transition hover:bg-surface-2">
               <div className="font-semibold">{g.school}</div>
               <div className="mt-1 text-2xl font-semibold">{g.total} <span className="text-sm font-normal text-muted">leads</span></div>
-              <div className="mt-1 text-xs text-muted">{g.open} open · {g.won} won · {g.lost} lost{g.dnc ? ` · ${g.dnc} do not contact` : ""}</div>
-              <div className="mt-1 text-xs font-medium text-success">{Math.round(g.conversion * 1000) / 10}% converted</div>
+              <div className="mt-1 text-xs text-muted">{g.open} open · {g.won} bought · {g.lost} lost{g.dnc ? ` · ${g.dnc} do not contact` : ""}</div>
+              {conv && <div className="mt-1 text-xs font-medium text-success">{Math.round(g.conversion * 1000) / 10}% converted ({g.won} of {g.total})</div>}
             </Link>
           ))}
         </div>
@@ -185,14 +190,14 @@ export default async function PipelinePage({ searchParams }) {
         <Card title={`${f.school}: by class and section`} className="mb-6" pad={false}>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead><tr className="text-left text-xs text-muted"><th className="px-4 py-2">Class</th><th className="px-4 py-2">Section</th><th className="px-4 py-2">Leads</th><th className="px-4 py-2">Open</th><th className="px-4 py-2">Won</th><th className="px-4 py-2">Lost</th><th className="px-4 py-2">Conv.</th></tr></thead>
+              <thead><tr className="text-left text-xs text-muted"><th className="px-4 py-2">Class</th><th className="px-4 py-2">Section</th><th className="px-4 py-2">Leads</th><th className="px-4 py-2">Open</th><th className="px-4 py-2">Won</th><th className="px-4 py-2">Lost</th>{conv && <th className="px-4 py-2">Conv.</th>}</tr></thead>
               <tbody className="divide-y divide-border border-t border-border">
                 {breakdown.map((b) => (
                   <tr key={`${b.grade}-${b.section}`}>
                     <td className="px-4 py-2"><Link className="text-primary underline" href={href("", { grade: Number(b.grade) || null, section: null })}>{b.grade}</Link></td>
                     <td className="px-4 py-2"><Link className="text-primary underline" href={href("", { grade: Number(b.grade) || null, section: b.section === "–" ? null : b.section })}>{b.section}</Link></td>
                     <td className="px-4 py-2">{b.total}</td><td className="px-4 py-2">{b.open}</td><td className="px-4 py-2">{b.won}</td><td className="px-4 py-2">{b.lost + b.dnc}</td>
-                    <td className="px-4 py-2">{Math.round(b.conversion * 1000) / 10}%</td>
+                    {conv && <td className="px-4 py-2">{Math.round(b.conversion * 1000) / 10}%</td>}
                   </tr>
                 ))}
               </tbody>
@@ -201,7 +206,7 @@ export default async function PipelinePage({ searchParams }) {
         </Card>
       )}
 
-      {tab !== "bought" && <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      {tab !== "bought" && !conv && <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {STAGES.filter((s) => s.id !== 5).map((s) => (
           <Link key={s.id} href={href(stage === s.id ? "" : `stage=${s.id}`)}
             className={`card p-4 transition hover:bg-surface-2 ${stage === s.id ? "ring-4 ring-primary/20 border-primary" : ""}`}>
@@ -212,7 +217,7 @@ export default async function PipelinePage({ searchParams }) {
         ))}
       </div>}
 
-      <Card pad={false}
+      {!conv && <Card pad={false}
         title={`${tab === "bought" ? "Bought" : stage ? STAGES[stage - 1].label : "Everyone"}${stalled ? " · stopped" : ""} (${rows.length})`}
         action={
           <Link href={href(stalled ? (stage ? `stage=${stage}` : "") : `stalled=1${stage ? `&stage=${stage}` : ""}`)} className="inline-flex min-h-11 items-center gap-1 text-xs text-primary">
@@ -275,9 +280,10 @@ export default async function PipelinePage({ searchParams }) {
             ))}
           </div>
         )}
-      </Card>
+      </Card>}
+      {conv && <p className="mt-2 text-xs text-muted">Conversions count everyone (open, closed and bought, test accounts left out). Bought = has the course or marked bought by hand.</p>}
       {rows.length > 500 && <p className="mt-2 text-xs text-muted">Showing the newest 500. Export CSV for everyone.</p>}
-      <BulkBar />
+      {!conv && <BulkBar schools={schoolList ?? []} />}
       <div className="h-20" aria-hidden="true" />
     </Shell>
   );

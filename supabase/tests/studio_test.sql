@@ -2508,3 +2508,30 @@ select 'Y9834 delete removes the enrollment and the access it gave' t,
   (select r = 'access_removed' from d1)
   and not exists (select 1 from public.purchases where reference = 'upi-y9831')
   and not exists (select 1 from public.course_access where reference = 'upi-y9831') as pass;
+-- Pipeline bulk edit (20261209000012)
+select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+create temp table b1 as select public.admin_bulk_edit_leads(
+  jsonb_build_array(jsonb_build_object('lead', (select id from public.leads where reference = 'sc-5')),
+                    jsonb_build_object('student', '5c0ffee0-0000-4000-8000-000000000099')),
+  '{"outcome":"lost","section":"c","next_date":"2030-01-02"}') r;
+select 'Y9841 bulk edit closes both rows' t,
+  (select (r ->> 'leads')::int = 2 from b1)
+  and (select bool_and(status = 'Closed' and section = 'C' and next_date = '2030-01-02' and updated_source = 'studio')
+       from public.leads where reference = 'sc-5' or student_id = '5c0ffee0-0000-4000-8000-000000000099')
+  and (select public.lead_outcome(status, false, do_not_contact) = 'lost' from public.leads where reference = 'sc-5') as pass;
+create temp table b2 as select public.admin_bulk_edit_leads(jsonb_build_array(jsonb_build_object('lead', (select id from public.leads where reference = 'sc-5'))),
+  '{"outcome":"won"}') r;
+select 'Y9842 won is a label only: status Enrolled, no access' t,
+  (select status = 'Enrolled' and student_id is null from public.leads where reference = 'sc-5') as pass;
+create temp table b3 as select public.admin_bulk_edit_leads(
+  jsonb_build_array(jsonb_build_object('student', '5c0ffee0-0000-4000-8000-000000000099')),
+  jsonb_build_object('school_id', (select id from public.schools where name = 'St Test'), 'move_account', true, 'outcome', 'open')) r;
+select 'Y9843 bulk move school moves the account too and reopens' t,
+  (select (r ->> 'accounts')::int = 1 from b3)
+  and (select school_id = (select id from public.schools where name = 'St Test') from public.profiles where id = '5c0ffee0-0000-4000-8000-000000000099')
+  and (select bool_and(school_name = 'St Test' and status = 'Open') from public.leads where student_id = '5c0ffee0-0000-4000-8000-000000000099') as pass;
+do $$ begin perform public.admin_bulk_edit_leads('[{"lead":null}]', '{"outcome":"maybe"}'); raise exception 'Y9844 FAIL';
+exception when others then if sqlerrm like 'Y9844%' then raise; end if; raise notice 'Y9844 pass: %', sqlerrm; end $$;
+select pg_temp.as_user('99999999-9999-9999-9999-999999999999');
+do $$ begin perform public.admin_bulk_edit_leads('[{"lead":null}]', '{}'); raise exception 'Y9845 FAIL';
+exception when others then if sqlerrm like 'Y9845%' then raise; end if; raise notice 'Y9845 pass: %', sqlerrm; end $$;
