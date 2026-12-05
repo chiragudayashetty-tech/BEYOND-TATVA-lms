@@ -52,8 +52,8 @@ export default function OnboardingChat({ paid, defaultName, next, signedInAs, lo
     if (started.current) return;
     started.current = true;
     (async () => {
-      await say("Hi! I'm Loki 👋 Quick game: answer a few taps and your AI course is ready. Under 1 minute, promise!", "ನಮಸ್ಕಾರ! ನಾನು ಲೋಕಿ. ಒಂದು ನಿಮಿಷದಲ್ಲಿ ಕೋರ್ಸ್ ಸಿದ್ಧ ಮಾಡೋಣ.");
-      await say("Who is setting up?", "ಯಾರು ಸೈನ್ ಅಪ್ ಮಾಡುತ್ತಿದ್ದೀರಿ?");
+      await say("Hi, I'm Loki. A few quick questions and your course is ready.", "ನಮಸ್ಕಾರ! ಕೆಲವು ಪ್ರಶ್ನೆಗಳು, ನಂತರ ಕೋರ್ಸ್ ಸಿದ್ಧ.");
+      await say("Who's signing up?", "ಯಾರು ಸೈನ್ ಅಪ್ ಮಾಡುತ್ತಿದ್ದೀರಿ?");
       go("who");
     })();
   }, []);
@@ -65,10 +65,10 @@ export default function OnboardingChat({ paid, defaultName, next, signedInAs, lo
     me(label);
     setA({ who });
     if (who === "teacher") {
-      await say("Welcome, teacher! What's your full name?", "ಸ್ವಾಗತ! ನಿಮ್ಮ ಪೂರ್ಣ ಹೆಸರು?");
+      await say("Your full name?", "ಸ್ವಾಗತ! ನಿಮ್ಮ ಪೂರ್ಣ ಹೆಸರು?");
       return go("tName", defaultName);
     }
-    await say(who === "parent" ? "Welcome! Which class is your child in?" : "A curious student, I like you already! Which class are you in?",
+    await say(who === "parent" ? "Which class is your child in?" : "Which class are you in?",
       who === "parent" ? "ನಿಮ್ಮ ಮಗು ಯಾವ ತರಗತಿಯಲ್ಲಿದೆ?" : "ನೀವು ಯಾವ ತರಗತಿಯಲ್ಲಿದ್ದೀರಿ?");
     go("grade");
   }
@@ -76,8 +76,7 @@ export default function OnboardingChat({ paid, defaultName, next, signedInAs, lo
   async function pickGrade(g) {
     me(`Class ${g}`);
     setA((x) => ({ ...x, grade: g }));
-    const cheer = { 8: "Class 8! 🚀 Starting early is a superpower.", 9: "Class 9! 💪 The perfect year to level up.", 10: "Class 10, board year! 📚 AI study tricks incoming." }[g];
-    await say(`${cheer} ${parent ? "What's your child's full name?" : "What's your full name?"}`, parent ? "ನಿಮ್ಮ ಮಗುವಿನ ಪೂರ್ಣ ಹೆಸರು?" : "ನಿಮ್ಮ ಪೂರ್ಣ ಹೆಸರು?");
+    await say(parent ? "Your child's full name?" : "Your full name?", parent ? "ನಿಮ್ಮ ಮಗುವಿನ ಪೂರ್ಣ ಹೆಸರು?" : "ನಿಮ್ಮ ಪೂರ್ಣ ಹೆಸರು?");
     go("name", parent ? "" : defaultName);
   }
 
@@ -87,7 +86,7 @@ export default function OnboardingChat({ paid, defaultName, next, signedInAs, lo
     if (name.length < 2) return setError("Please type the full name.");
     me(name);
     setA((x) => ({ ...x, name }));
-    await say(`High five, ${first(name)}! ✋ ${parent ? "" : "You're on the list. "}Which school${parent ? " does " + first(name) + " go to" : " are you in"}?`, "ಯಾವ ಶಾಲೆ?");
+    await say(`Which school${parent ? " does " + first(name) + " go to" : " are you in"}?`, "ಯಾವ ಶಾಲೆ?");
     go("school");
   }
 
@@ -96,7 +95,7 @@ export default function OnboardingChat({ paid, defaultName, next, signedInAs, lo
     me(s.name);
     setA((x) => ({ ...x, schoolPick: s.id, school: "" }));
     if (s.has_keys) {
-      await say(`Did ${s.name} give you a course key? Type it to unlock the course right away.`, "ಶಾಲೆ ಕೊಟ್ಟ ಕೀ ಇದ್ದರೆ ಇಲ್ಲಿ ಬರೆಯಿರಿ.");
+      await say(`Got a course key from ${s.name}? Type it here.`, "ಶಾಲೆ ಕೊಟ್ಟ ಕೀ ಇದ್ದರೆ ಇಲ್ಲಿ ಬರೆಯಿರಿ.");
       return go("key");
     }
     return askParent();
@@ -130,7 +129,7 @@ export default function OnboardingChat({ paid, defaultName, next, signedInAs, lo
     if (gName.length < 2) return setError("Please type a name.");
     me(gName);
     setA((x) => ({ ...x, gName }));
-    await say(parent ? "Your WhatsApp number? Course updates and help come here." : "Your parent's WhatsApp number? Course updates come here.",
+    await say(parent ? "Your WhatsApp number?" : "Your parent's WhatsApp number?",
       "WhatsApp ನಂಬರ್ (ಕೋರ್ಸ್ ಮಾಹಿತಿ ಇಲ್ಲಿಗೆ ಬರುತ್ತದೆ)");
     go("phone", parent && loginPhone ? digits(loginPhone) : "");
   }
@@ -141,7 +140,7 @@ export default function OnboardingChat({ paid, defaultName, next, signedInAs, lo
     if (!/^[6-9]\d{9}$/.test(p)) return setError("Enter a 10-digit WhatsApp number.");
     me(`+91 ${p}`);
     setA((x) => ({ ...x, gPhone: p }));
-    await say(parent ? `Does ${first(a.name)} have their own WhatsApp? Course tips and AI points updates go there. (Optional)` : "Do you have your own WhatsApp? Course tips and AI points updates come here. (Optional)",
+    await say(parent ? `${first(a.name)}'s own WhatsApp? (optional)` : "Your own WhatsApp? (optional)",
       "ವಿದ್ಯಾರ್ಥಿಯ ಸ್ವಂತ WhatsApp ನಂಬರ್ (ಐಚ್ಛಿಕ)");
     go("sPhone");
   }
@@ -154,9 +153,9 @@ export default function OnboardingChat({ paid, defaultName, next, signedInAs, lo
     me(own ? `+91 ${own}` : "Skip");
     setA((x) => ({ ...x, sPhone: own }));
     if (parent) {
-      await say(`Important: ${first(a.name)} must watch the course signed in with this same login.`, "ಮಗು ಇದೇ ನಂಬರ್/ಲಾಗಿನ್ ಬಳಸಿ ಕೋರ್ಸ್ ನೋಡಬೇಕು.", signedInAs);
+      await say(`${first(a.name)} should watch on this same login.`, "ಮಗು ಇದೇ ನಂಬರ್/ಲಾಗಿನ್ ಬಳಸಿ ಕೋರ್ಸ್ ನೋಡಬೇಕು.", signedInAs);
     }
-    await say(parent ? `Last one: do you agree to ${first(a.name)} using Beyond Tatva?` : "Last one: does your parent know you're joining and agree?",
+    await say(parent ? `Last one: do you agree to ${first(a.name)} using Beyond Tatva?` : "Last one: does your parent agree?",
       parent ? "ನಿಮ್ಮ ಮಗು ಬಿಯಾಂಡ್ ತತ್ವ ಬಳಸಲು ಒಪ್ಪಿಗೆ ಇದೆಯೇ?" : "ನಿಮ್ಮ ಪೋಷಕರಿಗೆ ಗೊತ್ತಿದೆ ಮತ್ತು ಒಪ್ಪಿಗೆ ಇದೆಯೇ?");
     go("consent");
   }
@@ -220,7 +219,7 @@ export default function OnboardingChat({ paid, defaultName, next, signedInAs, lo
 
   function restart() {
     setLog([]); setA({}); setError(""); started.current = false;
-    (async () => { await say("No problem, let's start again. Who is setting up?", "ಮತ್ತೆ ಆರಂಭಿಸೋಣ. ಯಾರು ಸೈನ್ ಅಪ್ ಮಾಡುತ್ತಿದ್ದೀರಿ?"); go("who"); })();
+    (async () => { await say("Let's start again. Who's signing up?", "ಮತ್ತೆ ಆರಂಭಿಸೋಣ. ಯಾರು ಸೈನ್ ಅಪ್ ಮಾಡುತ್ತಿದ್ದೀರಿ?"); go("who"); })();
   }
 
   const steps = teacher ? ["who", "tName", "terms"] : ["who", "grade", "name", "school", "gName", "phone", "sPhone", "consent"];
@@ -234,7 +233,7 @@ export default function OnboardingChat({ paid, defaultName, next, signedInAs, lo
 
   return (
     <>
-      {busy && <FactLoader title="Setting up your course… please don't close this page." />}
+      {busy && <FactLoader title="Setting up your course…" />}
       <div className="bt-onb-bg relative grid min-h-dvh place-items-center overflow-hidden bg-bg px-4 py-8">
         <span className="bt-blob bt-blob-a" aria-hidden="true" /><span className="bt-blob bt-blob-b" aria-hidden="true" /><span className="bt-blob bt-blob-c" aria-hidden="true" />
         <div className="relative z-10 w-full max-w-md">
@@ -254,7 +253,6 @@ export default function OnboardingChat({ paid, defaultName, next, signedInAs, lo
               <div className="bt-bar3d mt-3" aria-hidden="true">
                 <div className="bt-bar3d-fill" style={{ width: `${Math.max(8, Math.round(((step - (ask ? 1 : 0)) / steps.length) * 100))}%` }} />
               </div>
-              <p className="mt-2 text-center text-xs font-semibold text-primary" aria-live="polite">{cheerFor(step - (ask ? 1 : 0), steps.length)}</p>
             </div>
 
             <div key={lastMe} className="animate-[chat-in_.35s_ease-out] px-5 pb-6 pt-5 sm:px-6">
@@ -263,13 +261,14 @@ export default function OnboardingChat({ paid, defaultName, next, signedInAs, lo
                 {/* eslint-disable-next-line @next/next/no-img-element -- small static mascot */}
                 <img src="/brand/loki.webp" alt="Loki" width={48} height={50} className="h-12 w-12 shrink-0 animate-[loki-bob_3s_ease-in-out_infinite]" />
                 <div className="min-w-0 flex-1 space-y-2 pt-1" aria-live="polite">
-                  {current.map((m, i) => (
+                  {/* Only the newest question is shown; an earlier line's note (e.g. "same login") stays visible. */}
+                  {current.map((m, i) => i === current.length - 1 ? (
                     <div key={i} className="animate-[chat-in_.3s_ease-out]">
-                      <p className={i === current.length - 1 ? "text-lg font-semibold leading-snug" : "text-[15px] text-muted"}>{m.en}</p>
+                      <p className="text-lg font-semibold leading-snug">{m.en}</p>
                       {m.note && <p className="mt-2 rounded-lg bg-warning-soft px-3 py-2 text-sm font-semibold">{m.note}</p>}
                       {m.kn && <p lang="kn" className="mt-0.5 text-xs text-muted">{m.kn}</p>}
                     </div>
-                  ))}
+                  ) : m.note ? <p key={i} className="rounded-lg bg-warning-soft px-3 py-2 text-sm"><span className="font-semibold">{m.en}</span> {m.note}</p> : null)}
                   {typing && (
                     <div className="flex gap-1 py-2" aria-label="Loki is typing">
                       {[0, 1, 2].map((d) => <span key={d} className="h-2 w-2 animate-bounce rounded-full bg-muted" style={{ animationDelay: `${d * 0.15}s` }} />)}
@@ -398,11 +397,3 @@ function Field({ onSubmit, value, onChange, placeholder, autoComplete }) {
 }
 
 // Encouragement under the progress bar.
-function cheerFor(done, total) {
-  const p = done / total;
-  if (p <= 0) return "Let's go! 🚀";
-  if (p < 0.4) return "Great start! ⚡";
-  if (p < 0.7) return "Halfway there! 🔥";
-  if (p < 1) return "Almost there! 🎯";
-  return "All done! 🎉";
-}
