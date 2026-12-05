@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { CircleCheck, Flag, Square } from "lucide-react";
 import { endRace, setSchoolBatch, setSchoolModuleWeek, setSchoolSignup, startRace } from "../actions";
 import { ActionButton } from "../StudioAction";
@@ -108,4 +109,14 @@ export function SchoolModuleWeek({ schoolId, module, week }) {
       {state && !state.ok && <span role="alert" className="text-sm text-danger">{state.error}</span>}
     </form>
   );
+}
+
+// Re-reads the page every 30 s while a race is live, so the results stay current.
+export function LiveRefresh() {
+  const router = useRouter();
+  useEffect(() => {
+    const id = setInterval(() => { if (document.visibilityState === "visible") router.refresh(); }, 30000);
+    return () => clearInterval(id);
+  }, [router]);
+  return null;
 }
