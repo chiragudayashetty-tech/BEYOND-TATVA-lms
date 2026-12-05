@@ -4,7 +4,7 @@ import { Badge, Card, Empty, PageTitle } from "@/components/ui";
 import { adminPage } from "@/lib/supabase/server";
 import { getStudioCourse } from "@/lib/data";
 import { batchCalendar } from "@/lib/batch-calendar";
-import { EndRaceButton, SchoolBatchRow, SchoolModuleWeek, SchoolSignupRow, StartRaceForm } from "./RaceForms";
+import { EndRaceButton, LiveRefresh, SchoolBatchRow, SchoolModuleWeek, SchoolSignupRow, StartRaceForm } from "./RaceForms";
 
 export const metadata = { title: "Class races · Admin · Beyond Tatva" };
 
@@ -13,15 +13,17 @@ const TONE = { live: "success", upcoming: "primary", ended: "neutral" };
 const LABEL = { live: "Live", upcoming: "Upcoming", ended: "Ended (result shown 3 days)" };
 
 export default async function RacesPage() {
-  const { races, error, schools, batches, course } = await adminPage(async (supabase) => {
-    const [{ data: races, error }, { data: schools }, { data: batches }, course] = await Promise.all([supabase.rpc("admin_races"), supabase.rpc("admin_schools"), supabase.rpc("admin_school_batches"), getStudioCourse()]);
-    return { races, error, schools, batches, course };
+  const { races, error, results, schools, batches, course } = await adminPage(async (supabase) => {
+    const [{ data: races, error }, { data: results }, { data: schools }, { data: batches }, course] = await Promise.all([supabase.rpc("admin_races"), supabase.rpc("admin_race_results"), supabase.rpc("admin_schools"), supabase.rpc("admin_school_batches"), getStudioCourse()]);
+    return { races, error, results, schools, batches, course };
   });
+  const bySchool = Object.groupBy(results ?? [], (x) => x.school_id);
   const paid = (course?.modules ?? []).filter((m) => m.week).sort((a, b) => a.week - b.week);
   const calendar = batchCalendar(course?.modules ?? [], course?.batch1Start, batches);
   const day = (d) => new Date(d).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
   return (
     <Shell roles={["admin"]}>
+      {races?.some((r) => r.status === "live") && <LiveRefresh />}
       <PageTitle title="Races and batches" subtitle="After a workshop: set the school&apos;s batch start and start a class race. Its students see which class leads on Module 0 watched and on enrolments." />
       <Card title={`Running batches (${calendar.length})`} className="mb-6" pad={false}
         action={<span className="text-xs text-muted">Red = a module with no lessons opens within 7 days or is already open</span>}>
@@ -56,6 +58,7 @@ export default async function RacesPage() {
                     <p className="text-sm text-muted">{when(r.starts_at)} → {when(r.ends_at)} · {r.grades?.length ? `Class ${r.grades.join(", ")}` : "All classes"}</p>
                   </div>
                   <EndRaceButton schoolId={r.school_id} live={r.status === "live"} />
+                  <RaceResults rows={bySchool[r.school_id]} live={r.status === "live"} />
                 </li>
               ))}
             </ul>
@@ -85,5 +88,27 @@ export default async function RacesPage() {
           : <div className="p-5"><Empty title="No schools yet" body="Add a school in Schools and people." /></div>}
       </Card>
     </Shell>
+  );
+}
+
+function RaceResults({ rows, live }) {
+  if (!rows?.length) return <p className="w-full text-sm text-muted">No students from the race classes yet.</p>;
+  const top = (k) => Math.max(...rows.map((x) => Number(x[k])));
+  const [w, e] = [top("watched"), top("enrolled")];
+  return (
+    <div className="w-full overflow-x-auto">
+      <table className="w-full text-sm">
+        <caption className="pb-1 text-left text-xs text-muted">{live ? "Live results · updates every 30 s" : "Results"} · Module 0 watched and enrolled during the race</caption>
+        <thead><tr className="text-left text-xs text-muted"><th className="py-1 pr-3 font-medium">Class</th><th className="py-1 pr-3 font-medium">Students</th><th className="py-1 pr-3 font-medium">Watched M0</th><th className="py-1 font-medium">Enrolled</th></tr></thead>
+        <tbody>{rows.map((x) => (
+          <tr key={x.class} className="border-t border-border">
+            <td className="py-1.5 pr-3 font-medium">{x.class}</td>
+            <td className="py-1.5 pr-3">{x.students}</td>
+            <td className={`py-1.5 pr-3 ${w > 0 && Number(x.watched) === w ? "font-semibold text-success" : ""}`}>{x.watched}</td>
+            <td className={`py-1.5 ${e > 0 && Number(x.enrolled) === e ? "font-semibold text-success" : ""}`}>{x.enrolled}</td>
+          </tr>
+        ))}</tbody>
+      </table>
+    </div>
   );
 }

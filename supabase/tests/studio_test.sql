@@ -1312,6 +1312,10 @@ select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
 select public.admin_start_race((select school_id from public.profiles where id = '11111111-1111-1111-1111-111111111111'), now() - interval '1 minute', 24, '{9}');
 select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
 select 'R822 a class in the race sees it, leader only from that class' t, public.school_race() ->> 'enrolled' = 'Class 9' as pass;
+select 'R825 students get no race results' t, not exists (select 1 from public.admin_race_results()) as pass;
+select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+select 'R826 admin sees counts for race classes only' t,
+  (select bool_and(class = 'Class 9') and sum(enrolled) >= 1 and bool_and(students >= enrolled and students >= watched) from public.admin_race_results()) as pass;
 select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
 do $$ begin perform public.admin_start_race((select id from public.schools limit 1), now(), 24, '{7}'); raise exception 'R823 FAIL'; exception when others then if sqlerrm like 'R823%' then raise; end if; raise notice 'R823 pass: only classes 8-10'; end $$;
 select public.admin_start_race((select school_id from public.profiles where id = '11111111-1111-1111-1111-111111111111'), now() - interval '1 minute', 24, '{8,9,10}');
