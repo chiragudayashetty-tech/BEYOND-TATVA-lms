@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { CopyX, FlaskConical, Merge, RotateCcw, Trash2 } from "lucide-react";
-import { clearLeads, dedupeLeads, deleteLeads, mergeLeads, resolveNameDuplicate, restoreLead, setTestAccount } from "@/app/admin/actions";
+import { bulkSiblings, clearLeads, dedupeLeads, deleteLeads, mergeLeads, resolveNameDuplicate, restoreLead, setTestAccount, unmergeAccount } from "@/app/admin/actions";
 
 function useAction() {
   const [pending, start] = useTransition();
@@ -116,6 +116,32 @@ export function TestAccountButton({ studentId, isTest, name }) {
       <button type="button" disabled={pending} className="btn-secondary min-h-11 px-3"
         onClick={() => { if (confirm(isTest ? `Count "${name}" as a real student again?` : `Mark "${name}" as a test account? It moves to the Test accounts tab and stops counting in Studio numbers.`)) go(() => setTestAccount(studentId, !isTest)); }}>
         <FlaskConical size={16} /> {pending ? "Saving…" : isTest ? "Not a test" : "Mark as test"}
+      </button>
+      {msg && <span role="status" className="text-[11px] text-muted">{msg}</span>}
+    </>
+  );
+}
+
+// Merged & siblings page: undo an account merge, or "not siblings" for a parent number.
+export function UnmergeAccountButton({ id, name }) {
+  const { pending, msg, go } = useAction();
+  return (
+    <>
+      <button type="button" disabled={pending} className="btn-secondary min-h-11 px-3"
+        onClick={() => { if (confirm(`Separate "${name}" again? It becomes its own account in the Pipeline. Course access copied to the main account stays there.`)) go(() => unmergeAccount(id)); }}>
+        <RotateCcw size={16} /> {pending ? "Separating…" : "Unmerge"}
+      </button>
+      {msg && <span role="status" className="text-[11px] text-muted">{msg}</span>}
+    </>
+  );
+}
+
+export function NotSiblingsButton({ phone }) {
+  const { pending, msg, go } = useAction();
+  return (
+    <>
+      <button type="button" disabled={pending} className="btn-secondary min-h-11 px-3" onClick={() => go(() => bulkSiblings([{ phone }], false))}>
+        <RotateCcw size={16} /> {pending ? "Saving…" : "Not siblings"}
       </button>
       {msg && <span role="status" className="text-[11px] text-muted">{msg}</span>}
     </>

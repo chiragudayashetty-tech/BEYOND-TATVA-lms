@@ -2,8 +2,9 @@ import { NextResponse } from "next/server";
 import { readJson } from "@/lib/body";
 import { COURSE_ID } from "@/lib/catalog";
 import { captureState, fetchOrder, fetchPayment, paymentSignatureValid, razorpayKeys } from "@/lib/razorpay";
-import { recordGuestPurchase, tenDigits, validMobile } from "@/lib/guest-pay";
+import { claimToken, recordGuestPurchase, tenDigits, validMobile } from "@/lib/guest-pay";
 import { trackServer } from "@/lib/track";
+import { recordAttempt } from "@/lib/payment-attempts";
 
 // POST /api/guest-verify { razorpay_order_id, razorpay_payment_id, razorpay_signature } → { paid, phone }
 // Checks the signature, reads the phone from OUR order notes (not the browser) and records the purchase on it.
@@ -42,6 +43,8 @@ export async function POST(request) {
     console.error("guest record_purchase failed", paymentId, error.message);
     return NextResponse.json({ paid: true, delayed: true, error: "Payment received; saving it is delayed. Message us with your payment ID." }, { status: 500 });
   }
+  await recordAttempt({ orderId, status: "paid", phone, via: "guest" });
   if (status === "claimed" || status === "pending") await trackServer("payment_completed", `guest:${orderId}`, { amount_inr: Number.isInteger(order.amount) ? order.amount / 100 : null, coupon: order.notes?.coupon || null, via: "guest" });
-  return NextResponse.json({ paid: true, phone, payment_id: paymentId });
+  // claim: lets this browser open the account and fill in the details straight away (see /api/guest-account).
+  return NextResponse.json({ paid: true, phone, payment_id: paymentId, ...(status === "pending" || status === "duplicate" ? { claim: claimToken(paymentId) } : {}) });
 }

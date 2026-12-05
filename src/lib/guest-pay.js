@@ -1,5 +1,6 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { COURSE_ID } from "@/lib/catalog";
 
 // Guest checkout on /pay (no login). The payment is recorded against the parent's mobile number and waits
@@ -36,4 +37,17 @@ export async function recordGuestPurchase(paymentId, phone, amountPaise) {
   });
   if (error) console.error("guest lead failed", paymentId, error.message); // the payment is what matters
   return result;
+}
+
+// Claim token: given only to the browser that paid (guest-verify). With it, /api/guest-account opens a new
+// account on the paid number without a WhatsApp code first (Chirag 2026-12-05: details first, code last).
+export function claimToken(paymentId) {
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!key || !paymentId) return null;
+  return createHmac("sha256", key).update(`guest-claim:${paymentId}`).digest("hex");
+}
+export function claimValid(paymentId, token) {
+  const want = claimToken(String(paymentId || ""));
+  if (!want || typeof token !== "string" || token.length !== want.length) return false;
+  return timingSafeEqual(Buffer.from(want), Buffer.from(token));
 }

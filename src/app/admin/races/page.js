@@ -53,7 +53,7 @@ export default async function RacesPage() {
                 <li key={r.school_id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
                   <div>
                     <p className="font-medium">{r.school} <Badge tone={TONE[r.status]}>{LABEL[r.status]}</Badge></p>
-                    <p className="text-sm text-muted">{when(r.starts_at)} → {when(r.ends_at)}</p>
+                    <p className="text-sm text-muted">{when(r.starts_at)} → {when(r.ends_at)} · {r.grades?.length ? `Class ${r.grades.join(", ")}` : "All classes"}</p>
                   </div>
                   <EndRaceButton schoolId={r.school_id} live={r.status === "live"} />
                 </li>

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { CheckCircle2, Loader2, Lock, MessageCircle, ShieldCheck, Tag } from "lucide-react";
 import { isInApp } from "@/lib/android-app";
 import PayLogos from "@/components/PayLogos";
+import { createClient } from "@/lib/supabase/client";
 
 function loadCheckout() {
   if (window.Razorpay) return Promise.resolve(true);
@@ -97,6 +98,8 @@ export default function GuestPay({ title, price, enabled, whatsapp, paidPhone, p
         const { ok: saved, data } = res;
         const offline = !saved && !data.paid && (!data.error || data.error === "No internet connection.");
         if (saved || data.paid || offline) {
+          // Claim token (only this browser has it): opens the account on the next page without a code first.
+          try { if (data.claim) localStorage.setItem(`bt_claim_${resp.razorpay_payment_id}`, data.claim); } catch {}
           const q = new URLSearchParams({ paid: data.phone || mobile, id: resp.razorpay_payment_id });
           if (data.delayed || offline) q.set("delayed", "1");
           return window.location.replace(`/pay?${q}`);
@@ -187,16 +190,40 @@ export default function GuestPay({ title, price, enabled, whatsapp, paidPhone, p
   );
 }
 
-// After paying on /pay: no WhatsApp code here. The payment is saved on the number they paid with (a waiting
-// purchase). They sign up / sign in later through the normal /login flow with that number (WhatsApp code there),
-// and claim_purchases unlocks the course for it.
+// After paying on /pay (Chirag 2026-12-05): straight to the student's details, no code and no password first.
+// With the claim token from guest-verify, /api/guest-account opens a new account on the paid number and this
+// browser signs in; onboarding then unlocks this payment (/api/guest-unlock) and asks for the WhatsApp code
+// last (/confirm-number). No token (other device, delayed payment) or a number that already has an account:
+// the old way, sign in with this number and a WhatsApp code; the payment unlocks by itself.
 function PaidVerify({ paid, help }) {
   const signin = `/login?phone=${paid.phone}&paid=1&next=${encodeURIComponent("/course")}`;
-  // Show "Payment done" for a moment, then take them to sign up with this number.
+  const [state, setState] = useState("start"); // start | opening | signin
+  const [error, setError] = useState("");
+
   useEffect(() => {
-    const t = window.setTimeout(() => window.location.assign(signin), 4000);
-    return () => window.clearTimeout(t);
-  }, [signin]);
+    let claim = null;
+    try { claim = localStorage.getItem(`bt_claim_${paid.paymentId}`); } catch {}
+    if (!claim) {
+      queueMicrotask(() => setState("signin"));
+      const t = window.setTimeout(() => window.location.assign(signin), 4000);
+      return () => window.clearTimeout(t);
+    }
+    let on = true;
+    (async () => {
+      setState("opening");
+      const res = await fetch("/api/guest-account", { method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ payment_id: paid.paymentId, claim }) }).then((x) => x.json()).catch(() => ({ error: "No internet connection." }));
+      if (!on) return;
+      if (res.exists) { try { localStorage.removeItem(`bt_claim_${paid.paymentId}`); } catch {} return setState("signin"); }
+      if (res.error || !res.password) { setError(res.error || "Couldn't set up the account."); return setState("signin"); }
+      const { error: e } = await createClient().auth.signInWithPassword({ phone: res.phone, password: res.password });
+      if (e) { setError("Couldn't sign you in automatically."); return setState("signin"); }
+      try { localStorage.removeItem(`bt_claim_${paid.paymentId}`); } catch {}
+      window.location.assign(`/onboarding?next=${encodeURIComponent("/confirm-number?next=/course")}`);
+    })();
+    return () => { on = false; };
+  }, [paid.paymentId, signin]);
+
   return (
     <div className="mt-5">
       <div className="flex items-center gap-3 rounded-xl bg-success-soft p-3">
@@ -207,10 +234,17 @@ function PaidVerify({ paid, help }) {
       <div className="mt-4 rounded-xl border border-border p-4 text-sm">
         <p>Your course is saved on this WhatsApp number:</p>
         <p className="mt-1 text-xl font-bold">+91 {paid.phone}</p>
-        <p className="mt-3 text-muted">To open the course, sign up or sign in with <b>this same number</b>. The course unlocks by itself.</p>
+        {state === "signin"
+          ? <p className="mt-3 text-muted">To open the course, sign in with <b>this same number</b>. The course unlocks by itself. No need to pay again.</p>
+          : <p className="mt-3 text-muted">Next: a few details about the student, and the course opens.</p>}
       </div>
-      <a href={signin} className="btn-primary mt-4 w-full !py-3 text-base">Sign up and open the course</a>
-      <p className="mt-2 flex items-center justify-center gap-1.5 text-xs text-muted"><Loader2 className="h-3 w-3 animate-spin" /> Taking you to sign up…</p>
+      {error && <p className="mt-3 text-sm text-danger">{error}</p>}
+      {state === "signin"
+        ? <>
+            <a href={signin} className="btn-primary mt-4 w-full !py-3 text-base">Sign in and open the course</a>
+            {!error && <p className="mt-2 flex items-center justify-center gap-1.5 text-xs text-muted"><Loader2 className="h-3 w-3 animate-spin" /> Taking you to sign in…</p>}
+          </>
+        : <p className="mt-4 flex items-center justify-center gap-2 text-sm text-muted"><Loader2 className="h-4 w-4 animate-spin" /> Setting up your account…</p>}
       <p className="mt-2 text-center text-xs text-muted">Wrong number? Message us with your payment ID and we&apos;ll move it.</p>
       {help && <a href={help} target="_blank" rel="noopener" className="btn-secondary mt-4 w-full"><MessageCircle className="h-4 w-4" /> Need help? WhatsApp us</a>}
     </div>
