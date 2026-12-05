@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AlertTriangle, ArrowRight, CalendarClock, ChartLine, CheckCircle2, Clapperboard, ClipboardCheck, Contact, Film, Flag, GraduationCap, KeyRound, ListChecks, ReceiptText, School, UserCheck, Users, Workflow } from "lucide-react";
+import { AlertTriangle, ArrowRight, CalendarClock, ChartLine, CheckCircle2, Clapperboard, ClipboardCheck, Contact, Film, Flag, GraduationCap, KeyRound, ListChecks, School, UserCheck, Users, Workflow } from "lucide-react";
 import Shell from "@/components/shell/Shell";
 import { Badge, Card, IconTile, StatCard } from "@/components/ui";
 import { iconFor } from "@/components/course";
@@ -15,8 +15,7 @@ const sections = [
   { href: "/admin/content", icon: Clapperboard, title: "Content", body: "Course, modules, lessons, videos and premiere dates" },
   { href: "/admin/quizzes", icon: ListChecks, title: "Quizzes", body: "One quiz per module: questions, pass mark, and each student's results" },
   { href: "/admin/assignments", icon: ClipboardCheck, title: "Assignments", body: "Set work per module and mark what students hand in" },
-  { href: "/admin/enrollments", icon: UserCheck, title: "Enrollments", body: "Website payments, manual enrollments and refunds" },
-  { href: "/admin/reconcile", icon: ReceiptText, title: "Reconciliation", body: "Check payments against access: who paid and who can watch" },
+  { href: "/admin/enrollments", icon: UserCheck, title: "Payments", body: "Who paid, how (UPI, card…), unlocks, refunds" },
   { href: "/admin/people", icon: School, title: "Schools and people", body: "Schools, join codes, classes, teachers and students" },
   { href: "/admin/access", icon: KeyRound, title: "School keys", body: "Make access keys for a school and upload a class list" },
   { href: "/admin/pipeline", icon: Contact, title: "Pipeline", body: "Leads to paid: who signed in, watched Module 0 and bought" },

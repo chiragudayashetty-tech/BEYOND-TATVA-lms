@@ -6,6 +6,7 @@ import { trackServer } from "@/lib/track";
 import { recordAttempt } from "@/lib/payment-attempts";
 import { readLimited } from "@/lib/body";
 import { recordGuestPurchase, tenDigits, validMobile } from "@/lib/guest-pay";
+import { savePayDetails } from "@/lib/pay-details";
 
 // POST /api/razorpay-webhook: Razorpay calls this on payment.captured / order.paid, even if the parent closed
 // the browser or lost signal after paying. Records the purchase for the student in the order notes.
@@ -64,6 +65,7 @@ export async function POST(request) {
       console.error("razorpay webhook: guest record_purchase failed", payment.id, error.message);
       return NextResponse.json({ error: "retry" }, { status: 500 });
     }
+    await savePayDetails(createAdminClient(), payment);
     if (payment.order_id) await recordAttempt({ orderId: payment.order_id, status: "paid", phone, via: "guest" });
     if (status === "claimed" || status === "pending") await trackServer("payment_completed", `guest:${payment.order_id || payment.id}`, { amount_inr: Number.isInteger(payment.amount) ? payment.amount / 100 : null, coupon: notes.coupon || null, via: "webhook_guest" });
     return NextResponse.json({ ok: true, status });
@@ -93,6 +95,7 @@ export async function POST(request) {
     console.error("razorpay webhook: record_purchase failed", payment.id, error.message);
     return NextResponse.json({ error: "retry" }, { status: 500 }); // Razorpay retries
   }
+  await savePayDetails(admin, payment);
   if (payment.order_id) await recordAttempt({ orderId: payment.order_id, status: "paid" });
   if (status === "claimed" || status === "pending") await trackServer("payment_completed", user.id, { amount_inr: Number.isInteger(payment.amount) ? payment.amount / 100 : null, coupon: notes.coupon || null, via: "webhook", $set: { paid: true } });
   return NextResponse.json({ ok: true, status });

@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { readJson } from "@/lib/body";
 import { COURSE_ID } from "@/lib/catalog";
+import { savePayDetails } from "@/lib/pay-details";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { captureState, fetchOrder, fetchPayment, paymentSignatureValid, razorpayKeys } from "@/lib/razorpay";
 import { claimToken, recordGuestPurchase, tenDigits, validMobile } from "@/lib/guest-pay";
 import { trackServer } from "@/lib/track";
@@ -28,9 +30,10 @@ export async function POST(request) {
   const phone = tenDigits(order.notes?.guest_phone);
   if (order.notes?.course !== COURSE_ID || !validMobile(phone)) return NextResponse.json({ error: "This isn't a course payment" }, { status: 400 });
   // Captured for this order? If not yet, the webhook (payment.captured) saves it on this number in a moment.
-  let capture = "pending";
+  let capture = "pending", payment = null;
   try {
     const p = await fetchPayment(keys, paymentId);
+    payment = p.ok ? p.data : null;
     capture = p.ok ? captureState(p.data, order) : "pending";
   } catch (e) {
     console.error("razorpay guest payment lookup failed", paymentId, e.message);
@@ -43,6 +46,7 @@ export async function POST(request) {
     console.error("guest record_purchase failed", paymentId, error.message);
     return NextResponse.json({ paid: true, delayed: true, error: "Payment received; saving it is delayed. Message us with your payment ID." }, { status: 500 });
   }
+  await savePayDetails(createAdminClient(), payment);
   await recordAttempt({ orderId, status: "paid", phone, via: "guest" });
   if (status === "claimed" || status === "pending") await trackServer("payment_completed", `guest:${orderId}`, { amount_inr: Number.isInteger(order.amount) ? order.amount / 100 : null, coupon: order.notes?.coupon || null, via: "guest" });
   // claim: lets this browser open the account and fill in the details straight away (see /api/guest-account).

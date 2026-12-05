@@ -233,6 +233,34 @@ export async function revokeEnrollment(reference) {
   return res.ok ? { ok: true, message: "Access removed." } : res;
 }
 
+// Delete an enrollment (test rows, mistakes) and the course access it gave. No money moves.
+export async function deleteEnrollment(id) {
+  if (typeof id !== "string" || !id) return { ok: false, error: "Nothing selected." };
+  const res = await rpc("admin_delete_purchase", { p_id: id }, "/admin/enrollments");
+  return res.ok ? { ok: true, message: res.data === "access_removed" ? "Deleted. Course access removed." : "Deleted." } : res;
+}
+
+// Older website payments: fetch where the money came from (UPI ID, method, payer phone…) from Razorpay.
+export async function fetchPayDetails() {
+  const supabase = await studioClient();
+  if (!supabase) return NOT_ADMIN;
+  const keys = razorpayKeys();
+  if (!keys) return { ok: false, error: "Razorpay keys are not set." };
+  const { data: rows, error } = await supabase.from("purchases").select("reference").like("reference", "pay\\_%").is("pay_details", null).limit(25);
+  if (error) return { ok: false, error: friendly(error.message) };
+  const { createAdminClient } = await import("@/lib/supabase/admin");
+  const { savePayDetails } = await import("@/lib/pay-details");
+  const admin = createAdminClient();
+  let done = 0;
+  for (const r of rows ?? []) {
+    const got = await fetchPayment(keys, r.reference).catch(() => null);
+    if (got?.ok) { await savePayDetails(admin, got.data); done++; }
+  }
+  revalidatePath("/admin/enrollments");
+  const left = (rows ?? []).length - done;
+  return { ok: true, message: rows?.length ? `Filled in ${done} payment${done === 1 ? "" : "s"}${left ? `, ${left} couldn't be fetched` : ""}.` : "Every website payment already has its details." };
+}
+
 export async function assignEnrollment(_, fd) {
   const purchase = str(fd, "purchase");
   const student = str(fd, "student");
@@ -647,6 +675,21 @@ export async function bulkMerge(items) {
   }
   revalidatePath("/admin/pipeline", "layout");
   return { ok: true, message: `${out.join(", ") || "Nothing to merge"}. Undo under Merged & siblings.` };
+}
+
+// Pipeline → Edit selected: change status / school / class / section / next step on many rows at once.
+// changes: only the keys set are changed (see admin_bulk_edit_leads). "won" is a sales label, no course access.
+export async function bulkEdit(items, changes) {
+  const list = (Array.isArray(items) ? items : []).map((i) => ({ lead: i?.lead ?? null, student: i?.student ?? null })).filter((i) => i.lead || i.student);
+  if (!list.length) return { ok: false, error: "Nothing selected." };
+  const keys = ["outcome", "status", "school_id", "school_name", "move_account", "grade", "section", "next_step", "next_date"];
+  const c = Object.fromEntries(Object.entries(changes ?? {}).filter(([k, v]) => keys.includes(k) && v !== undefined));
+  if (!Object.keys(c).filter((k) => k !== "move_account").length) return { ok: false, error: "Choose what to change." };
+  const res = await rpc("admin_bulk_edit_leads", { p_items: list, p_changes: c, p_course: COURSE_ID }, "/admin/pipeline");
+  if (!res.ok) return res;
+  const d = res.data ?? {};
+  return { ok: true, message: [`Updated ${d.leads} row${d.leads === 1 ? "" : "s"}.`, d.accounts && `${d.accounts} account${d.accounts === 1 ? "" : "s"} moved.`,
+    d.skipped && `${d.skipped} skipped (no phone).`].filter(Boolean).join(" ") };
 }
 
 // Different children on one parent number: mark that number as siblings (they stop counting as duplicates).
