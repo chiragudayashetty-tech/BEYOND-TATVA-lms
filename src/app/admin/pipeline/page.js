@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CopyCheck, Download, Filter, Trash2 } from "lucide-react";
+import { CopyCheck, Download, Filter, Merge, Trash2 } from "lucide-react";
 import Shell from "@/components/shell/Shell";
 import { Badge, Card, Empty, PageTitle } from "@/components/ui";
 import { COURSE_ID } from "@/lib/catalog";
@@ -11,6 +11,7 @@ import { fetchAll } from "@/lib/fetch-all";
 import { NotesButton } from "./CrmNotes";
 import { ClearLeadsButton, DeleteLeadButton, TestAccountButton } from "./LeadActions";
 import AddLeads from "./AddLeads";
+import BulkBar from "./BulkBar";
 import SendWhatsApp from "@/components/whatsapp/SendWhatsApp";
 import PersonLink from "../PersonLink";
 
@@ -44,20 +45,23 @@ export default async function PipelinePage({ searchParams }) {
   const view = viewParam === "schools" ? "schools" : "parents";
   const stage = STAGES.find((s) => String(s.id) === stageParam)?.id ?? null;
   // admin_pipeline_all = every row as one JSON value (no 1,000-row cut); notes are read in full too.
-  const { raw, error, notes, templates, waiting } = await adminPage(async (supabase) => {
-    const [{ data: raw, error }, { data: notes }, { data: templates }, { data: waiting }] = await Promise.all([
+  const { raw, error, notes, templates, waiting, merged } = await adminPage(async (supabase) => {
+    const [{ data: raw, error }, { data: notes }, { data: templates }, { data: waiting }, { data: merged }] = await Promise.all([
       supabase.rpc("admin_pipeline_all", { p_course: COURSE_ID, p_stall_hours: STALL_HOURS }),
       fetchAll((a, b) => supabase.from("crm_notes").select("*").order("created_at", { ascending: false }).order("id").range(a, b)),
       supabase.from("wa_templates").select("key, title, language, category, params, body, active").order("key"),
       supabase.from("purchases").select("phone, created_at").eq("status", "pending").eq("course_id", COURSE_ID),
+      // Accounts merged into another (Merged & siblings): hidden here, the main account stands for them.
+      supabase.from("profiles").select("id").not("duplicate_of", "is", null),
     ]);
-    return { raw, error, notes, templates, waiting };
+    return { raw, error, notes, templates, waiting, merged };
   });
   // Paid (e.g. on /pay) but not signed in yet: the payment waits on their phone and gives no access, so
   // admin_pipeline still says "Lead". Show them as Bought with a "Paid · not signed in yet" note to follow up.
   const ten = (p) => String(p || "").replace(/\D/g, "").slice(-10);
   const paidAt = new Map((waiting ?? []).map((w) => [ten(w.phone), w.created_at]));
-  const data = (raw ?? []).map((r) => {
+  const mergedIds = new Set((merged ?? []).map((m) => m.id));
+  const data = (raw ?? []).filter((r) => !mergedIds.has(r.student_id)).map((r) => {
     const at = r.stage < 5 && !r.student_id && paidAt.get(ten(r.phone));
     return at ? { ...r, stage: 5, outcome: "won", bought_at: at, paid_waiting: true } : r;
   });
@@ -105,6 +109,7 @@ export default async function PipelinePage({ searchParams }) {
         <a href={`/admin/pipeline/export?view=${view}${stage ? `&stage=${stage}` : ""}${filterQuery(f) ? `&${filterQuery(f)}` : ""}`} className="btn-secondary"><Download size={16} /> Export CSV</a>
         <Link href="/admin/pipeline/duplicates" className="btn-secondary"><CopyCheck size={16} /> Duplicates</Link>
         <Link href="/admin/pipeline/trash" className="btn-secondary"><Trash2 size={16} /> Trash</Link>
+        <Link href="/admin/pipeline/merged" className="btn-secondary"><Merge size={16} /> Merged &amp; siblings</Link>
         <ClearLeadsButton source={view === "schools" ? "schools" : null} label={view === "schools" ? "Clear school enquiries" : "Clear all leads"} />
       </PageTitle>
 
@@ -229,6 +234,10 @@ export default async function PipelinePage({ searchParams }) {
                     <ul className="divide-y divide-border">
                 {list.map((r) => (
                   <li key={r.student_id ?? r.lead_id} className="flex flex-wrap items-start gap-3 px-5 py-3 text-sm">
+                    <label className="-m-2 flex min-h-11 min-w-11 cursor-pointer items-start justify-center p-2">
+                      <input type="checkbox" className="bulk-sel mt-0.5 h-5 w-5" aria-label={`Select ${r.name}`}
+                        data-item={JSON.stringify({ lead: r.lead_id ?? null, student: r.student_id ?? null, phone: r.phone ?? null })} />
+                    </label>
                     <div className="min-w-0 flex-1">
                       <PersonLink studentId={r.student_id} leadId={r.lead_id} className="font-medium">{r.name}</PersonLink>
                       {r.is_test && <span className="ml-2"><Badge tone="warning">Test</Badge></span>}
@@ -268,6 +277,8 @@ export default async function PipelinePage({ searchParams }) {
         )}
       </Card>
       {rows.length > 500 && <p className="mt-2 text-xs text-muted">Showing the newest 500. Export CSV for everyone.</p>}
+      <BulkBar />
+      <div className="h-20" aria-hidden="true" />
     </Shell>
   );
 }
