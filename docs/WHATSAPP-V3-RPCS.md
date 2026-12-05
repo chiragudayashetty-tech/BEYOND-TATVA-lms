@@ -12,8 +12,8 @@ Codex: don't write SQL or touch `supabase/**`. If the UI needs something not lis
 | RPC | Args | Returns |
 |---|---|---|
 | `wa_v3_catalog` | none | `{events[], fields[], templates[], segments[], schools[], settings{}, timings[], frequencies[], purposes[], operators{type: op[]}}` |
-| `wa_v3_rules` | `p_archived` (bool, default false: hide archived) | array of rule rows (all `automation_rules` columns) plus `sent_7d`, `queued`, `last_sent` |
-| `wa_v3_preview` | `p_key` | `{count, people, by_role{student,parent}, sample[5 first names], excluded[{reason, count}]}` |
+| `wa_v3_rules` | `p_archived` (bool, default false: hide archived) | array of rule rows (all `automation_rules` columns) plus `sent_7d`, `queued`, `last_sent`, `sent_today`, `skipped_today` (India day, from the why-log; skipped includes cancelled) |
+| `wa_v3_preview` | `p_key` | `{count, people, by_role{student,parent}, sample[5 first names], excluded[{reason, count}], message}` — `message` is `null` when nobody matches, else `{name, role, lang, template_key, text, params, ready}`: the template filled in for the first match (`[missing]` marks an empty value; event values are not known yet) |
 | `wa_v3_sample` | `p_key`, `p_limit` (1–50, default 20) | `[{student_id, lead_id, name (first), phone ("+91 •••••1234"), role, lang, template_key}]` |
 | `wa_v3_decisions` | `p_rule`, `p_student`, `p_lead` (all optional), `p_limit` (≤500, default 100), `p_before` (id, for "load more") | `[{id, at, rule_key, rule, outcome, reason, phone (masked), student_id, lead_id, name, queue_id}]` newest first |
 
@@ -35,7 +35,7 @@ Codex: don't write SQL or touch `supabase/**`. If the UI needs something not lis
 | `admin_wa_v3_duplicate` | `p_key` | new key ("Copy of …", Off) |
 | `admin_wa_v3_archive` | `p_key`, `p_archive` (default true; false = restore, stays Off) | nothing. Archiving cancels its queued messages |
 | `wa_v3_test_send` | `p_key`, `p_student` or `p_lead` (optional: default first match) | queue id. Goes **only** to the saved test number, filled in for that person |
-| `admin_wa_v3_settings` | `p` `{marketing_cap, utility_cap, school_from "08:30", school_to, school_days [1..7, Mon=1], workshop_status, callback_status}` (any subset) | nothing |
+| `admin_wa_v3_settings` | `p` `{marketing_cap, utility_cap, weekly_cap (1–20), school_from "08:30", school_to, school_days [1..7, Mon=1], workshop_status, callback_status}` (any subset) | nothing |
 | `admin_wa_school` | `p_school`, `p` `{price_inr, offer_ends_at (ISO), school_from, school_to}` (any subset; `""` clears) | nothing |
 | `admin_wa_template_pair` | `p_key`, `p_group` (a–z 0–9 _, `""` = unpair), `p_parent_english_ok` (optional) | nothing |
 
