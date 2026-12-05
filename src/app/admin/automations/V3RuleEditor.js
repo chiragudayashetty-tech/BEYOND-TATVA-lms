@@ -227,8 +227,12 @@ export default function V3RuleEditor({ rule, catalog, onClose, onSaved }) {
         <p className="text-sm">{preview.count} recipient numbers ({preview.people} people) match{Object.entries(preview.by_role || {}).map(([role, count]) => ` · ${count} ${role}`).join("")}</p>
         {preview.sample?.length > 0 && <p className="text-sm text-muted">Example names: {preview.sample.join(", ")}</p>}
         {preview.excluded?.length > 0 && <div className="space-y-1 text-sm"><p className="font-medium">Not included</p>{preview.excluded.map((item) => <p key={item.reason} className="text-muted">{item.reason}: {item.count}</p>)}</div>}
+        {preview.message && <div className="space-y-2 rounded-xl border border-border p-3 text-sm">
+          <p className="font-medium">Example message for {preview.message.name}</p>
+          <p className="whitespace-pre-wrap break-words">{preview.message.text}</p>
+          {!preview.message.ready && <p role="alert" className="text-amber-700">Some message values are missing. Check the template and saved fields before sending.</p>}
+        </div>}
         {samples.length > 0 && <div className="space-y-2"><p className="text-sm font-medium">Sample recipient (number is masked)</p>{samples.slice(0, 3).map((sample, index) => <div key={`${sample.student_id || sample.lead_id}-${index}`} className="rounded-lg bg-surface-2 p-3 text-sm"><span className="font-medium">{sample.name}</span> · {sample.role} · {sample.lang === "kn" ? "Kannada" : "English"}<br /><span className="text-muted">{sample.phone} · {catalog.templates?.find((template) => template.key === sample.template_key)?.title || sample.template_key}</span></div>)}</div>}
-        <p className="text-xs text-muted">The RPC preview returns recipient and template details. It does not return the filled message text.</p>
         <button type="button" className="btn-secondary min-h-11" disabled={pending || !preview.count} onClick={testSend}>Send test to saved test number</button>
       </>}
     </section>}
