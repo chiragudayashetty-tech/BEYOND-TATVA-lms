@@ -57,6 +57,7 @@ export default function V3Rules({ rules, catalog, archived }) {
                 <span>{rule.sent_today ?? 0} sent today</span>
                 <span>{rule.skipped_today ?? 0} skipped today</span>
                 <span>{rule.queued ?? 0} waiting</span>
+                {(rule.test_queued > 0 || rule.test_sent_7d > 0) && <span className="text-warning">Test: {rule.test_queued ?? 0} waiting · {rule.test_sent_7d ?? 0} sent (7 days)</span>}
                 <span>Last sent: {rule.last_sent ? new Date(rule.last_sent).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" }) : "Never"}</span>
               </div>
               <div className="flex flex-wrap gap-2">

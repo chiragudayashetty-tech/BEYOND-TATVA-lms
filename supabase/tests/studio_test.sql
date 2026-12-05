@@ -2560,3 +2560,11 @@ select 'Z9953 no function runs an UPDATE or DELETE without a WHERE clause' t,
                    where m[1] !~* '\mwhere\M'))) as pass;
 select 'Z9954 a failing v3 tick is recorded, a good tick clears it' t,
   (select public.automation_custom_tick() >= 0) and (select last_tick_error is null from public.wa_settings) as pass;
+insert into public.message_queue (rule_key, template_key, dedupe, phone, status, test_send)
+select key, 'a1_kn', 'testvis-1', '+919845000099', 'queued', true from public.automation_rules where engine = 'v3' order by key limit 1;
+update public.message_queue set status = 'sent', sent_at = now() where dedupe = 'testvis-1';
+select 'Z9955 test sends show in the why-log (marked Test:) but not in the real counts' t,
+  (select count(*) = 2 from public.wa_decisions d join public.message_queue q on q.id = d.queue_id
+     where q.dedupe = 'testvis-1' and d.reason like 'Test:%')
+  and (select count(*) = 0 from public.wa_decisions d join public.message_queue q on q.id = d.queue_id
+     where q.dedupe = 'testvis-1' and d.reason not like 'Test:%') as pass;
