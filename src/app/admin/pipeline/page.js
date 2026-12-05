@@ -58,7 +58,7 @@ export default async function PipelinePage({ searchParams }) {
   const paidAt = new Map((waiting ?? []).map((w) => [ten(w.phone), w.created_at]));
   const data = (raw ?? []).map((r) => {
     const at = r.stage < 5 && !r.student_id && paidAt.get(ten(r.phone));
-    return at ? { ...r, stage: 5, bought_at: at, paid_waiting: true } : r;
+    return at ? { ...r, stage: 5, outcome: "won", bought_at: at, paid_waiting: true } : r;
   });
   const byPerson = new Map();
   // A note may carry a student id, a lead id or both; index it under each so it follows the person after sign-up.
@@ -77,14 +77,15 @@ export default async function PipelinePage({ searchParams }) {
   // School / class / section / status / source / siblings / due / search (src/lib/crm.js). Stage cards count after these.
   const filteredAll = applyFilters(everyone, f, today, isDue);
   const realFiltered = tab === "test" ? applyFilters(inView.filter((r) => !r.is_test), f, today, isDue) : filteredAll;
-  // Tabs: Open, Closed (lost / do not contact), Bought (has the course, stage 5), Test accounts.
+  // Tabs: Open, Closed (won, lost or do not contact), Bought (has the course, stage 5), Test accounts.
+  // A paid student is always closed (won): never Open, and listed in both Closed and Bought.
   const isBought = (r) => r.stage === 5;
-  const notBought = realFiltered.filter((r) => !isBought(r));
-  const openCount = notBought.filter((r) => !isClosed(r)).length, closedCount = notBought.length - openCount;
-  const boughtCount = realFiltered.length - notBought.length;
-  // Open / Closed tabs (closed = won, lost or do not contact). A status filter picks its own tab.
+  const closed = (r) => isBought(r) || isClosed(r);
+  const openCount = realFiltered.filter((r) => !closed(r)).length, closedCount = realFiltered.length - openCount;
+  const boughtCount = realFiltered.filter(isBought).length;
+  // A status filter picks its own tab.
   const all = tab === "test" ? filteredAll : tab === "bought" ? filteredAll.filter(isBought)
-    : (f.outcome ? filteredAll : filteredAll.filter((r) => isClosed(r) === (tab === "closed"))).filter((r) => !isBought(r));
+    : f.outcome ? filteredAll : filteredAll.filter((r) => closed(r) === (tab === "closed"));
   const rows = sortRows(all.filter((r) => (stage ? r.stage === stage : true) && (stalled ? r.stalled : true) && (followups ? isDue(r) : true)));
   const bySchool = f.group === "school" && !f.school ? groupBySchool(all) : null;
   const breakdown = f.school ? classSections(all) : null;
