@@ -2307,7 +2307,8 @@ select 'Z9535 daily rule runs once a day for its audience' t,
   (select count(*) from public.message_queue where rule_key = 'v3_daily' and phone = '+919811300002') = 1
   and (select last_occ from public.wa_rule_state where rule_key = 'v3_daily') = to_char(now() at time zone 'Asia/Kolkata', 'YYYYMMDD') as pass;
 select pg_temp.v3rule('v3_quiet', null, 'student', 'v3_en', '{"frequency":"recurring","timing":{"mode":"inactivity","what":"login","minutes":60}}');
-update public.activity_sessions set started_at = now() - interval '2 days' where user_id = 'a5000000-0000-0000-0000-000000000001';
+update auth.users set last_sign_in_at = now() - interval '2 days' where id = 'a5000000-0000-0000-0000-000000000001';
+update public.wa_events set occurred_at = now() - interval '2 days' where student_id = 'a5000000-0000-0000-0000-000000000001' and kind in ('login_first', 'login');
 select public.wa_v3_tick();
 select 'Z9536 no login for the set time: one message for that quiet spell' t,
   (select count(*) from public.message_queue where rule_key = 'v3_quiet' and student_id = 'a5000000-0000-0000-0000-000000000001') = 1 as pass;
@@ -2616,3 +2617,11 @@ update public.purchases set status = 'claimed', claimed_by = 'a7000000-0000-0000
 select 'Z9964 payment linked after saving: its payment event gets the student' t,
   (select e.student_id = 'a7000000-0000-0000-0000-000000000003' from public.wa_events e join public.purchases p on e.ref = p.id::text
    where p.reference = 'pay_Z9964' and e.kind = 'payment_success') as pass;
+
+-- Z9965: login conditions read the real sign-in time
+reset role;
+update auth.users set last_sign_in_at = now() - interval '3 days' where id = 'a7000000-0000-0000-0000-000000000003';
+select 'Z9965 days since last login comes from the sign-in record' t,
+  public.wa_login_at('a7000000-0000-0000-0000-000000000003', false) is not null
+  and position('activity_sessions' in pg_get_functiondef('public.wa_field_value'::regproc)) = 0
+  and position('activity_sessions' in pg_get_functiondef('public.wa_v3_tick'::regproc)) = 0 as pass;
