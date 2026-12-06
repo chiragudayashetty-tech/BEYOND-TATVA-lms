@@ -6,7 +6,7 @@
 import { trackServer } from "./track.js";
 
 export const AISENSY_URL = "https://backend.aisensy.com/campaign/t1/api/v2";
-const PER_RUN = 40;
+const PER_RUN = 100; // sender runs every 5 minutes → up to 1,200 messages an hour
 
 // Messages go out 9:00–20:59 IST only; anything queued at night waits for the morning run.
 export function inSendWindow(now = new Date()) {
