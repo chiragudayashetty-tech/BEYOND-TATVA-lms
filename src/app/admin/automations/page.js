@@ -141,7 +141,7 @@ export default async function WhatsAppPage({ searchParams }) {
       {tab === "broadcast" && (settings ? <Outreach tab={tab} segments={segments || []} settings={settings} schools={schools || []} messages={active} broadcasts={customRules.filter(r=>r.segment_id)} configured={Boolean(process.env.AISENSY_API_KEY)} /> : <Card title="Setup required">Apply the WhatsApp Studio database update to use this tab.</Card>)}
       {tab === "calendar" && (v3CatalogError || calendarError ? <Card title="WhatsApp calendar unavailable">Install the WhatsApp v3 calendar update and try again.</Card> : <V3Calendar entries={calendarEntries || []} schools={v3Catalog?.schools || []} />)}
       {tab === "templates" && <>
-        <Templates messages={messages ?? []} catalog={Array.isArray(fillerCatalog) ? fillerCatalog : []} catalogReady={!fillerError && Array.isArray(fillerCatalog)} v3Ready={!v3CatalogError} />
+        <Templates messages={messages ?? []} catalog={Array.isArray(fillerCatalog) ? fillerCatalog : []} catalogReady={!fillerError && Array.isArray(fillerCatalog)} v3Ready={!v3CatalogError} modules={modules ?? []} />
       </>}
       {tab === "settings" && (v3CatalogError ? <Card title="WhatsApp v3 setup required">Install the WhatsApp Studio v3 database update before changing these settings.</Card> : <V3Settings settings={v3Catalog?.settings} schools={v3Catalog?.schools || []} />)}
 

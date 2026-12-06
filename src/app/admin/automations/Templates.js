@@ -7,8 +7,9 @@ import { saveTemplate, deleteTemplate } from "./actions";
 import { MediaPicker } from "./AutomationControls";
 import TemplatePreview from "./TemplatePreview";
 import V3TemplatePairControls from "./V3TemplatePairControls";
+import { splitModule } from "@/lib/wa-blanks";
 
-export default function Templates({ messages, catalog, catalogReady, v3Ready }) {
+export default function Templates({ messages, catalog, catalogReady, v3Ready, modules = [] }) {
   const [editing, setEditing] = useState(null);
   const [deleteNote, setDeleteNote] = useState("");
   const [deleting, startDelete] = useTransition();
@@ -28,7 +29,7 @@ export default function Templates({ messages, catalog, catalogReady, v3Ready }) 
       <p className="text-sm text-muted">Create your own messages here. Approve the matching text and campaign in AiSensy before sending.</p>
       {!messages.length && <p className="mt-4 text-sm">No templates yet. Create your first message to get started.</p>}
     </Card>
-    {editing && <TemplateEditor key={version} initial={editing} catalog={catalog} catalogReady={catalogReady} close={() => setEditing(null)} />}
+    {editing && <TemplateEditor key={version} initial={editing} catalog={catalog} catalogReady={catalogReady} modules={modules} close={() => setEditing(null)} />}
     {messages.map(message => <Card key={message.key} title={message.title} action={<Badge>{message.active ? "Ready" : "Off"}</Badge>}>
       <p className="break-words text-sm text-muted">{message.campaign} · {message.language} · <Badge tone={message.category === "marketing" ? "warning" : "neutral"}>{message.category}</Badge></p>
       <TemplatePreview message={message} />
@@ -43,7 +44,7 @@ export default function Templates({ messages, catalog, catalogReady, v3Ready }) 
   </div>;
 }
 
-function TemplateEditor({ initial, catalog, catalogReady, close }) {
+function TemplateEditor({ initial, catalog, catalogReady, modules, close }) {
   const [draft, setDraft] = useState({ title: "", campaign: "", language: "en", category: "utility", body: "", header_type: "none", media_url: "", params: [], active: false, ...initial });
   const [notice, setNotice] = useState("");
   const [pending, start] = useTransition();
@@ -52,7 +53,14 @@ function TemplateEditor({ initial, catalog, catalogReady, close }) {
   const numbers = [...new Set(Array.from(draft.body.matchAll(/\{\{(\d+)\}\}/g), m => Number(m[1])))].sort((a,b) => a-b);
   const validNumbers = numbers.every((n,i) => n === i + 1) && numbers.length <= 10;
   const params = numbers.map(n => draft.params[n-1] ?? "");
-  const example = n => catalog.find(f => f.key === params[n-1])?.example || params[n-1] || `[Blank ${n}]`;
+  const example = n => catalog.find(f => f.key === splitModule(params[n-1])[0])?.example || params[n-1] || `[Blank ${n}]`;
+  const moduleFillers = catalog.filter(f => f.module);
+  const generalFillers = catalog.filter(f => !f.module);
+  // Which module each blank is about: "" = not a module filler, "current" = the module the message is about, "0".."5".
+  const [modes, setModes] = useState(() => Object.fromEntries((initial.params || []).map((p, i) => {
+    const [base, mod] = splitModule(p);
+    return [i + 1, mod ?? (moduleFillers.some(f => f.key === base) ? "current" : "")];
+  })));
   return <Card title={initial.key ? "Edit template" : "Create template"}>
     <form className="space-y-4" onSubmit={e => {
       e.preventDefault();
@@ -79,13 +87,30 @@ function TemplateEditor({ initial, catalog, catalogReady, close }) {
         {!catalogReady && <p className="text-sm text-muted">Automatic fillers are coming soon. Fixed text is available now. Existing mappings are kept when you edit.</p>}
         {numbers.map(n => {
           const value = draft.params[n-1] ?? "";
-          const known = catalog.some(f => f.key === value);
+          const mode = modes[n] ?? "";
+          const [base] = splitModule(value);
+          const list = mode ? moduleFillers : generalFillers;
+          const known = list.some(f => f.key === base);
           const update = v => set("params", Array.from({length: Math.max(...numbers)}, (_,i) => i === n-1 ? v : draft.params[i] ?? ""));
-          return <div key={n} className="space-y-2">
-            <label className="label">{`Blank {{${n}}}`}<select className="input" value={known ? value : "__fixed"} onChange={e => update(e.target.value === "__fixed" ? "" : e.target.value)}>
-              <option value="__fixed">Fixed text</option>{catalog.map(f => <option key={f.key} value={f.key}>{f.label}</option>)}
-            </select></label>
-            {!known && <label className="label">Text or existing mapping<input className="input" required maxLength={60} value={value} onChange={e => update(e.target.value)} /></label>}
+          const withModule = (key, m) => !key ? "" : m === "current" ? key : `${key}@${m}`;
+          return <div key={n} className="space-y-2 rounded-xl border border-border p-3">
+            <p className="font-medium">{`Blank {{${n}}}`}</p>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <label className="label">Module<select className="input" value={mode} onChange={e => {
+                const m = e.target.value;
+                setModes(x => ({...x, [n]: m}));
+                update(m && moduleFillers.some(f => f.key === base) ? withModule(base, m) : "");
+              }}>
+                <option value="">Not about a module</option>
+                <option value="current">Module the message is about</option>
+                {modules.map(m => <option key={m.position} value={String(m.position)}>{`Module ${m.position}: ${m.title}`}</option>)}
+              </select></label>
+              <label className="label">Filler<select className="input" value={known ? base : "__fixed"} onChange={e => update(e.target.value === "__fixed" ? "" : mode ? withModule(e.target.value, mode) : e.target.value)}>
+                {mode ? <option value="__fixed" disabled>Pick a filler</option> : <option value="__fixed">Fixed text</option>}
+                {list.map(f => <option key={f.key} value={f.key}>{f.label}</option>)}
+              </select></label>
+            </div>
+            {!known && !mode && <label className="label">Text or existing mapping<input className="input" required maxLength={60} value={value} onChange={e => update(e.target.value)} /></label>}
           </div>;
         })}
         <label className="label">Media type<select className="input" value={draft.header_type} onChange={e => { set("header_type", e.target.value); set("media_url", ""); }}><option value="none">None</option><option value="image">Image</option><option value="document">PDF</option><option value="video">Video</option></select></label>
