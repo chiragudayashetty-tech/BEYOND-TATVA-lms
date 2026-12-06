@@ -7,7 +7,7 @@ A complete guide for the Beyond Tatva team, with worked examples. Read Part A on
 - B. First-time setup (step by step, with examples)
 - C. Building rules: every field explained
 - D. Worked examples: 10 complete rules, field by field
-- E. The other tabs (Funnel, Calendar, Audiences, Broadcast, History, Settings)
+- E. The other tabs (Funnel, Calendar, Audiences, Broadcast, Messages, Settings)
 - F. Daily routine, safety checklist and troubleshooting
 
 ---
@@ -140,7 +140,7 @@ Save it. It now appears in every rule's **Saved audience** list. If a rule was a
 ### B7. Check the sender
 The Google Apps Script sender sends waiting messages through AiSensy every 5 minutes (up to 100 each time). To check it:
 1. Send a test from any rule.
-2. Within 1–2 minutes it should reach your phone, and **History** should show *Sent*.
+2. Within 1–2 minutes it should reach your phone, and **Messages** should show *Sent*.
 3. If it stays *Waiting*, open Apps Script → Triggers. There must be a time-driven trigger for `sendWhatsApp` that runs every 5 minutes. In the sheet, **Beyond Tatva sync → Check sync (fix timers)** sets it up.
 
 ---
@@ -387,8 +387,15 @@ A one-off message to an audience, for example an announcement or a festival gree
 
 The same caps, opt-outs and test switch apply.
 
-### E5. History and the decision log
-- **History:** every message with its status: *Sent*, *Waiting*, *Failed*, *Not sent* (skipped, with the reason), *Opted out*.
+### Student journey and rule limits
+
+Open **Student journey** to follow live rules from sign-up through later events. Each entry shows the wait, template category, recipient and audience. Tap the audience name to inspect it. Earlier sign-ups are excluded when the audience has a registration start date.
+
+**Rules → Sending limits** shows the daily, weekly and first-day allowances. Marketing templates consume the marketing allowance even for a service rule. WhatsApp may decline them with error 131049.
+
+### E5. Messages and the decision log
+- **Find a person** searches the queue by phone or name across queue history. Use **Older messages** after the first 100 matches. Open a match’s decision log for earlier skips. If they never entered the queue, check the rule’s decision log.
+- **Messages:** each queued message with its status: *Sent*, *Waiting*, *Failed*, *Not sent* (skipped, with the reason), *Opted out*.
 - **Decision log** (from a rule or a person): *why* each message went out or not. Example lines:
   - `queued` – Payment abandoned – step 1 – Diya – +91 •••••4521
   - `skipped` – Already paid
@@ -412,7 +419,7 @@ Create, edit, duplicate or delete templates, tick **Can be sent**, and pair lang
 - [ ] Switch rules to **On** one at a time, starting with service messages (welcome), then conversion
 
 ### F2. Every day (5 minutes)
-1. **History:** any *Failed*? Open one to see the reason. *Waiting* piling up means the sender is down.
+1. Check **Sending status** for engine or sender issues, test mode and today’s queue counts. Open **Messages → Waiting** for the next attempt in India time and the recorded delay reason. Daily limits and school hours can move that time.
 2. **Rules:** check *sent today* and *skipped today*. A sudden jump in skipped needs looking at.
 3. **Funnel:** once a week, look for the biggest drop and improve the message at that stage.
 

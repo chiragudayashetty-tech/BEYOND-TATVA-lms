@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Badge, Card, Empty } from "@/components/ui";
 import { createClient } from "@/lib/supabase/client";
+import { RuleContext, SendingLimits, WaitingTime } from "./RuleContext";
 import V3DecisionLog from "./V3DecisionLog";
 import V3RuleEditor from "./V3RuleEditor";
 
@@ -15,7 +16,7 @@ function eventName(rule, events) {
   return events.find((event) => event.kind === rule.event_kind)?.label || rule.event_kind.replaceAll("_", " ");
 }
 
-export default function V3Rules({ rules, catalog, archived }) {
+export default function V3Rules({ rules, catalog, archived, segments, settings }) {
   const [notice, setNotice] = useState("");
   const [editing, setEditing] = useState(null);
   const [pending, startTransition] = useTransition();
@@ -37,8 +38,9 @@ export default function V3Rules({ rules, catalog, archived }) {
   }
 
   return <div className="space-y-4">
+    <SendingLimits settings={settings} />
     <Card title="Automation rules" action={!archived && <button type="button" className="btn-primary min-h-11" onClick={() => setEditing({})}>New rule</button>}>
-      <p className="mb-4 text-sm text-muted">New rules start Off. Test mode sends only to the saved test number. Each message is checked again before sending; daily limits and school hours can delay it.</p>
+      <p className="mb-4 text-sm text-muted">Save a new rule while it is Off. Check Preview for matching people and exclusions, then send a test to your saved number. Test mode sends only to the saved test number. Each message is checked again before sending; daily limits and school hours can delay it.</p>
       <div className="mb-4 flex flex-wrap gap-2" aria-label="Rule list filter">
         <Link className={`${!archived ? "btn-primary" : "btn-secondary"} min-h-11`} href="/admin/automations?tab=auto">Active rules</Link>
         <Link className={`${archived ? "btn-primary" : "btn-secondary"} min-h-11`} href="/admin/automations?tab=auto&archived=1">Archived</Link>
@@ -52,11 +54,13 @@ export default function V3Rules({ rules, catalog, archived }) {
                 <span className="font-semibold">{rule.title}</span><Badge tone={tone}>{label}</Badge>
                 <span className="text-sm text-muted">{eventName(rule, events)}</span>
               </div>
+              {rule.waitingMessage && <WaitingTime message={rule.waitingMessage} />}
+              <RuleContext rule={rule} catalog={catalog} segments={segments} />
               <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">
                 <span>{rule.sent_7d ?? 0} sent · last 7 days</span>
                 <span>{rule.sent_today ?? 0} sent today</span>
                 <span>{rule.skipped_today ?? 0} skipped today</span>
-                <span>{rule.queued ?? 0} waiting</span>
+                <Link className="inline-flex min-h-11 items-center text-primary underline" href={`/admin/automations?tab=messages&status=waiting&rule=${encodeURIComponent(rule.key)}`}>{rule.queued ?? 0} waiting · See times and reasons</Link>
                 {(rule.test_queued > 0 || rule.test_sent_7d > 0) && <span className="text-warning">Test: {rule.test_queued ?? 0} waiting · {rule.test_sent_7d ?? 0} sent (7 days)</span>}
                 <span>Last sent: {rule.last_sent ? new Date(rule.last_sent).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" }) : "Never"}</span>
               </div>
@@ -75,7 +79,7 @@ export default function V3Rules({ rules, catalog, archived }) {
         </ul>}
       <p role="status" className="mt-3 text-sm">{notice}</p>
     </Card>
-    {editing && <V3RuleEditor key={editing.key || "new-rule"} rule={editing.key ? editing : null} catalog={catalog} onClose={() => setEditing(null)} onSaved={() => router.refresh()} />}
+    {editing && <V3RuleEditor key={editing.key || "new-rule"} rule={editing.key ? editing : null} catalog={catalog} segments={segments} onClose={() => setEditing(null)} onSaved={() => router.refresh()} />}
     <p className="text-xs text-muted">Skipped today includes cancelled messages.</p>
   </div>;
 }
