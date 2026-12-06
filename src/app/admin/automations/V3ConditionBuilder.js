@@ -50,9 +50,9 @@ function Group({ node, path, depth, onChange, catalog, operators, title }) {
     })}
     {children.length === 0 && <p className="text-sm text-muted">No conditions. An empty group does not filter people.</p>}
     <div className="flex flex-wrap gap-2">
-      <button type="button" className="btn-secondary min-h-10" onClick={() => update({ [groupKey]: [...children, { ...DEFAULT_LEAF }] })}>Add condition</button>
-      {depth < 2 && <button type="button" className="btn-secondary min-h-10" onClick={() => update({ [groupKey]: [...children, { all: [] }] })}>Add nested group</button>}
-      {depth > 0 && <button type="button" className="btn-secondary min-h-10" onClick={() => onChange(removeAt(catalog.tree, path))}>Remove group</button>}
+      <button type="button" className="btn-secondary min-h-11" onClick={() => update({ [groupKey]: [...children, { ...DEFAULT_LEAF }] })}>Add condition</button>
+      {depth < 2 && <button type="button" className="btn-secondary min-h-11" onClick={() => update({ [groupKey]: [...children, { all: [] }] })}>Add nested group</button>}
+      {depth > 0 && <button type="button" className="btn-secondary min-h-11" onClick={() => onChange(removeAt(catalog.tree, path))}>Remove group</button>}
     </div>
   </fieldset>;
 }
@@ -89,7 +89,7 @@ function Leaf({ node = DEFAULT_LEAF, path, onChange, catalog, operators }) {
         : options.length ? <label className="label">Value<select className="input" value={node.value ?? ""} onChange={(event) => setValue(event.target.value)}><option value="">Choose</option>{options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
           : <label className="label">Value<input className="input" type={field.type === "number" ? "number" : "text"} value={node.value ?? ""} onChange={(event) => setValue(field.type === "number" ? event.target.value === "" ? "" : Number(event.target.value) : event.target.value)} /></label>}
     </div>}
-    <button type="button" className="text-sm text-danger underline" onClick={() => onChange(removeAt(catalog.tree, path))}>Remove condition</button>
+    <button type="button" className="min-h-11 text-sm text-danger underline" onClick={() => onChange(removeAt(catalog.tree, path))}>Remove condition</button>
   </div>;
 }
 

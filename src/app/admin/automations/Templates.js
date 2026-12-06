@@ -30,7 +30,7 @@ export default function Templates({ messages, catalog, catalogReady, v3Ready }) 
     </Card>
     {editing && <TemplateEditor key={version} initial={editing} catalog={catalog} catalogReady={catalogReady} close={() => setEditing(null)} />}
     {messages.map(message => <Card key={message.key} title={message.title} action={<Badge>{message.active ? "Ready" : "Off"}</Badge>}>
-      <p className="break-words text-sm text-muted">{message.campaign} · {message.language} · {message.category}</p>
+      <p className="break-words text-sm text-muted">{message.campaign} · {message.language} · <Badge tone={message.category === "marketing" ? "warning" : "neutral"}>{message.category}</Badge></p>
       <TemplatePreview message={message} />
       {v3Ready ? <V3TemplatePairControls template={message} /> : <p className="mt-3 text-sm text-muted">Pairing language versions needs the WhatsApp v3 database update.</p>}
       <div className="mt-3 flex flex-wrap gap-2">

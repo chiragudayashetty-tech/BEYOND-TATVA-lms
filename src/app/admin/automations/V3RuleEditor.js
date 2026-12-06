@@ -4,6 +4,7 @@ import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { Badge, Card } from "@/components/ui";
+import { RuleContext } from "./RuleContext";
 import V3ConditionBuilder from "./V3ConditionBuilder";
 
 const WEEKDAYS = [[1, "Mon"], [2, "Tue"], [3, "Wed"], [4, "Thu"], [5, "Fri"], [6, "Sat"], [7, "Sun"]];
@@ -79,7 +80,7 @@ function timingName(timing) {
   return (timing?.mode || "daily").replaceAll("_", " ");
 }
 
-export default function V3RuleEditor({ rule, catalog, onClose, onSaved }) {
+export default function V3RuleEditor({ rule, catalog, segments, onClose, onSaved }) {
   const [draft, setDraft] = useState(() => initialDraft(rule, catalog));
   const [notice, setNotice] = useState("");
   const [preview, setPreview] = useState(null);
@@ -180,7 +181,7 @@ export default function V3RuleEditor({ rule, catalog, onClose, onSaved }) {
     <form className="space-y-5" onSubmit={submit}>
       <section className="space-y-3">
         <h3 className="font-semibold">Name</h3>
-        <label className="label">Rule name<input className="input" required minLength={1} maxLength={80} value={draft.title} onChange={(event) => set("title", event.target.value)} /></label>
+        <label className="label">Rule name<input autoFocus className="input" required minLength={1} maxLength={80} value={draft.title} onChange={(event) => set("title", event.target.value)} /></label>
         <label className="label">Notes (optional)<textarea className="input min-h-20" maxLength={500} value={draft.description} onChange={(event) => set("description", event.target.value)} /></label>
       </section>
 
@@ -219,6 +220,7 @@ export default function V3RuleEditor({ rule, catalog, onClose, onSaved }) {
       <section className="space-y-3">
         <h3 className="font-semibold">Message</h3>
         <label className="label">Template group<select className="input" required value={draft.template_key} onChange={(event) => set("template_key", event.target.value)}><option value="">Choose a template group</option>{groupedTemplates.map((group) => <option key={group.id} value={group.key}>{group.label}</option>)}</select></label>
+        {draft.template_key && <RuleContext rule={draft} catalog={catalog} segments={segments} />}
         {(() => {
           const chosen = groupedTemplates.find((group) => group.key === draft.template_key);
           if (groupedTemplates.length === 0) return <p role="alert" className="text-sm text-amber-700">No templates yet. Open <Link className="underline" href="/admin/automations?tab=templates">Templates</Link> and click <b>Create template</b>.</p>;
