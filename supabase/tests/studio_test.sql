@@ -2596,3 +2596,15 @@ insert into public.chapters (id, course_id, title, blurb, position, release_at, 
 values ('a7c00000-0000-0000-0000-000000000009', 'ai-for-students', 'Wk first', null, 1, now() - interval '1 hour', false);
 -- (The failure only shows on PostgreSQL 17, as on live; local tests run 16. Verified on live before applying.)
 select 'Z9961 first module opening: course-journey tick still runs' t, public.automation_tick() >= 0 as pass;
+-- Payment fillers: in the picker, and filled from the latest payment attempt when nothing is paid yet.
+reset role;
+insert into public.payment_attempts (order_id, student_id, phone, amount_paise, status)
+values ('order_Z9963dddd', 'a7000000-0000-0000-0000-000000000003', '+919845066603', 49900, 'failed');
+set role authenticated;
+select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+select 'Z9962 template picker offers payment amount and payment id' t,
+  (select count(*) = 2 from jsonb_array_elements(public.wa_filler_catalog()) f where f ->> 'key' in ('field:amount', 'field:receipt')) as pass;
+reset role;
+select 'Z9963 unpaid: amount and payment id come from the latest payment attempt' t,
+  public.wa_student_field_base('amount', 'a7000000-0000-0000-0000-000000000003', null) = '499'
+  and public.wa_student_field_base('receipt', 'a7000000-0000-0000-0000-000000000003', null) = 'order_Z9963dddd' as pass;
