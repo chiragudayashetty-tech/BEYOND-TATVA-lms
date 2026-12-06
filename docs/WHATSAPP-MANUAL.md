@@ -138,10 +138,10 @@ Kannada (`bt_welcome_kn`):
 Save it. It now appears in every rule's **Saved audience** list. If a rule was already open, close and reopen it.
 
 ### B7. Check the sender
-The Google Apps Script sender sends waiting messages through AiSensy every minute. To check it:
+The Google Apps Script sender sends waiting messages through AiSensy every 5 minutes (up to 100 each time). To check it:
 1. Send a test from any rule.
 2. Within 1–2 minutes it should reach your phone, and **History** should show *Sent*.
-3. If it stays *Waiting*, open Apps Script → Triggers. There must be a time-driven trigger that runs every minute.
+3. If it stays *Waiting*, open Apps Script → Triggers. There must be a time-driven trigger for `sendWhatsApp` that runs every 5 minutes. In the sheet, **Beyond Tatva sync → Check sync (fix timers)** sets it up.
 
 ---
 

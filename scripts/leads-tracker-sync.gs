@@ -248,7 +248,7 @@ function pull() {
   });
 }
 
-// Every minute: the WhatsApp sender (login/enrol messages go out ~1 minute after the event).
+// Every 5 minutes: the WhatsApp sender (login/enrol messages go out within ~5 minutes of the event).
 function sendWhatsApp() {
   locked_(function () { automations_(); });
 }
@@ -408,7 +408,15 @@ function timers_(reset) {
   var has = function (fn) { return ts.some(function (t) { return t.getHandlerFunction() === fn; }); };
   var made = [];
   if (!has('pull')) { ScriptApp.newTrigger('pull').timeBased().everyMinutes(5).create(); made.push('5-minute refresh'); }
-  if (!has('sendWhatsApp')) { ScriptApp.newTrigger('sendWhatsApp').timeBased().everyMinutes(1).create(); made.push('1-minute WhatsApp sender'); }
+  // The sender used to run every minute. Google can't tell us a trigger's interval, so a saved marker says which
+  // one we made; an old 1-minute trigger is replaced (it used up Google's daily trigger-runtime quota).
+  var props = PropertiesService.getScriptProperties();
+  if (props.getProperty('senderEvery') !== '5') {
+    ts.forEach(function (t) { if (t.getHandlerFunction() === 'sendWhatsApp') ScriptApp.deleteTrigger(t); });
+    ts = ts.filter(function (t) { return t.getHandlerFunction() !== 'sendWhatsApp'; });
+    props.setProperty('senderEvery', '5');
+  }
+  if (!has('sendWhatsApp')) { ScriptApp.newTrigger('sendWhatsApp').timeBased().everyMinutes(5).create(); made.push('5-minute WhatsApp sender'); }
   if (!has('onEditSync')) { ScriptApp.newTrigger('onEditSync').forSpreadsheet(SpreadsheetApp.getActive()).onEdit().create(); made.push('on-edit push'); }
   return made;
 }
