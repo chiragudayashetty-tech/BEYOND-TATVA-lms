@@ -436,3 +436,20 @@ Create, edit, duplicate or delete templates, tick **Can be sent**, and pair lang
 - **Marketing messages:** at most 1 a day. More than that hurts the WhatsApp quality rating and gets you blocked.
 - **Name your rules by stage and step** so the Funnel reads like a story.
 - **Review weekly.** In the decision log, look at which messages led to a payment within 48 h. Keep those, rewrite the rest.
+
+## G. Safety and health checks (added 2026-12-06)
+
+- **Red banner "Test mode is OFF"** on the WhatsApp page: rules and broadcasts are going to real families.
+- **"Needs attention" box** on the WhatsApp page lists problems found right now. The same list goes to Sentry once an hour:
+  - the engine failed (with the error);
+  - test mode is on but no test number is saved;
+  - a rule's template can't be sent (tick **Can be sent** in Templates);
+  - a rule had matching events in the last day but did nothing (check its audience and conditions);
+  - a new rule reached the safety limit;
+  - more than 1 in 10 messages failed in the last day;
+  - messages have waited over 2 hours during sending hours (is the sender running?).
+- **New rule safety limit** (Settings tab, default 20): for its first 24 hours after you switch it On, a rule sends to at
+  most this many people. Then it sends normally. If you expect more on day one, raise it before switching the rule On.
+  0 turns the limit off. Rules that run once a day simply miss the people over the limit on that first day.
+- **Two timers start the sender** every 5 minutes: the Google Sheet (Apps Script) and Supabase itself. If one stops, the
+  other keeps going; they never send the same message twice.

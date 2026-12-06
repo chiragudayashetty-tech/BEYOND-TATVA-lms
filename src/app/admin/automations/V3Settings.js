@@ -23,6 +23,7 @@ function SettingsForm({ settings }) {
     marketing_cap: settings?.marketing_cap ?? 1,
     utility_cap: settings?.utility_cap ?? 2,
     weekly_cap: settings?.weekly_cap ?? 7,
+    new_rule_cap: settings?.new_rule_cap ?? 20,
     school_from: String(settings?.school_from || "08:30").slice(0, 5),
     school_to: String(settings?.school_to || "15:30").slice(0, 5),
     school_days: (settings?.school_days || [1, 2, 3, 4, 5, 6]).map(Number),
@@ -42,7 +43,7 @@ function SettingsForm({ settings }) {
     start(async () => {
       setNotice("");
       const { error } = await createClient().rpc("admin_wa_v3_settings", { p: {
-        marketing_cap: Number(draft.marketing_cap), utility_cap: Number(draft.utility_cap), weekly_cap: Number(draft.weekly_cap),
+        marketing_cap: Number(draft.marketing_cap), utility_cap: Number(draft.utility_cap), weekly_cap: Number(draft.weekly_cap), new_rule_cap: Number(draft.new_rule_cap),
         school_from: draft.school_from, school_to: draft.school_to, school_days: draft.school_days,
         workshop_status: draft.workshop_status, callback_status: draft.callback_status,
       } });
@@ -58,6 +59,8 @@ function SettingsForm({ settings }) {
         <label className="label">Marketing messages per number each day<input className="input" type="number" min="0" max="10" required value={draft.marketing_cap} onChange={(event) => set("marketing_cap", event.target.value)} /></label>
         <label className="label">Utility messages per number each day<input className="input" type="number" min="0" max="10" required value={draft.utility_cap} onChange={(event) => set("utility_cap", event.target.value)} /></label>
         <label className="label">Weekly limit per number<input className="input" type="number" min="1" max="20" required value={draft.weekly_cap} onChange={(event) => set("weekly_cap", event.target.value)} /></label>
+        <label className="label">New rule safety limit<input className="input" type="number" min="0" max="10000" required value={draft.new_rule_cap} onChange={(event) => set("new_rule_cap", event.target.value)} />
+          <span className="mt-1 block text-xs font-normal text-muted">A rule switched on in the last 24 hours sends to at most this many people. 0 turns it off.</span></label>
         <label className="label">School hours start (India time)<input className="input" type="time" required value={draft.school_from} onChange={(event) => set("school_from", event.target.value)} /></label>
         <label className="label">School hours end (India time)<input className="input" type="time" required value={draft.school_to} onChange={(event) => set("school_to", event.target.value)} /></label>
       </div>

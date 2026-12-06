@@ -26,6 +26,9 @@ export async function POST(request) {
   }
   // A database step that failed without stopping the run (e.g. the v3 engine) still becomes a Sentry issue.
   for (const message of result?.errors ?? []) Sentry.captureMessage(`WhatsApp automation step failed: ${message}`, "error");
+  // Hourly health check (rules doing nothing, unsendable templates, failures, stuck queue) → one Sentry issue each.
+  const { data: health } = await db.rpc("wa_health_due");
+  for (const issue of Array.isArray(health) ? health : []) Sentry.captureMessage(`WhatsApp health: ${issue.text}`, issue.level === "error" ? "error" : "warning");
   const since = Date.parse(new URL(request.url).searchParams.get("since") ?? "");
   const from = Number.isFinite(since) ? new Date(Math.max(since, Date.now() - 7 * 86400_000)) : new Date(Date.now() - 86400_000);
   const { data: log } = await db.rpc("automation_log", { p_since: from.toISOString() });
