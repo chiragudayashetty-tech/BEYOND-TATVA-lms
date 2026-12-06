@@ -63,6 +63,7 @@ export default async function WhatsAppPage({ searchParams }) {
   const v3Rules = (allV3Rules || []).filter((rule) => showArchivedV3 ? Boolean(rule.archived_at) : !rule.archived_at);
   const { data: calendarEntries, error: calendarError } = tab === "calendar" ? await supabase.rpc("wa_calendar_list") : { data: [], error: null };
   const funnel = tab === "funnel" ? await supabase.rpc("wa_v3_funnel") : null;
+  const { data: health } = await supabase.rpc("wa_health");
   const active = (messages ?? []).filter((m) => m.active);
 
   return (
@@ -72,6 +73,12 @@ export default async function WhatsAppPage({ searchParams }) {
       </PageTitle>
 
       {notReady && <p role="alert" className="mb-4 rounded-xl bg-warning-soft p-3 text-sm text-warning">WhatsApp setup could not be loaded. The Studio database update must be installed before these controls can be used.</p>}
+
+      {settings && !settings.test_mode && <p role="status" className="mb-4 rounded-xl bg-danger-soft p-3 text-sm font-semibold text-danger">Test mode is OFF: rules and broadcasts send to real students and parents.</p>}
+      {(health || []).length > 0 && <div role="alert" className="mb-4 rounded-xl bg-warning-soft p-3 text-sm text-warning">
+        <p className="font-semibold">Needs attention</p>
+        <ul className="mt-1 list-disc pl-5">{health.map((issue, i) => <li key={i}>{issue.text}</li>)}</ul>
+      </div>}
 
       <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
         <StatCard label="Sent (7 days)" value={count("sent")} icon={CheckCircle2} tone="success" />

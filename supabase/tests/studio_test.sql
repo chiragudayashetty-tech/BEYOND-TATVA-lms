@@ -2117,6 +2117,7 @@ insert into public.wa_templates (key, title, campaign, language, category, body,
   ('v3_solo', 'v3 solo', 'v3_solo', 'en', 'marketing', 'Hi {{1}}', array['{student_first}'], null, true),
   ('v3_u_en', 'v3 u en', 'v3_u_en', 'en', 'utility', 'Update {{1}}', array['{student_first}'], 'v3u', true),
   ('v3_u_kn', 'v3 u kn', 'v3_u_kn', 'kn', 'utility', 'Update {{1}}', array['{student_first}'], 'v3u', true);
+update public.wa_settings set new_rule_cap = 0 where true;   -- engine tests: no new-rule safety limit (tested in Z9956)
 create function pg_temp.v3rule(k text, kind text, rcp text, tpl text, extra jsonb default '{}') returns text language plpgsql as $$
 begin
   update public.automation_rules set mode = 'off' where engine = 'v3' and mode <> 'off';   -- one rule at a time
@@ -2568,3 +2569,24 @@ select 'Z9955 test sends show in the why-log (marked Test:) but not in the real 
      where q.dedupe = 'testvis-1' and d.reason like 'Test:%')
   and (select count(*) = 0 from public.wa_decisions d join public.message_queue q on q.id = d.queue_id
      where q.dedupe = 'testvis-1' and d.reason not like 'Test:%') as pass;
+-- Hardening: new-rule safety limit, health check, cron ping.
+create temp table _tm as select test_mode from public.wa_settings;
+update public.wa_settings set new_rule_cap = 1, test_mode = false where true;
+select pg_temp.v3rule('v3_safecap', 'quiz_failed', 'student', 'v3_en');
+insert into public.message_queue (rule_key, template_key, dedupe, phone, status) values ('v3_safecap', 'v3_en', 'safecap-1', '+919845000201', 'queued');
+select 'Z9956 a rule switched on today stops at the new-rule safety limit' t,
+  public.wa_rule_block(r, null, null, null, '+919845000202') like 'New rule safety limit%' from public.automation_rules r where key = 'v3_safecap';
+update public.wa_settings set new_rule_cap = 0, test_mode = (select test_mode from _tm) where true;
+select 'Z9957 limit 0 turns the safety limit off' t,
+  public.wa_rule_block(r, null, null, null, '+919845000202') is distinct from 'New rule safety limit reached (0 in its first day)' from public.automation_rules r where key = 'v3_safecap';
+update public.wa_templates set active = false where key in ('v3_en', 'v3_kn');
+select 'Z9958 health check flags a rule whose template cannot be sent' t,
+  exists (select 1 from jsonb_array_elements(public.wa_health_list()) i where i ->> 'rule' = 'v3_safecap' and i ->> 'level' = 'error');
+update public.wa_templates set active = true where key in ('v3_en', 'v3_kn');
+select 'Z9959 health is hourly for the sender and the cron ping never errors' t,
+  jsonb_typeof(public.wa_health_due()) = 'array' and public.wa_health_due() = '[]'::jsonb
+  and (select true from (select public.wa_cron_ping()) x);
+update public.wa_settings set new_rule_cap = 1 where true;
+select 'Z9960 health check reports a new rule that reached the safety limit' t,
+  exists (select 1 from jsonb_array_elements(public.wa_health_list()) i where i ->> 'rule' = 'v3_safecap' and i ->> 'text' like '%safety limit%') as pass;
+update public.wa_settings set new_rule_cap = 0 where true;
