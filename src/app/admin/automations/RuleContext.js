@@ -1,6 +1,10 @@
 import Link from "next/link";
 import { Badge, Card } from "@/components/ui";
 
+function dateLabel(value) {
+  return new Date(value).toLocaleDateString("en-GB", {day:"numeric", month:"short", year:"numeric", timeZone:"Asia/Kolkata"});
+}
+
 export function WaitingTime({ message }) {
   const due = message.next_try || message.due_at;
   const time = due && new Date(due).toLocaleString("en-IN", {
@@ -24,11 +28,11 @@ export function RuleContext({ rule, catalog, segments }) {
   const details = [
     audience?.school && (catalog.schools?.find((s) => s.id === audience.school)?.name || "Selected school"),
     audience?.grade && `Grade ${audience.grade}`,
-    audience?.stage && ({ enrolled: "Has course access", not_enrolled: "No course access" }[audience.stage] || audience.stage),
+    audience?.stage && audience.stage !== "any" && ({ enrolled: "Has course access", not_enrolled: "No course access" }[audience.stage] || audience.stage),
     audience?.m0 && `Module 0: ${audience.m0}`,
     ...Object.entries(filters).map(([key, value]) => {
-      if (key === "after") return `Registered on or after ${value} (earlier students are excluded)`;
-      if (key === "before") return `Registered on or before ${value}`;
+      if (key === "after") return `Registered on or after ${dateLabel(value)}`;
+      if (key === "before") return `Registered on or before ${dateLabel(value)}`;
       if (key === "enrolled") return value === "yes" ? "Has course access" : "No course access";
       const field = catalog.filterFields?.find(item => item.key === key);
       const values = (Array.isArray(value) ? value : [value]).map(v =>
@@ -37,10 +41,10 @@ export function RuleContext({ rule, catalog, segments }) {
     }),
   ].filter(Boolean);
   return <div className="space-y-1 text-sm">
-    <div className="flex flex-wrap items-center gap-2"><span>{template?.title || rule.template_key}</span>{mixed ? versions.map(item => <Badge key={item.key} tone={item.category === "marketing" ? "warning" : "neutral"}>{item.language} · {item.category}</Badge>) : <Badge tone={template?.category === "marketing" ? "warning" : "neutral"}>{template?.category || "Category unavailable"}</Badge>}</div>
+    <div className="flex flex-wrap items-center gap-2"><span>{template?.title?.trim() || "Template unavailable"}</span>{mixed ? versions.map(item => <Badge key={item.key} tone={item.category === "marketing" ? "warning" : "neutral"}>{item.language} · {item.category}</Badge>) : <Badge tone={template?.category === "marketing" ? "warning" : "neutral"}>{template?.category || "Category unavailable"}</Badge>}</div>
     {rule.purpose === "service" && versions.some(item => item.category === "marketing") && <p className="text-warning">This service message uses the daily marketing allowance. WhatsApp can block it with error 131049.</p>}
-    <p>Audience · {audience ? <Link className="inline-flex min-h-11 items-center text-primary underline" href={`/admin/automations?tab=audiences#audience-${audience.id}`}>{audience.name}</Link> : rule.segment_id ? "Audience unavailable" : "Everyone who matches the rule"} · {rule.recipient}</p>
-    {details.length > 0 && <p className="text-muted">{details.join(" · ")}</p>}
+    <p>Audience · {audience ? <Link className="inline-flex min-h-11 items-center text-primary underline" href={`/admin/automations?tab=audiences#audience-${audience.id}`}>{audience.name}</Link> : rule.segment_id ? "Audience unavailable" : "Everyone who matches the rule"} · {({student:"Student", parent:"Parent", both:"Student and parent"})[rule.recipient] || "Recipient"}</p>
+    {details.length > 0 && <ul className="flex flex-wrap gap-2">{details.map((text,i) => <li key={i} className="rounded-lg bg-surface-2 px-2 py-1 text-muted">{text}</li>)}</ul>}
   </div>;
 }
 

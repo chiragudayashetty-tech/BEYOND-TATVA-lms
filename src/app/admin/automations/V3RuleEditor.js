@@ -262,7 +262,7 @@ export default function V3RuleEditor({ rule, catalog, segments, onClose, onSaved
           <p className="whitespace-pre-wrap break-words">{preview.message.text}</p>
           {!preview.message.ready && <p role="alert" className="text-amber-700">Some message values are missing. Check the template and saved fields before sending.</p>}
         </div>}
-        {samples.length > 0 && <div className="space-y-2"><p className="text-sm font-medium">Sample recipient (number is masked)</p>{samples.slice(0, 3).map((sample, index) => <div key={`${sample.student_id || sample.lead_id}-${index}`} className="rounded-lg bg-surface-2 p-3 text-sm"><span className="font-medium">{sample.name}</span> · {sample.role} · {sample.lang === "kn" ? "Kannada" : "English"}<br /><span className="text-muted">{sample.phone} · {catalog.templates?.find((template) => template.key === sample.template_key)?.title || sample.template_key}</span></div>)}</div>}
+        {samples.length > 0 && <div className="space-y-2"><p className="text-sm font-medium">Sample recipient (number is masked)</p>{samples.slice(0, 3).map((sample, index) => <div key={`${sample.student_id || sample.lead_id}-${index}`} className="rounded-lg bg-surface-2 p-3 text-sm"><span className="font-medium">{sample.name}</span> · <span className="capitalize">{sample.role}</span> · {sample.lang === "kn" ? "Kannada" : "English"}<br /><span className="text-muted">{sample.phone} · {catalog.templates?.find((template) => template.key === sample.template_key)?.title?.trim() || "Template unavailable"}</span></div>)}</div>}
         <button type="button" className="btn-secondary min-h-11" disabled={pending || !preview.count} onClick={testSend}>Send test to saved test number</button>
       </>}
     </section>}

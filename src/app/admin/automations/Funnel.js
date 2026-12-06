@@ -3,10 +3,11 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Card, Badge } from "@/components/ui";
+import { duration, trigger } from "./ruleTiming";
 import V3RuleEditor from "./V3RuleEditor";
 
 const firstEvent = { lead: "workshop_completed", account: "account_created", learning: "module_unlocked", payment: "payment_initiated", paid: "payment_success", completed: "course_completed" };
-const weekdays = ["", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
 const ops = { eq: "is", neq: "is not", gt: "is above", lt: "is below", gte: "is at least", lte: "is at most", empty: "is empty", not_empty: "has a value" };
 const words = value => String(value ?? "").replaceAll("_", " ");
 
@@ -28,24 +29,6 @@ function condition(tree, catalog) {
   return [field?.label || words(tree.field), tree.module != null && "Module " + tree.module, ops[tree.op] || words(tree.op), value].filter(Boolean).join(" ");
 }
 
-function duration(minutes) {
-  if (minutes >= 1440 && minutes % 1440 === 0) return minutes / 1440 + " d";
-  if (minutes >= 60 && minutes % 60 === 0) return minutes / 60 + " h";
-  return minutes + " min";
-}
-
-function trigger(rule, catalog) {
-  const t = rule.timing || {};
-  const p = rule.event_params || {};
-  const time = rule.at_time?.slice(0, 5) || "";
-  if (t.mode === "inactivity") return "No " + (t.what || "learning") + " for " + duration(t.minutes);
-  if (t.mode === "once") return "Once · " + new Date(t.at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) + " IST";
-  const schedule = { daily: "Every day", check: "Daily check", weekly: rule.days?.map(d => weekdays[d]).join(", "), monthly: "Monthly on day " + t.day };
-  if (t.mode in schedule) return [schedule[t.mode], time, "IST"].filter(Boolean).join(" ");
-  return [rule.event_label || catalog.events.find(e => e.kind === rule.event_kind)?.label || words(rule.event_kind),
-    p.module != null && p.module !== "" && "Module " + p.module, p.pct != null && p.pct + "%", p.value].filter(v => v || v === 0).join(" · ");
-}
-
 const arrow = "mx-auto size-2 rotate-45 border-b-2 border-r-2 border-border sm:my-auto sm:-rotate-45";
 function Branch({ rule, index, catalog, edit }) {
   const audience = catalog.segments?.find(s => s.id === rule.segment_id)?.name;
@@ -63,7 +46,7 @@ function Branch({ rule, index, catalog, edit }) {
     <div className="grid min-w-0 gap-2 text-sm sm:grid-cols-[1fr_auto_1fr_auto_2fr]">
       <div>Wait · {wait}</div><div aria-hidden className={arrow}/>
       <details className="min-w-0"><summary className="cursor-pointer truncate">Check · {check}</summary><p className="break-words">{check}</p></details>
-      <div aria-hidden className={arrow}/><button className="min-w-0 break-words text-left" onClick={() => edit(rule)}>Send · {catalog.templates.find(x => x.key === rule.template_key)?.title || rule.template_key} → {words(rule.recipient)}<br/>{frequency}</button>
+      <div aria-hidden className={arrow}/><button className="min-w-0 break-words text-left" onClick={() => edit(rule)}>Send · {catalog.templates.find(x => x.key === rule.template_key)?.title?.trim() || "Template unavailable"} → <span className="capitalize">{words(rule.recipient)}</span><br/>{frequency}</button>
     </div>
     {stop && <p className="text-xs text-muted">Stops when {stop}</p>}
   </div>;
