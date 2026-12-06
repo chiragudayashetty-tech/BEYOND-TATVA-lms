@@ -2625,3 +2625,14 @@ select 'Z9965 days since last login comes from the sign-in record' t,
   public.wa_login_at('a7000000-0000-0000-0000-000000000003', false) is not null
   and position('activity_sessions' in pg_get_functiondef('public.wa_field_value'::regproc)) = 0
   and position('activity_sessions' in pg_get_functiondef('public.wa_v3_tick'::regproc)) = 0 as pass;
+
+-- Z9966: admin Today and dashboard no longer read the empty activity_sessions table
+reset role;
+select 'Z9966 admin activity numbers use real data' t,
+  position('activity_sessions' in pg_get_functiondef('public.admin_today_activity(timestamptz)'::regprocedure)) = 0
+  and position('activity_sessions' in pg_get_functiondef('public.admin_stats'::regproc)) = 0 as pass;
+set role authenticated;
+select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+select 'Z9967 admin Today counts a student who watched today as active' t,
+  (public.admin_today_activity(now() - interval '1 day') ->> 'active')::int > 0 and (public.admin_stats() ->> 'watch_minutes_7d') is not null as pass;
+reset role;
