@@ -1698,8 +1698,8 @@ select 'Y109 once per person: one target per student whatever the event' t,
   (select count(*) = count(distinct coalesce(student_id, lead_id)) and bool_and(dedupe !~ ':.*:')
    from public.custom_targets((select r from public.automation_rules r where title = 'CT module'))) as pass;
 update public.automation_rules set per_event = true where title = 'CT module';
-select 'Y110 watched field shows a percentage' t,
-  public.wa_student_field('watched', 'a7000000-0000-0000-0000-000000000003', null) ~ '^[0-9]{1,3}%$' as pass;
+select 'Y110 watched field is the number only (the template adds %)' t,
+  public.wa_student_field('watched', 'a7000000-0000-0000-0000-000000000003', null) ~ '^[0-9]{1,3}$' as pass;
 set role authenticated; select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
 select public.admin_set_wa_person('a7000000-0000-0000-0000-000000000003', null, array[' Topper','topper','SVVN'], 'kn');
 reset role;
@@ -2662,4 +2662,20 @@ select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
 select 'Z9971 admins see what goes out in the next hours' t,
   (select jsonb_typeof(u -> 'queued') = 'array' and jsonb_typeof(u -> 'scheduled') = 'array' and (u ->> 'hours')::int = 48
    from public.wa_upcoming(99) u) as pass;
+reset role;
+
+-- Z9972–Z9973: module fillers (field:<key>@<module>) and watch % without the % sign
+reset role;
+insert into public.chapters (id, course_id, title, position) values
+  ('a7200000-0000-0000-0000-000000000001', 'ai-for-students', 'Z9972 module', 4) on conflict do nothing;
+select 'Z9972 module fillers read the chosen module' t,
+  public.wa_student_field('watched@4', 'a7000000-0000-0000-0000-000000000003', null) = '0'
+  and public.wa_student_field('pdf@4', 'a7000000-0000-0000-0000-000000000003', null) = 'No PDF'
+  and public.wa_student_field('assignment@4', 'a7000000-0000-0000-0000-000000000003', null) = 'No assignment'
+  and public.wa_student_field('quiz_status@4', 'a7000000-0000-0000-0000-000000000003', null) = 'No quiz' as pass;
+set role authenticated;
+select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+select 'Z9973 filler list marks the module fillers' t,
+  (select count(*) from jsonb_array_elements(public.wa_filler_catalog()) f
+   where f ->> 'key' in ('field:watched', 'field:pdf', 'field:assignment', 'field:quiz_status') and (f ->> 'module')::boolean) = 4 as pass;
 reset role;
