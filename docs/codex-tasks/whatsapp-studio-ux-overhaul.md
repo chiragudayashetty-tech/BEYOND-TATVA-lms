@@ -28,7 +28,8 @@ inline help. Keep everything that works today working.
 - **Hidden delays.** A message was "Queued" but moved to tomorrow 09:00 by the *daily marketing limit*. Nothing on the
   rule card said so. Show the due time and the reason on every waiting message ("Tomorrow 9:00 · marketing limit 1/day").
   The reason is in `wa_v3_decisions` (`outcome = 'delayed'`, `reason`).
-- **"Not in the audience" with no detail.** Show which audience the rule uses, its filters in words
+- **"Not in the audience" with no detail.** Skip reasons now say which filter, e.g.
+  "Not in the audience: registered before 03 Dec 2026" or "...: no course access". Show the reason as is. Also show which audience the rule uses, its filters in words
   ("Has course access · registered after 3 Dec"), and a link to that audience. Explain that a date filter leaves out
   earlier students.
 - **Template category matters.** Marketing templates count against "Marketing messages per number each day" and can
@@ -43,7 +44,9 @@ inline help. Keep everything that works today working.
   `wa_v3_rules` + `wa_v3_catalog` (event labels). No new backend needed.
 - **Looking up one person.** Add "Find a person" (phone or name) on the Messages screen that filters the message
   history, so Chirag can see everything sent, waiting, skipped or failed for one number.
-  If filtering `wa_v3_decisions` by phone needs an RPC change, describe it in the PR. Claude adds it.
+  Use the RPC **`wa_v3_person(p_query text)`** (admins; any phone format, last 10 digits). It returns
+  `{ phone, decisions: [{at, rule_key, rule, outcome, reason, queue_id}], messages: [{id, rule, template, category,
+  status, due_at, sent_at, error, test, created_at}] }`, newest first. Show it as one timeline.
 
 ## What exists (use these; read the code before changing it)
 - Page: `page.js` (tabs: auto/rules, funnel, audiences, broadcast, calendar, templates, settings, messages).
