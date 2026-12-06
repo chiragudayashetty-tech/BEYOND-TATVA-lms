@@ -7,8 +7,8 @@ const time = new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digi
 const colors = { sent: "bg-primary", failed: "bg-danger", skipped: "bg-slate-400" };
 const dayMs = 86400000;
 
-async function dailyTotals(db) {
-  const today = Date.parse(dayKey.format(new Date()) + "T00:00:00+05:30");
+async function dailyTotals(db, midnight) {
+  const today = Date.parse(midnight);
   const start = today - 13 * dayMs;
   const days = new Map(Array.from({ length: 14 }, (_, i) => {
     const date = new Date(start + i * dayMs);
@@ -69,12 +69,13 @@ function recipient(value) {
 }
 
 export default async function Overview({ db, hours }) {
-  const midnight = dayKey.format(new Date()) + "T00:00:00+05:30";
-  const weekStart = new Date(Date.now() - 7 * dayMs).toISOString();
+  const now = new Date();
+  const midnight = dayKey.format(now) + "T00:00:00+05:30";
+  const weekStart = new Date(now.getTime() - 7 * dayMs).toISOString();
   const outcomeCount = (status, since) => db.from("message_queue").select("id", {count:"exact", head:true})
     .eq("test_send", false).eq("status", status).gte(status === "sent" ? "sent_at" : "claimed_at", since);
   const [days, waiting, health, settings, upcoming, funnel, rules, sentToday, failedToday, sentWeek, failedWeek] = await Promise.all([
-    dailyTotals(db), db.from("message_queue").select("id",{count:"exact",head:true}).eq("test_send",false).in("status",["queued","sending"]),
+    dailyTotals(db, midnight), db.from("message_queue").select("id",{count:"exact",head:true}).eq("test_send",false).in("status",["queued","sending"]),
     db.rpc("wa_health"), db.from("wa_settings").select("test_mode").maybeSingle(), db.rpc("wa_upcoming",{p_hours:hours}),
     db.rpc("wa_v3_funnel"), db.rpc("wa_v3_rules",{p_archived:true}),
     outcomeCount("sent", midnight), outcomeCount("failed", midnight), outcomeCount("sent", weekStart), outcomeCount("failed", weekStart),
