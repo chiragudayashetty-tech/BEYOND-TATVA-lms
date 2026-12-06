@@ -13,7 +13,12 @@ const when = (t) => new Date(t).toLocaleString("en-IN", { day: "numeric", month:
 
 function AssignmentForm({ chapterId, a, onDone }) {
   const [state, action, pending] = useActionState(async (prev, fd) => {
-    const r = await saveAssignment(prev, fd);
+    let r;
+    try {
+      r = await saveAssignment(prev, fd);
+    } catch {
+      return { ok: false, error: "Couldn't reach the server. Check your connection and try again." };
+    }
     if (r.ok && !a) onDone?.();
     return r;
   }, null);
@@ -46,7 +51,14 @@ function AssignmentForm({ chapterId, a, onDone }) {
 }
 
 function ReviewCard({ s, assignment }) {
-  const [state, action, pending] = useActionState(gradeSubmission, null);
+  // A dropped connection (common on phones) must show a message here, not crash the whole page.
+  const [state, action, pending] = useActionState(async (prev, fd) => {
+    try {
+      return await gradeSubmission(prev, fd);
+    } catch {
+      return { ok: false, error: "Couldn't reach the server. Check your connection, then refresh to see if the marks saved." };
+    }
+  }, null);
   return (
     <li className="space-y-3 p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">

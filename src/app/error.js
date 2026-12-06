@@ -7,7 +7,7 @@ import { RotateCw, TriangleAlert } from "lucide-react";
 import Logo from "@/components/Logo";
 
 // Shown when a page fails to load. Keeps the student one tap away from retrying or going home.
-export default function Error({ error, unstable_retry }) {
+export default function Error({ error, reset, unstable_retry }) {
   useEffect(() => {
     console.error(error);
     Sentry.captureException(error);
@@ -23,7 +23,7 @@ export default function Error({ error, unstable_retry }) {
           <p className="mt-2 text-muted">This page didn&apos;t load. It&apos;s usually a weak connection; try again.</p>
           {error?.digest && <p className="mt-2 font-mono text-xs text-subtle">Error code {error.digest}</p>}
           <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-            <button onClick={() => unstable_retry()} className="btn-primary flex-1"><RotateCw className="h-4 w-4" /> Try again</button>
+            <button onClick={() => (unstable_retry ?? reset ?? (() => window.location.reload()))()} className="btn-primary flex-1"><RotateCw className="h-4 w-4" /> Try again</button>
             <Link href="/dashboard" className="btn-secondary flex-1">Go to my home</Link>
           </div>
         </div>
