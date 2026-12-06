@@ -2,7 +2,7 @@
 import { useState, useTransition } from "react";
 import { saveTemplate } from "./actions";
 
-const labels={"{student_first}":"Student first name","field:watched":"% of module watched","field:modules_done":"Modules done","field:points":"AI points","field:pending":"What is waiting","field:login":"Login email/phone","field:receipt":"Receipt no.","field:invite":"Invite code","field:m0":"Module 0 status","field:module_label":"This week's module"};
+const labels={"{student_first}":"Student first name","field:watched":"% of module watched","field:modules_done":"Modules done","field:points":"AI points","field:pending":"What is waiting","field:login":"Login email/phone","field:receipt":"Payment ID","field:amount":"Payment amount (₹)","field:invite":"Invite code","field:m0":"Module 0 status","field:module_label":"This week's module"};
 export default function ApprovedText({message}){
  const [body,setBody]=useState(message.body||"");const [status,setStatus]=useState("");const [pending,start]=useTransition();
  return <div className="mt-3 space-y-2 text-sm">
