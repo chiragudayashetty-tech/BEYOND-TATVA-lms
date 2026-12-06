@@ -12,6 +12,14 @@ A complete guide for the Beyond Tatva team, with worked examples. Read Part A on
 
 ---
 
+## Open the WhatsApp dashboard
+
+**Overview** opens first. Check sending health and test mode, then the live message totals. The volume chart groups messages by their creation day in India time. Select **Daily counts** for the numbers behind the bars. The seven-day delivery rate is the share marked sent among sent and failed messages. Read receipts are available in AiSensy.
+
+**Next 12 hours** combines scheduled rules with messages already waiting. Switch to 24 or 48 hours to look further ahead. The schedule shows eligible recipients, queued numbers and recorded delays. Payment and login messages appear after the event happens. If the schedule is unavailable, open **Messages → Waiting** to inspect existing queue entries.
+
+Use the **Student funnel** to see the count at each stage and the percentage of the preceding stage. Select **Explore** to inspect its rules. **Top rules this week** ranks rules by live sends.
+
 ## A. How it works
 
 ### A1. The flow of one message
@@ -391,10 +399,10 @@ The same caps, opt-outs and test switch apply.
 
 Open **Student journey** to follow live rules from sign-up through later events. Each entry shows the wait, template category, recipient and audience. Tap the audience name to inspect it. Earlier sign-ups are excluded when the audience has a registration start date.
 
-**Rules → Sending limits** shows the daily, weekly and first-day allowances. Marketing templates consume the marketing allowance even for a service rule. WhatsApp may decline them with error 131049.
+**Rules → select a rule → Sending limits** shows the daily, weekly and first-day allowances. Marketing templates consume the marketing allowance even for a service rule. WhatsApp may decline them with error 131049.
 
 ### E5. Messages and the decision log
-- **Find a person** searches the queue by phone or name across queue history. Use **Older messages** after the first 100 matches. Open a match’s decision log for earlier skips. If they never entered the queue, check the rule’s decision log.
+- **Find a person** searches the queue by phone or name across queue history. Use **Older messages** after the first 100 matches. Enter a full phone number to see decisions, including skips before queuing. For name searches, open a match’s decision log.
 - **Messages:** each queued message with its status: *Sent*, *Waiting*, *Failed*, *Not sent* (skipped, with the reason), *Opted out*.
 - **Decision log** (from a rule or a person): *why* each message went out or not. Example lines:
   - `queued` – Payment abandoned – step 1 – Diya – +91 •••••4521
@@ -419,7 +427,7 @@ Create, edit, duplicate or delete templates, tick **Can be sent**, and pair lang
 - [ ] Switch rules to **On** one at a time, starting with service messages (welcome), then conversion
 
 ### F2. Every day (5 minutes)
-1. Check **Sending status** for engine or sender issues, test mode and today’s queue counts. Open **Messages → Waiting** for the next attempt in India time and the recorded delay reason. Daily limits and school hours can move that time.
+1. Check **Overview** for engine or sender issues, test mode and today’s queue counts. Open **Messages → Waiting** for the next attempt in India time and the recorded delay reason. Daily limits and school hours can move that time.
 2. **Rules:** check *sent today* and *skipped today*. A sudden jump in skipped needs looking at.
 3. **Funnel:** once a week, look for the biggest drop and improve the message at that stage.
 

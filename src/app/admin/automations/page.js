@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import Overview from "./Overview";
 import Link from "next/link";
 import { MessageCircle } from "lucide-react";
 import Shell from "@/components/shell/Shell";
@@ -21,19 +23,36 @@ import V3Settings from "./V3Settings";
 export const metadata = { title: "WhatsApp · Studio · Beyond Tatva" };
 export const dynamic = "force-dynamic";
 
-const TABS = [["auto", "Rules"], ["journey", "Student journey"], ["messages", "Messages"], ["funnel", "Funnel"], ["broadcast", "Broadcast"], ["calendar", "Calendar"], ["audiences", "Audiences"], ["templates", "Templates"], ["settings", "Settings"]];
+const TABS = [["overview", "Overview"], ["auto", "Rules"], ["journey", "Student journey"], ["messages", "Messages"], ["funnel", "Funnel"], ["broadcast", "Broadcast"], ["calendar", "Calendar"], ["audiences", "Audiences"], ["templates", "Templates"], ["settings", "Settings"]];
 const STATUS = { sent: ["success", "Sent"], failed: ["danger", "Failed"], skipped: ["neutral", "Not sent"], optout: ["warning", "Opted out"], queued: ["warning", "Waiting"], sending: ["primary", "Sending"] };
 const FILTERS = [["", "All"], ["sent", "Sent"], ["failed", "Failed"], ["optout", "Opted out"], ["waiting", "Waiting"], ["skipped", "Not sent"]];
 const when = (iso) => (iso ? new Date(iso).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "");
 const daysAgo = (d) => new Date(Date.now() - d * 86400_000).toISOString();
 const maskPhone = (p) => (p ? `${p.slice(0, 3)} ••••• ${p.slice(-4)}` : "");
 
+function StudioHeader({ tab }) {
+  return <><PageTitle title="WhatsApp Studio"><SendNow /></PageTitle>
+      <nav className="mb-5 flex gap-1 overflow-x-auto border-b border-border" aria-label="WhatsApp screens">
+        {TABS.map(([id, label]) => (
+          <Link key={id} href={`/admin/automations?tab=${id}`} aria-current={tab === id ? "page" : undefined}
+            className={`inline-flex shrink-0 items-center border-b-2 px-3 py-3 text-sm font-semibold ${tab === id ? "border-primary text-primary" : "border-transparent text-muted"}`}>{label}</Link>
+        ))}
+      </nav>
+  </>;
+}
+
 export default async function WhatsAppPage({ searchParams }) {
   const sp = await searchParams;
-  const tab = ["rules","auto"].includes(sp?.tab) ? "auto" : sp?.tab === "history" ? "messages" : TABS.some(([t]) => t === sp?.tab) ? sp.tab : "auto";
+  const tab = ["rules","auto"].includes(sp?.tab) ? "auto" : sp?.tab === "history" ? "messages" : TABS.some(([t]) => t === sp?.tab) ? sp.tab : "overview";
   const filter = FILTERS.some(([f]) => f === sp?.status) ? sp.status : "";
   const showArchivedV3 = sp?.archived === "1";
   const { supabase } = await requireAdmin();
+  if (tab === "overview") {
+    const hours = [24,48].includes(Number(sp?.hours)) ? Number(sp.hours) : 12;
+    return <Shell roles={["admin"]}><StudioHeader tab={tab} />
+      <Suspense key={hours} fallback={<p role="status" className="card p-5">Loading sending health, charts and schedule…</p>}><Overview db={supabase} hours={hours} /></Suspense>
+    </Shell>;
+  }
   const person = typeof sp?.person === "string" ? sp.person.trim().slice(0, 100) : "";
   const personPhone = tab === "messages" && /^[+\d\s().-]+$/.test(person) && person.replace(/\D/g, "").length >= 10;
   const page = Math.max(1, Math.min(100000, parseInt(sp?.page, 10) || 1));
@@ -68,9 +87,9 @@ export default async function WhatsAppPage({ searchParams }) {
     supabase.from("wa_templates").select("*").order("title"),
     ruleList.order("position"),
     ["audiences","auto","messages"].includes(tab) ? supabase.from("schools").select("id, name").order("name") : Promise.resolve({ data: [] }),
-    supabase.from("message_queue").select("status, template_key").gte("created_at", daysAgo(7)).limit(5000),
+    tab === "settings" ? supabase.from("message_queue").select("status, template_key").gte("created_at", daysAgo(7)).limit(5000) : {data: []},
     tab === "messages" ? history : Promise.resolve({ data: [] }),
-    supabase.rpc("wa_optin_stats"),
+    tab === "settings" ? supabase.rpc("wa_optin_stats") : {data: []},
   ]);
   const [{data:segments,error:audienceError},{data:settings,error:settingsError}] = await Promise.all([supabase.from("wa_segments").select("*").order("name"),supabase.from("wa_settings").select("*").maybeSingle()]);
   const { data: modules } = await supabase.from("chapters").select("id, position, title").eq("course_id", "ai-for-students").gte("position", 0).lte("position", 5).order("position");
@@ -89,13 +108,6 @@ export default async function WhatsAppPage({ searchParams }) {
   const v3Rules = (allV3Rules || []).filter((rule) => showArchivedV3 ? Boolean(rule.archived_at) : !rule.archived_at);
   const { data: calendarEntries, error: calendarError } = tab === "calendar" ? await supabase.rpc("wa_calendar_list") : { data: [], error: null };
   const funnel = tab === "funnel" ? await supabase.rpc("wa_v3_funnel") : null;
-  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
-  const midnight = `${today}T00:00:00+05:30`;
-  const [{ data: health, error: healthError }, ...todayCounts] = await Promise.all([
-    supabase.rpc("wa_health"),
-    ...[["sent"], ["failed"], ["queued", "sending"]].map(statuses =>
-      supabase.from("message_queue").select("id", { count: "exact", head: true }).in("status", statuses).gte("created_at", midnight)),
-  ]);
   const { data: personLog, error: personError } = personPhone
     ? await supabase.rpc("wa_v3_person", { p_query: person }) : { data: null, error: null };
   const waitingByRule = new Map((allRules || []).map(rule => [rule.key, rule.waiting?.[0]]));
@@ -103,19 +115,11 @@ export default async function WhatsAppPage({ searchParams }) {
 
   return (
     <Shell roles={["admin"]}>
-      <PageTitle title="WhatsApp" subtitle="Messages go out through AiSensy. Write and approve templates in AiSensy; link them here.">
-        <SendNow />
-      </PageTitle>
+      <StudioHeader tab={tab} />
 
       {notReady && <p role="alert" className="mb-4 rounded-xl bg-warning-soft p-3 text-sm text-warning">WhatsApp setup could not be loaded. The Studio database update must be installed before these controls can be used.</p>}
 
-      <Card className="mb-4" title="Sending status" action={<Badge tone={healthError || !health || health.length || notReady ? "warning" : "success"}>{healthError || !health || notReady ? "Status unavailable" : health.length ? "Needs attention" : "All good"}</Badge>}>
-        <p className="text-sm font-medium">{settings ? settings.test_mode ? "Test mode on · Sends go to the saved test number." : "Test mode off · Live rules can message students and parents." : "Test mode unavailable"}</p>
-        {health?.length > 0 && <ul className="mt-2 list-disc pl-5 text-sm text-warning">{health.map((issue, i) => <li key={i}>{issue.text}</li>)}</ul>}
-        <p className="mt-3 text-xs text-muted">Messages created today · India time</p>
-        <div className="mt-1 flex flex-wrap gap-x-5">{["Sent", "Failed", "Waiting"].map((label, i) => <Link key={label} className="inline-flex min-h-11 items-center gap-1 text-sm" href={`/admin/automations?tab=messages&status=${label.toLowerCase()}`}><b>{todayCounts[i].count ?? "—"}</b> {label}</Link>)}</div>
-      </Card>
-      <details className="mb-4"><summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold">Past week and contact permissions</summary>
+      {tab === "settings" && <details className="mb-4"><summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold">Past week and contact permissions</summary>
       <p className="my-2 text-sm">{count("sent")} sent · {count("failed")} failed · {count(["queued", "sending"])} waiting · {count("skipped")} skipped</p>
       <Card className="mb-4" title="Opt-in / opt-out">
         <div className="grid grid-cols-3 gap-3 text-center">
@@ -126,13 +130,8 @@ export default async function WhatsAppPage({ searchParams }) {
         <p className="mt-3 text-xs text-muted">Do not contact = ticked in the sheet or Studio, or caught when AiSensy refused a message because the parent opted out. Those leads are marked automatically. Opted back in (START)? Untick Do not contact in the sheet.</p>
       </Card>
 
-      </details>
-      <nav className="mb-4 flex flex-wrap gap-2" aria-label="WhatsApp screens">
-        {TABS.map(([id, label]) => (
-          <Link key={id} href={`/admin/automations?tab=${id}`} aria-current={tab === id ? "page" : undefined}
-            className={`${tab === id ? "btn-primary" : "btn-secondary"} min-h-11`}>{label}</Link>
-        ))}
-      </nav>
+      </details>}
+
 
       {tab === "journey" && (v3CatalogError || v3RulesError ? <Card title="Student journey unavailable">Refresh to try again.</Card> : <StudentJourney rules={allV3Rules || []} catalog={ruleCatalog} segments={segments} />)}
       {tab === "funnel" && (funnel.error || !funnel.data || v3RulesError || v3CatalogError
@@ -149,7 +148,7 @@ export default async function WhatsAppPage({ searchParams }) {
       {tab === "auto" && <>
         {v3CatalogError || v3RulesError
           ? <Card title="WhatsApp v3 setup required">Install the WhatsApp Studio v3 database update before using this rule list.</Card>
-          : <V3Rules settings={v3Catalog?.settings} segments={segments} rules={v3Rules.map(rule => ({ ...rule, waitingMessage: waitingByRule.get(rule.key) }))} catalog={ruleCatalog} archived={showArchivedV3} />}
+          : <V3Rules selectedKey={sp?.detail} settings={v3Catalog?.settings} segments={segments} rules={v3Rules.map(rule => ({ ...rule, waitingMessage: waitingByRule.get(rule.key) }))} catalog={ruleCatalog} archived={showArchivedV3} />}
         <details className="mt-4"><summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold">Older automation rules</summary><div className="mt-3"><Rules rules={(allRules || []).filter((rule) => rule.engine !== "v3")} templates={messages || []} audiences={segments || []} modules={modules || []} /></div></details>
       </>}
 
@@ -188,7 +187,7 @@ export default async function WhatsAppPage({ searchParams }) {
                 return (
                   <li key={m.id} className="flex flex-wrap items-center gap-2 px-4 py-3 text-sm">
                     <Badge tone={tone}>{m.test_send ? "Test · " : ""}{label}</Badge>
-                    <span className="font-medium">{m.wa_templates?.title ?? m.automation_rules?.title}</span>
+                    <span className="font-medium">{m.wa_templates?.title?.trim() || m.automation_rules?.title || "Message"}</span>
                     <span className="text-muted">→ {m.lead_id ? <Link className="underline" href={`/admin/pipeline/lead/${m.lead_id}`}>{m.name || "—"}</Link> : m.name || "—"}
                       {m.attributes?.school ? ` (${m.attributes.school})` : ""} · {maskPhone(m.phone)}</span>
                     <span className="ml-auto text-xs text-muted">{when(m.sent_at || m.created_at)}</span>
