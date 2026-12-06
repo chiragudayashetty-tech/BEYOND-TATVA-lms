@@ -181,7 +181,7 @@ export default function V3RuleEditor({ rule, catalog, segments, onClose, onSaved
     <form className="space-y-5" onSubmit={submit}>
       <section className="space-y-3">
         <h3 className="font-semibold">Name</h3>
-        <label className="label">Rule name<input className="input" required minLength={1} maxLength={80} value={draft.title} onChange={(event) => set("title", event.target.value)} /></label>
+        <label className="label">Rule name<input autoFocus className="input" required minLength={1} maxLength={80} value={draft.title} onChange={(event) => set("title", event.target.value)} /></label>
         <label className="label">Notes (optional)<textarea className="input min-h-20" maxLength={500} value={draft.description} onChange={(event) => set("description", event.target.value)} /></label>
       </section>
 
