@@ -2655,3 +2655,11 @@ select 'Z9970 admins can look up one phone number' t,
   (select jsonb_typeof(public.wa_v3_person('98450 66603') -> 'messages') = 'array'
      and jsonb_typeof(public.wa_v3_person('+919845066603') -> 'decisions') = 'array') as pass;
 reset role;
+
+-- Z9971: next-12-hours view
+set role authenticated;
+select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+select 'Z9971 admins see what goes out in the next hours' t,
+  (select jsonb_typeof(u -> 'queued') = 'array' and jsonb_typeof(u -> 'scheduled') = 'array' and (u ->> 'hours')::int = 48
+   from public.wa_upcoming(99) u) as pass;
+reset role;
