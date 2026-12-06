@@ -2590,3 +2590,9 @@ update public.wa_settings set new_rule_cap = 1 where true;
 select 'Z9960 health check reports a new rule that reached the safety limit' t,
   exists (select 1 from jsonb_array_elements(public.wa_health_list()) i where i ->> 'rule' = 'v3_safecap' and i ->> 'text' like '%safety limit%') as pass;
 update public.wa_settings set new_rule_cap = 0 where true;
+-- Course journey: a module with no earlier paid module (Module 1) opening must not break the tick.
+reset role;
+insert into public.chapters (id, course_id, title, blurb, position, release_at, is_free)
+values ('a7c00000-0000-0000-0000-000000000009', 'ai-for-students', 'Wk first', null, 1, now() - interval '1 hour', false);
+-- (The failure only shows on PostgreSQL 17, as on live; local tests run 16. Verified on live before applying.)
+select 'Z9961 first module opening: course-journey tick still runs' t, public.automation_tick() >= 0 as pass;
