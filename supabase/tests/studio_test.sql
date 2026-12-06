@@ -2636,3 +2636,22 @@ select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
 select 'Z9967 admin Today counts a student who watched today as active' t,
   (public.admin_today_activity(now() - interval '1 day') ->> 'active')::int > 0 and (public.admin_stats() ->> 'watch_minutes_7d') is not null as pass;
 reset role;
+
+-- Z9968–Z9970: "Not in the audience" says which filter, and one phone number can be looked up
+reset role;
+insert into public.wa_segments (id, name, stage, recipient, filters) values
+  ('a7000000-0000-0000-0000-0000000000a1', 'Z9968 late', 'any', 'both', '{"after":"2099-01-01"}'),
+  ('a7000000-0000-0000-0000-0000000000a2', 'Z9968 paid', 'any', 'both', '{"enrolled":"yes"}');
+select 'Z9968 audience reason names the date filter' t,
+  public.wa_audience_reason('a7000000-0000-0000-0000-0000000000a1', 'a7000000-0000-0000-0000-000000000003', null) = 'registered before 01 Jan 2099'
+  and public.wa_audience_reason(null, 'a7000000-0000-0000-0000-000000000003', null) is null as pass;
+select 'Z9969 audience reason names a missing course access, and agrees with the audience check' t,
+  (public.wa_audience_reason('a7000000-0000-0000-0000-0000000000a2', 'a7000000-0000-0000-0000-000000000003', null) is null)
+  = public.wa_in_audience('a7000000-0000-0000-0000-0000000000a2', 'a7000000-0000-0000-0000-000000000003', null)
+  and position('''Not in the audience: ''' in pg_get_functiondef('public.wa_rule_block'::regproc)) > 0 as pass;
+set role authenticated;
+select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+select 'Z9970 admins can look up one phone number' t,
+  (select jsonb_typeof(public.wa_v3_person('98450 66603') -> 'messages') = 'array'
+     and jsonb_typeof(public.wa_v3_person('+919845066603') -> 'decisions') = 'array') as pass;
+reset role;
