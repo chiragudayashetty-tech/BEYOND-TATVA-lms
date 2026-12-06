@@ -2608,3 +2608,11 @@ reset role;
 select 'Z9963 unpaid: amount and payment id come from the latest payment attempt' t,
   public.wa_student_field_base('amount', 'a7000000-0000-0000-0000-000000000003', null) = '499'
   and public.wa_student_field_base('receipt', 'a7000000-0000-0000-0000-000000000003', null) = 'order_Z9963dddd' as pass;
+
+-- Z9964: a payment added unlinked and linked later still gives its event a student
+reset role;
+insert into public.purchases (reference, course_id, phone, status, amount_paise) values ('pay_Z9964', 'ai-for-students', '+919845066603', 'pending', 49900);
+update public.purchases set status = 'claimed', claimed_by = 'a7000000-0000-0000-0000-000000000003', claimed_at = now() where reference = 'pay_Z9964';
+select 'Z9964 payment linked after saving: its payment event gets the student' t,
+  (select e.student_id = 'a7000000-0000-0000-0000-000000000003' from public.wa_events e join public.purchases p on e.ref = p.id::text
+   where p.reference = 'pay_Z9964' and e.kind = 'payment_success') as pass;
