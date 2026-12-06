@@ -35,6 +35,7 @@ export default async function WhatsAppPage({ searchParams }) {
   const showArchivedV3 = sp?.archived === "1";
   const { supabase } = await requireAdmin();
   const person = typeof sp?.person === "string" ? sp.person.trim().slice(0, 100) : "";
+  const personPhone = tab === "messages" && /^[+\d\s().-]+$/.test(person) && person.replace(/\D/g, "").length >= 10;
   const page = Math.max(1, Math.min(100000, parseInt(sp?.page, 10) || 1));
   const historyParams = new URLSearchParams({ tab: "messages", status: filter, person,
     rule: sp?.rule || "", template: sp?.template || "", school: sp?.school || "" });
@@ -95,6 +96,8 @@ export default async function WhatsAppPage({ searchParams }) {
     ...[["sent"], ["failed"], ["queued", "sending"]].map(statuses =>
       supabase.from("message_queue").select("id", { count: "exact", head: true }).in("status", statuses).gte("created_at", midnight)),
   ]);
+  const { data: personLog, error: personError } = personPhone
+    ? await supabase.rpc("wa_v3_person", { p_query: person }) : { data: null, error: null };
   const waitingByRule = new Map((allRules || []).map(rule => [rule.key, rule.waiting?.[0]]));
   const active = (messages ?? []).filter((m) => m.active);
 
@@ -166,9 +169,21 @@ export default async function WhatsAppPage({ searchParams }) {
               <Link key={f} href={`/admin/automations?${new URLSearchParams({tab:"messages",status:f,person,rule:sp?.rule || "",template:sp?.template || "",school:sp?.school || ""})}`} className={`${filter === f ? "btn-primary" : "btn-secondary"} min-h-11 px-3 py-1 text-sm`}>{label}</Link>
             ))}
           </div>
+          {personPhone && <div className="px-4 pb-4">
+            {personError ? <p role="alert" className="text-sm text-danger">Could not look up this number. Check it has 10 digits.</p>
+              : <div className="rounded-xl border border-border p-3">
+                <p className="text-sm font-semibold">Everything the rules decided for {personLog?.phone}</p>
+                {!personLog?.decisions?.length ? <p className="mt-1 text-sm text-muted">No rule has looked at this number yet.</p>
+                  : <ul className="mt-2 space-y-2">{personLog.decisions.slice(0, 50).map((d, i) => <li key={i} className="text-sm">
+                    <Badge tone={{ sent: "success", queued: "warning", delayed: "warning", skipped: "neutral", failed: "danger" }[d.outcome] || "neutral"}>{d.outcome}</Badge>{" "}
+                    <span className="font-medium">{d.rule || d.rule_key}</span> · <span className="text-muted">{when(d.at)}</span>
+                    {d.reason && <span className="block text-muted">{d.reason}</span>}</li>)}</ul>}
+              </div>}
+          </div>}
           {historyError ? <p role="alert" className="p-4">Message history could not load. Refresh to try again.</p> : !rows?.length ? <Empty icon={MessageCircle} title="Nothing here yet" body="No queued messages match these filters. Open the rule’s decision log to check for people skipped before queuing." /> : (
             <ul className="divide-y divide-border">
-              {rows.slice(0, 100).map((m) => {
+              {rows.slice(0, 100).map((m, index, list) => {
+                const firstForPerson = list.findIndex((x) => (x.student_id || x.lead_id) === (m.student_id || m.lead_id)) === index;
                 const [tone, label] = STATUS[m.status === "skipped" && m.error?.startsWith("Opted out") ? "optout" : m.status] ?? ["neutral", m.status];
                 return (
                   <li key={m.id} className="flex flex-wrap items-center gap-2 px-4 py-3 text-sm">
@@ -178,7 +193,7 @@ export default async function WhatsAppPage({ searchParams }) {
                       {m.attributes?.school ? ` (${m.attributes.school})` : ""} · {maskPhone(m.phone)}</span>
                     <span className="ml-auto text-xs text-muted">{when(m.sent_at || m.created_at)}</span>
                     {["queued", "sending"].includes(m.status) && <WaitingTime message={m} />}
-                    {person && (m.student_id || m.lead_id) && <div className="w-full"><V3DecisionLog student={m.student_id} lead={m.student_id ? null : m.lead_id} /></div>}
+                    {person && !personPhone && firstForPerson && (m.student_id || m.lead_id) && <div className="w-full"><V3DecisionLog student={m.student_id} lead={m.student_id ? null : m.lead_id} /></div>}
                     {m.error && <span className="w-full text-xs text-danger">{m.error}</span>}
                     {m.provider_reply && <details className="w-full text-xs text-muted"><summary>Sending service response</summary><p className="break-all">{m.provider_reply}</p></details>}
                     {(m.status === "failed" || (m.status === "skipped" && m.error !== "Do not contact" && !m.error?.startsWith("Opted out"))) && <Retry id={m.id} />}
