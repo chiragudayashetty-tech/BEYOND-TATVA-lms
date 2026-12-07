@@ -2679,3 +2679,10 @@ select 'Z9973 filler list marks the module fillers' t,
   (select count(*) from jsonb_array_elements(public.wa_filler_catalog()) f
    where f ->> 'key' in ('field:watched', 'field:pdf', 'field:assignment', 'field:quiz_status') and (f ->> 'module')::boolean) = 4 as pass;
 reset role;
+
+-- Z9974: daily/weekly/monthly rules queue for today's slot, not the next day's (they fire a split second after it)
+select 'Z9974 recurring rules are due at their own slot, not a day later' t,
+  public.wa_next_slot(('2026-12-07'::date + '09:00'::time) at time zone 'Asia/Kolkata', '09:00')
+    = ('2026-12-07'::date + '09:00'::time) at time zone 'Asia/Kolkata'
+  and position('null, slot, occ)' in pg_get_functiondef('public.wa_v3_tick'::regproc)) > 0
+  and position('null, now(), occ)' in pg_get_functiondef('public.wa_v3_tick'::regproc)) = 0 as pass;
