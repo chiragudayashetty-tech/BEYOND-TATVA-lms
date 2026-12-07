@@ -2686,3 +2686,18 @@ select 'Z9974 recurring rules are due at their own slot, not a day later' t,
     = ('2026-12-07'::date + '09:00'::time) at time zone 'Asia/Kolkata'
   and position('null, slot, occ)' in pg_get_functiondef('public.wa_v3_tick'::regproc)) > 0
   and position('null, now(), occ)' in pg_get_functiondef('public.wa_v3_tick'::regproc)) = 0 as pass;
+
+-- Z9975–Z9976: a recurring rule whose day was missed completely catches up the next day, but never from before it was on
+reset role;
+select pg_temp.v3rule('v3_catch', null, 'student', 'v3_en', '{"frequency":"recurring","timing":{"mode":"daily"}}');
+update public.automation_rules set at_time = '23:59', enabled_at = now() - interval '3 days' where key = 'v3_catch';
+select public.wa_v3_tick(); select public.wa_v3_tick();
+select 'Z9975 missed day is sent the next day, once, due at its own time' t,
+  (select count(*) from public.message_queue where rule_key = 'v3_catch' and phone = '+919811300002') = 1
+  and (select bool_and(next_try is null) from public.message_queue where rule_key = 'v3_catch')
+  and (select last_occ from public.wa_rule_state where rule_key = 'v3_catch') = to_char((now() at time zone 'Asia/Kolkata')::date - 1, 'YYYYMMDD') as pass;
+select pg_temp.v3rule('v3_fresh', null, 'student', 'v3_en', '{"frequency":"recurring","timing":{"mode":"daily"}}');
+update public.automation_rules set at_time = '23:59', enabled_at = now() where key = 'v3_fresh';
+select public.wa_v3_tick();
+select 'Z9976 a rule switched on today does not catch up yesterday' t,
+  (select count(*) from public.message_queue where rule_key = 'v3_fresh') = 0 as pass;
