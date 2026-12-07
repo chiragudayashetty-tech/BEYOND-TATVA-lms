@@ -31,8 +31,9 @@ export async function POST(request) {
     if (!Number.isInteger(data)) return NextResponse.json({ error: "That coupon code is not valid or has expired" }, { status: 400 });
     rupees = data;
   } else {
-    const { data: course } = await supabase.from("courses").select("price_inr").eq("id", COURSE_ID).single();
-    rupees = course?.price_inr;
+    // Same resolver WhatsApp uses: the school's price while its offer runs, else the course price.
+    const { data: price } = await supabase.rpc("checkout_price_inr", { p_course: COURSE_ID, p_student: user.id });
+    rupees = price;
   }
   const amount = Number.isInteger(rupees) ? rupees * 100 : 0;
   if (amount < 100) return NextResponse.json({ error: "Course price must be at least 100 paise" }, { status: 500 });

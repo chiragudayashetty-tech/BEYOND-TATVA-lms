@@ -133,3 +133,11 @@ Conditions: groups `{"all": [...]}` / `{"any": [...]}`, up to 3 levels; leaf `{f
   - Stage with no rules: dashed box "No messages here yet" with a "+ Add rule" button (opens editor with that stage's
     first event preselected). `other` rules: a "Not tied to a step" section at the bottom, same flow drawing.
   - Plain divs + CSS arrows, no chart/diagram library. Mobile first (375px).
+
+## Hardening (20261213000001)
+- `wa_v3_module_preview(p_group text, p_limit int = 200)` (admin, read-only) → `{group, total, by_outcome: {label: n}, rows: [{student, school, batch, module, module_title, video_pct, category, rule_key, template, campaign, values[], send_at, eligible, reason}]}`.
+- `wa_report(p_days int = 7)` (admin) → `{since, rates, delivery_note, live: {waiting, delayed, scheduled, sent_marketing, sent_utility, failed, skipped, expired, cost_inr}, test: {...}, by_rule[], by_school[], by_student[] (masked), skip_reasons[], missing_values, multiple_offers}`.
+- `admin_wa_v3_save` also takes `dedupe_group` (`[a-z0-9_]{1,40}` or "") and `module_source` (`event` / `current` / ""); `current` needs a daily/weekly/monthly/check timing and forces `once_per_module`. `media_url = "module:thumbnail"` uses the module picture.
+- `wa_v3_catalog` adds `module_sources`, `dedupe_groups`, operators `gte`/`lte`, and `templates[].warnings`.
+- Conditions: `"module": "current"` = the stored module of a dynamic rule, else the student's current module now.
+- `checkout_price_inr(p_course, p_student)` (authenticated): price checkout charges (no coupon).

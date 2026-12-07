@@ -72,7 +72,7 @@ function initialDraft(rule, catalog) {
     min_gap_minutes: rule?.min_gap_minutes ?? 0, at_time: rule?.at_time ? String(rule.at_time).slice(0, 5) : "18:00",
     days: (rule?.days || []).map(Number), priority: rule?.priority ?? 0, purpose: rule?.purpose || "learning",
     expiry_hours: rule?.expiry_hours ?? 24, include_past: Boolean(rule?.include_past), media_url: rule?.media_url || "",
-    mode: rule?.mode || "off",
+    mode: rule?.mode || "off", dedupe_group: rule?.dedupe_group || "", module_source: rule?.module_source || "",
   };
 }
 
@@ -87,6 +87,7 @@ export default function V3RuleEditor({ rule, catalog, segments, onClose, onSaved
   const [samples, setSamples] = useState([]);
   const [pending, startTransition] = useTransition();
   const [stale, setStale] = useState(false);
+  const [groupPreview, setGroupPreview] = useState(null);
   const groupedTemplates = templateGroups(catalog.templates || []);
   const timingMode = draft.timing.mode || (draft.event_kind ? "after" : "daily");
   const selectedEvent = catalog.events?.find((event) => event.kind === draft.event_kind);
@@ -146,6 +147,7 @@ export default function V3RuleEditor({ rule, catalog, segments, onClose, onSaved
         at_time: CLOCK_MODES.includes(timingMode) ? draft.at_time : "", days: draft.days, priority: Number(draft.priority) || 0,
         purpose: draft.purpose, expiry_hours: Number(draft.expiry_hours) || 24,
         include_past: draft.include_past, media_url: draft.media_url,
+        dedupe_group: draft.dedupe_group.trim(), module_source: draft.module_source,
       };
       if (draft.key) p.key = draft.key;
       try {
@@ -163,6 +165,15 @@ export default function V3RuleEditor({ rule, catalog, segments, onClose, onSaved
       } catch (error) {
         setNotice(error?.message || "Could not save this rule. Please try again.");
       }
+    });
+  }
+
+  function loadGroupPreview() {
+    startTransition(async () => {
+      setNotice("");
+      const { data, error } = await createClient().rpc("wa_v3_module_preview", { p_group: draft.dedupe_group.trim(), p_limit: 200 });
+      if (error) { setNotice(error.message); return; }
+      setGroupPreview(data);
     });
   }
 
@@ -242,6 +253,14 @@ export default function V3RuleEditor({ rule, catalog, segments, onClose, onSaved
           <label className="label">Message expiry (hours)<input className="input" type="number" min="1" max="720" value={draft.expiry_hours} onChange={(event) => set("expiry_hours", event.target.value)} /></label>
           <label className="label">Priority<input className="input" type="number" min="-32768" max="32767" value={draft.priority} onChange={(event) => set("priority", event.target.value)} /></label>
         </div>
+        <label className="label">Module the message is about<select className="input" value={draft.module_source} onChange={(event) => { const v = event.target.value; set("module_source", v); if (v === "current") set("frequency", "once_per_module"); }}>
+          <option value="">None / fixed module in the conditions</option><option value="event">The event&apos;s module</option><option value="current">Each student&apos;s current module (batch schedule)</option>
+        </select></label>
+        {draft.module_source === "current" && <p className="text-xs text-muted">Every filler and every “Current module” condition uses the module unlocked for that student&apos;s batch. Sent once per student per module; schedule rules only (weekly, daily, monthly).</p>}
+        <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={draft.media_url === "module:thumbnail"} onChange={(event) => set("media_url", event.target.checked ? "module:thumbnail" : "")} />Use the module&apos;s picture as the header image</label>
+        <label className="label">No-repeat group (optional)<input className="input" list="dedupe-groups" maxLength={40} pattern="[a-z0-9_]*" placeholder="e.g. parent_progress" value={draft.dedupe_group} onChange={(event) => set("dedupe_group", event.target.value.toLowerCase())} /></label>
+        <datalist id="dedupe-groups">{(catalog.dedupe_groups || []).map((group) => <option key={group} value={group} />)}</datalist>
+        <p className="text-xs text-muted">Rules in the same group send at most one message per person (per module when the rule follows a module). A higher priority rule replaces a waiting lower one; once one is sent, the others are skipped. Failed or cancelled messages don&apos;t count.</p>
         <label className="label">Mode<select className="input" value={draft.mode} onChange={(event) => set("mode", event.target.value)}><option value="off">Off</option><option value="test">Test (saved test number only)</option><option value="on">On</option></select></label>
         <p className="text-sm text-muted">Every send is checked again. Each number can get up to 1 marketing and 2 utility messages per day. More wait until the next day; student numbers wait until school is over.</p>
       </section>
@@ -265,6 +284,21 @@ export default function V3RuleEditor({ rule, catalog, segments, onClose, onSaved
         {samples.length > 0 && <div className="space-y-2"><p className="text-sm font-medium">Sample recipient (number is masked)</p>{samples.slice(0, 3).map((sample, index) => <div key={`${sample.student_id || sample.lead_id}-${index}`} className="rounded-lg bg-surface-2 p-3 text-sm"><span className="font-medium">{sample.name}</span> · <span className="capitalize">{sample.role}</span> · {sample.lang === "kn" ? "Kannada" : "English"}<br /><span className="text-muted">{sample.phone} · {catalog.templates?.find((template) => template.key === sample.template_key)?.title?.trim() || "Template unavailable"}</span></div>)}</div>}
         <button type="button" className="btn-secondary min-h-11" disabled={pending || !preview.count} onClick={testSend}>Send test to saved test number</button>
       </>}
+      {draft.dedupe_group && <div className="space-y-2">
+        <button type="button" className="btn-secondary min-h-11" disabled={pending} onClick={loadGroupPreview}>Preview the whole group by student</button>
+        <p className="text-xs text-muted">Read-only: shows what each student would get on the next run. Nothing is sent or saved.</p>
+        {groupPreview && <>
+          <p className="text-sm">{groupPreview.total} students · {Object.entries(groupPreview.by_outcome || {}).map(([k, v]) => `${k}: ${v}`).join(" · ")}</p>
+          <div className="space-y-2">{(groupPreview.rows || []).map((row, index) => <div key={index} className={`rounded-lg p-3 text-sm ${row.eligible ? "bg-success-soft" : "bg-surface-2"}`}>
+            <p className="font-medium">{row.student} · {row.school || "No school"}{row.batch ? ` (batch from ${row.batch})` : ""}</p>
+            <p>Module {row.module ?? "—"}{row.module_title ? `: ${row.module_title}` : ""} · video {row.video_pct ?? "no video"}{row.video_pct != null ? "%" : ""}</p>
+            {row.category && <p>Report: <b>{row.category}</b> · {row.template} ({row.campaign})</p>}
+            {row.values && <p className="break-words text-muted">Values: {row.values.join(" | ")}</p>}
+            {row.send_at && <p className="text-muted">Next run: {new Date(row.send_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })} IST</p>}
+            {!row.eligible && <p className="text-amber-700">Skipped: {row.reason}</p>}
+          </div>)}</div>
+        </>}
+      </div>}
     </section>}
     <div className="mt-5 flex flex-wrap gap-2 text-xs text-muted"><Badge tone="neutral">New rules are saved Off</Badge><span>Test mode sends only to the saved test number.</span></div>
   </Card>;
