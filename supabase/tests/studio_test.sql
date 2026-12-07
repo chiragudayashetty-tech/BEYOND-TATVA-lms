@@ -1952,7 +1952,8 @@ select 'B201 enrolled filter: enrolled student in, not-enrolled student and lead
   and not public.wa_filters_ok('{"enrolled":"yes"}', 'c3000000-0000-0000-0000-000000000001')
   and not public.wa_filters_ok('{"enrolled":"yes"}', null)
   and public.wa_filters_ok('{"enrolled":"no"}', null) as pass;
-select 'B202 logged-in filter: yes needs an account, no means leads only' t,
+update auth.users set last_sign_in_at = coalesce(last_sign_in_at, now()) where id = 'c3000000-0000-0000-0000-000000000001';
+select 'B202 logged-in filter: yes needs a sign-in, no means never signed in' t,
   public.wa_filters_ok('{"logged_in":"yes"}', 'c3000000-0000-0000-0000-000000000001') and not public.wa_filters_ok('{"logged_in":"yes"}', null)
   and public.wa_filters_ok('{"logged_in":"no"}', null) and not public.wa_filters_ok('{"logged_in":"no"}', 'c3000000-0000-0000-0000-000000000001') as pass;
 select 'B203 watch filter on a chosen module: nothing watched = not started, not finished' t,
@@ -3002,3 +3003,15 @@ select 'V940 test mode sends to the test number only' t,
 select 'V941 report: sends, costs, skips and test messages separately' t,
   (select r ? 'live' and r ? 'test' and r -> 'live' ? 'cost_inr' and r ? 'skip_reasons' and r ? 'by_rule' from (select public.wa_report(7) r) x) as pass;
 update public.wa_settings set test_mode = true where true;
+-- "Has logged in" needs a real sign-in, not just an account.
+select 'V942 account never signed in is not "logged in"' t,
+  (not public.wa_filters_ok('{"logged_in":"yes"}', pg_temp.kid(60, 'a', null, '+919822000060'))
+   and public.wa_filters_ok('{"logged_in":"no"}', ('b1a00000-0000-0000-0000-000000000060')::uuid)
+   and public.wa_filters_reason('{"logged_in":"yes"}', ('b1a00000-0000-0000-0000-000000000060')::uuid) = 'has not logged in yet') as pass;
+update auth.users set last_sign_in_at = now() - interval '1 day' where id = 'b1a00000-0000-0000-0000-000000000060';
+select 'V943 account that signed in is "logged in"' t,
+  (public.wa_filters_ok('{"logged_in":"yes"}', ('b1a00000-0000-0000-0000-000000000060')::uuid)
+   and not public.wa_filters_ok('{"logged_in":"no"}', ('b1a00000-0000-0000-0000-000000000060')::uuid)
+   and public.wa_filters_reason('{"logged_in":"no"}', ('b1a00000-0000-0000-0000-000000000060')::uuid) = 'has already logged in') as pass;
+select 'V944 a lead (no account) is never "logged in"' t,
+  (not public.wa_filters_ok('{"logged_in":"yes"}', null) and public.wa_filters_ok('{"logged_in":"no"}', null)) as pass;
