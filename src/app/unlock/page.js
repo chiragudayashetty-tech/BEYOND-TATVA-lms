@@ -19,6 +19,12 @@ export default async function UnlockPage() {
     const { data: claimed } = await (await createClient()).rpc("claim_purchases");
     hasAccess = claimed > 0;
   }
+  // Show what checkout will charge (school price while its offer runs), from the same resolver as /api/create-order.
+  let price = course.price;
+  if (user && !hasAccess) {
+    const { data } = await (await createClient()).rpc("checkout_price_inr", { p_course: course.id, p_student: user.id });
+    if (Number.isInteger(data)) price = data;
+  }
   const pay = {
     enabled: Boolean(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET),
     name: session.profile?.full_name || user?.user_metadata?.full_name || "",
@@ -43,7 +49,7 @@ export default async function UnlockPage() {
                 <p className="mt-1">Fill in a few details and your course opens.</p>
                 <a href="/onboarding?next=%2Fcourse" className="btn-primary mt-3 w-full">Continue</a>
               </div>
-            ) : <div className="web-only"><RazorpayPay price={course.price} listPrice={course.listPrice} {...pay} /></div>}
+            ) : <div className="web-only"><RazorpayPay price={price} listPrice={course.listPrice} {...pay} /></div>}
           </section>
           <p className="mt-4 text-center text-sm text-muted">Got an access key from your school or from us on WhatsApp? <a href="/onboarding?next=%2Funlock%23key" className="font-medium text-primary">Enter it here</a></p>
           <p className="mt-2 text-center text-sm text-muted">Just want to try first? <a href="/onboarding?next=%2Fcourse" className="font-medium text-primary">Start Module 0 free</a></p>
@@ -54,7 +60,7 @@ export default async function UnlockPage() {
   return (
     <Shell roles={["student"]}>
       <PageTitle title={`Unlock ${course.title}`} subtitle={<>Module 0 (Introduction to the AI World, AI 101) is free. Unlock modules 1–5 with <span className="web-only">a one-time payment or </span>an access key.</>} />
-      <UnlockView price={course.price} listPrice={course.listPrice} hasAccess={hasAccess} preview={isPreview} pay={pay} />
+      <UnlockView price={price} listPrice={course.listPrice} hasAccess={hasAccess} preview={isPreview} pay={pay} />
     </Shell>
   );
 }

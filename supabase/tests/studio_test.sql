@@ -2321,7 +2321,7 @@ do $$ begin perform public.wa_v3_catalog(); raise exception 'Z9601 FAIL'; except
 do $$ begin perform public.admin_wa_v3_save('{"title":"x"}'); raise exception 'Z9602 FAIL'; exception when insufficient_privilege then raise notice 'Z9602 pass: save is admin-only'; end $$;
 select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
 select 'Z9603 catalog lists events, fields and templates' t,
-  (select jsonb_array_length(c -> 'events') >= 31 and jsonb_array_length(c -> 'fields') = 31 and c -> 'templates' @> '[{"key":"v3_en"}]' from public.wa_v3_catalog() c) as pass;
+  (select jsonb_array_length(c -> 'events') >= 31 and jsonb_array_length(c -> 'fields') = 32 and c -> 'templates' @> '[{"key":"v3_en"}]' from public.wa_v3_catalog() c) as pass;
 create temp table c2 (k text);
 insert into c2 select public.admin_wa_v3_save(jsonb_build_object('title', 'C2 grade 9', 'event_kind', 'quiz_failed', 'recipient', 'student', 'template_key', 'v3_en',
   'cond_tree', jsonb_build_object('all', jsonb_build_array(jsonb_build_object('field', 'grade', 'op', 'eq', 'value', 9),
@@ -2684,7 +2684,7 @@ reset role;
 select 'Z9974 recurring rules are due at their own slot, not a day later' t,
   public.wa_next_slot(('2026-12-07'::date + '09:00'::time) at time zone 'Asia/Kolkata', '09:00')
     = ('2026-12-07'::date + '09:00'::time) at time zone 'Asia/Kolkata'
-  and position('null, slot, occ)' in pg_get_functiondef('public.wa_v3_tick'::regproc)) > 0
+  and position('mm, slot, occ)' in pg_get_functiondef('public.wa_v3_tick'::regproc)) > 0
   and position('null, now(), occ)' in pg_get_functiondef('public.wa_v3_tick'::regproc)) = 0 as pass;
 
 -- Z9975–Z9976: a recurring rule whose day was missed completely catches up the next day, but never from before it was on
@@ -2701,3 +2701,304 @@ update public.automation_rules set at_time = '23:59', enabled_at = now() where k
 select public.wa_v3_tick();
 select 'Z9976 a rule switched on today does not catch up yesterday' t,
   (select count(*) from public.message_queue where rule_key = 'v3_fresh') = 0 as pass;
+
+-- ── WhatsApp v3 hardening + dynamic parent reports (20261213000001) ────────────────────────────────────
+reset role;
+update public.automation_rules set mode = 'off' where engine = 'v3';
+update public.message_queue set status = 'skipped', error = 'before hardening tests' where status in ('queued', 'sending');
+update public.wa_settings set test_mode = false, test_phone = '+919000000000', school_days = '{}', marketing_cap = 1, utility_cap = 2, new_rule_cap = 0 where true;
+-- Paid modules 1–5 on the batch schedule (older fixtures moved out of the way); Module 0 stays free for everyone.
+update public.chapters set position = position + 200 where course_id = 'ai-for-students' and position between 1 and 5;
+insert into public.chapters (id, course_id, title, position, release_at, batch_week, thumbnail_url) values
+  ('b1c00000-0000-0000-0000-000000000001', 'ai-for-students', 'Study smarter', 1, '2026-01-01', 1, null),
+  ('b1c00000-0000-0000-0000-000000000002', 'ai-for-students', 'Prompt power', 2, '2026-01-01', 2, 'https://x.in/m2.jpg'),
+  ('b1c00000-0000-0000-0000-000000000003', 'ai-for-students', 'Create with AI', 3, '2026-01-01', 3, null),
+  ('b1c00000-0000-0000-0000-000000000004', 'ai-for-students', 'AI toolkit', 4, '2026-01-01', 4, null),
+  ('b1c00000-0000-0000-0000-000000000005', 'ai-for-students', 'Your chatbot', 5, '2026-01-01', 5, null);
+insert into public.lessons (course_id, chapter_id, title, position)
+  select 'ai-for-students', c.id, 'L' || g, g from public.chapters c, generate_series(1, 10) g where c.id::text like 'b1c00000-%';
+insert into public.schools (id, name, code, teacher_code, batch_start) values
+  ('b1500000-0000-0000-0000-00000000000a', 'Batch A School', 'BA-1', 'BA-T', now() - interval '7 days 1 hour'),
+  ('b1500000-0000-0000-0000-00000000000b', 'Batch B School', 'BB-1', 'BB-T', now() - interval '1 hour'),
+  ('b1500000-0000-0000-0000-00000000000c', 'Batch C School', 'BC-1', 'BC-T', now() + interval '6 days');
+create function pg_temp.kid(n int, school char, pct int[], phone text, extra text default '') returns uuid language plpgsql as $$
+declare v_id uuid := ('b1a00000-0000-0000-0000-0000000000' || lpad(n::text, 2, '0'))::uuid; i int;
+begin
+  insert into auth.users (id, email) values (v_id, 'kid' || n || '@x.in');
+  insert into public.profiles (id, role, full_name, guardian_name, guardian_phone, grade, school_id, is_test)
+    values (v_id, 'student', 'Kid' || n || ' Rao', 'Parent' || n, phone, 9, ('b1500000-0000-0000-0000-00000000000' || school)::uuid, extra = 'test')
+    on conflict (id) do update set role = 'student', full_name = excluded.full_name, guardian_phone = excluded.guardian_phone,
+      school_id = excluded.school_id, is_test = excluded.is_test, guardian_name = excluded.guardian_name, grade = 9;
+  if extra <> 'unpaid' then insert into public.course_access (student_id, course_id, source, granted_at) values (v_id, 'ai-for-students', 'admin', now() - interval '20 days'); end if;
+  for i in 1..coalesce(cardinality(pct), 0) loop
+    insert into public.lesson_progress (student_id, lesson_id, watched_pct)
+      select v_id, l.id, pct[i] from public.lessons l where l.chapter_id = 'b1c00000-0000-0000-0000-000000000002' and l.position = i;
+  end loop;
+  return v_id;
+end $$;
+-- Batch A (Module 2): 0, 0.5, 50, 89.9, 90, 100 % of the Module 2 video. Kids 5, 6 and 13 share one parent number.
+select pg_temp.kid(1, 'a', null, '+919822000001'), pg_temp.kid(2, 'a', array[5], '+919822000002'),
+  pg_temp.kid(3, 'a', array[50,50,50,50,50,50,50,50,50,50], '+919822000003'),
+  pg_temp.kid(4, 'a', array[90,90,90,90,90,90,90,90,90,89], '+919822000004'),
+  pg_temp.kid(5, 'a', array[90,90,90,90,90,90,90,90,90,90], '+919822000005'),
+  pg_temp.kid(6, 'a', array[100,100,100,100,100,100,100,100,100,100], '+919822000005'),
+  pg_temp.kid(13, 'a', array[100,100,100,100,100,100,100,100,100,100], '+919822000005'),
+  pg_temp.kid(7, 'b', null, '+919822000007'), pg_temp.kid(8, 'c', null, '+919822000008'),
+  pg_temp.kid(9, 'a', null, '+919822000009'), pg_temp.kid(10, 'a', null, '+919822000010', 'test'),
+  pg_temp.kid(11, 'a', null, '+919822000011'), pg_temp.kid(12, 'a', null, '+919822000012', 'unpaid');
+update public.profiles set duplicate_of = 'b1a00000-0000-0000-0000-000000000001' where id = 'b1a00000-0000-0000-0000-000000000011';
+insert into public.wa_optouts (phone) values ('+919822000009') on conflict do nothing;
+-- Module 2 has a quiz (Kid3 8/10) and an assignment (Kid4 pending, Kid5 evaluated); no PDF.
+insert into public.quizzes (id, chapter_id, title, published) values ('b1e00000-0000-0000-0000-000000000002', 'b1c00000-0000-0000-0000-000000000002', 'M2 quiz', true);
+insert into public.quiz_attempts (quiz_id, student_id, answers, score, total, passed) values ('b1e00000-0000-0000-0000-000000000002', 'b1a00000-0000-0000-0000-000000000003', '{}', 8, 10, true);
+insert into public.assignments (id, chapter_id, title, instructions, allow_text, max_marks, published)
+  values ('b1f00000-0000-0000-0000-000000000002', 'b1c00000-0000-0000-0000-000000000002', 'M2 task', 'Do it', true, 10, true);
+insert into public.assignment_submissions (assignment_id, student_id, text_answer, status, marks) values
+  ('b1f00000-0000-0000-0000-000000000002', 'b1a00000-0000-0000-0000-000000000004', 'x', 'submitted', null),
+  ('b1f00000-0000-0000-0000-000000000002', 'b1a00000-0000-0000-0000-000000000005', 'x', 'graded', 7);
+insert into public.wa_templates (key, title, campaign, language, category, body, params, active) values
+  ('bt_mod_notwatch', 'Module not started', 'bt_mod_notwatch', 'kn', 'utility', '{{1}} M{{2}} {{3}} {{4}}% {{5}} {{6}} {{7}}',
+    array['{student_first}', 'field:module_number', 'field:module_title', 'field:module_video', 'field:pdf', 'field:quiz_result', 'field:assignment_result'], true),
+  ('bt_mod_progress', 'Module in progress', 'bt_mod_progress', 'kn', 'utility', '{{1}} M{{2}} {{3}} {{4}}% {{5}} {{6}} {{7}}',
+    array['{student_first}', 'field:module_number', 'field:module_title', 'field:module_video', 'field:pdf', 'field:quiz_result', 'field:assignment_result'], true),
+  ('bt_mod_watched', 'Module watched', 'bt_mod_watched', 'kn', 'utility', '{{1}} M{{2}} {{3}} {{4}}% {{5}} {{6}} {{7}}',
+    array['{student_first}', 'field:module_number', 'field:module_title', 'field:module_video', 'field:pdf', 'field:quiz_result', 'field:assignment_result'], true);
+create function pg_temp.report_rule(k text, tpl text, video jsonb) returns void language plpgsql as $$
+begin
+  insert into public.automation_rules (key, title, engine, recipient, template_key, mode, timing, frequency, module_source, dedupe_group,
+      priority, purpose, at_time, days, expiry_hours, cond_tree)
+  values (k, k, 'v3', 'parent', tpl, 'on', '{"mode":"weekly"}', 'once_per_module', 'current', 'parent_progress', 85, 'learning', '00:00',
+    array[extract(isodow from now() at time zone 'Asia/Kolkata')::smallint], 48,
+    jsonb_build_object('all', jsonb_build_array('{"field":"enrolled","op":"eq","value":true}'::jsonb,
+      '{"field":"current_module","op":"between","value":[2,5]}'::jsonb) || video));
+  update public.automation_rules set mode = 'on' where key = k;
+end $$;
+select pg_temp.report_rule('rep_not', 'bt_mod_notwatch', '[{"field":"video_pct","op":"eq","value":0,"module":"current"}]');
+select pg_temp.report_rule('rep_prog', 'bt_mod_progress', '[{"field":"video_pct","op":"gt","value":0,"module":"current"},{"field":"video_pct","op":"lt","value":90,"module":"current"}]');
+select pg_temp.report_rule('rep_done', 'bt_mod_watched', '[{"field":"video_pct","op":"gte","value":90,"module":"current"}]');
+create function pg_temp.rep(n int) returns text language sql as $$
+  select string_agg(q.rule_key || '@m' || q.module || ':' || q.status, ',' order by q.created_at) from public.message_queue q
+  where q.student_id = ('b1a00000-0000-0000-0000-0000000000' || lpad(n::text, 2, '0'))::uuid and q.rule_key like 'rep\_%' $$;
+create function pg_temp.next_week() returns void language sql as $$ update public.wa_rule_state set last_occ = null where rule_key like 'rep\_%' $$;
+
+select 'V901 current module follows each batch schedule (A=2, B=1, C=0)' t,
+  public.wa_module_of(public.wa_current_module('b1a00000-0000-0000-0000-000000000001')) = 2
+  and public.wa_module_of(public.wa_current_module('b1a00000-0000-0000-0000-000000000007')) = 1
+  and public.wa_module_of(public.wa_current_module('b1a00000-0000-0000-0000-000000000008')) = 0 as pass;
+select 'V902 exact video %: 0, 0.5, 50, 89.9, 90, 100 (no rounding across 90)' t,
+  array(select public.wa_module_pct_exact(('b1a00000-0000-0000-0000-0000000000' || lpad(n::text, 2, '0'))::uuid, 'b1c00000-0000-0000-0000-000000000002')::numeric(5,1)
+        from unnest(array[1,2,3,4,5,6]) n) = array[0, 0.5, 50, 89.9, 90, 100]::numeric(5,1)[] as pass;
+select public.wa_v3_tick();
+select 'V903 one report per kid by status: 0→not, 0.5/50/89.9→progress, 90/100→watched, all Module 2' t,
+  pg_temp.rep(1) = 'rep_not@m2:queued' and pg_temp.rep(2) = 'rep_prog@m2:queued' and pg_temp.rep(3) = 'rep_prog@m2:queued'
+  and pg_temp.rep(4) = 'rep_prog@m2:queued' and pg_temp.rep(5) = 'rep_done@m2:queued' and pg_temp.rep(6) = 'rep_done@m2:queued' as pass;
+select 'V904 Module 1 batch, unstarted batch, opted-out, test, duplicate and unpaid get no dynamic report' t,
+  pg_temp.rep(7) is null and pg_temp.rep(8) is null and pg_temp.rep(9) is null and pg_temp.rep(10) is null
+  and pg_temp.rep(11) is null and pg_temp.rep(12) is null as pass;
+select 'V905 shared parent number: each sibling gets their own report' t,
+  (select count(distinct student_id) from public.message_queue where phone = '+919822000005' and rule_key like 'rep\_%') = 3 as pass;
+select 'V906 values all from Module 2; missing PDF/quiz/assignment shown as such, real results shown' t,
+  (select params = '["Kid1","2","Prompt power","0","No PDF","Not attempted","Not submitted"]' from public.message_queue where rule_key = 'rep_not' and student_id = 'b1a00000-0000-0000-0000-000000000001')
+  and (select params ->> 3 = '1' from public.message_queue where student_id = 'b1a00000-0000-0000-0000-000000000002' and rule_key like 'rep\_%')
+  and (select params ->> 3 = '89' and params ->> 6 = 'Pending review' from public.message_queue where student_id = 'b1a00000-0000-0000-0000-000000000004' and rule_key like 'rep\_%')
+  and (select params ->> 5 = '8/10 (passed)' from public.message_queue where student_id = 'b1a00000-0000-0000-0000-000000000003' and rule_key like 'rep\_%')
+  and (select params ->> 6 = 'Evaluated: 7 marks' from public.message_queue where student_id = 'b1a00000-0000-0000-0000-000000000005' and rule_key like 'rep\_%') as pass;
+select 'V907 queue stores module, group and identity student+module' t,
+  (select bool_and(dedupe_group = 'parent_progress' and group_key = student_id || ':m2:parent' and module = 2 and expires_at = intended_at + interval '48 hours')
+   from public.message_queue where rule_key like 'rep\_%') as pass;
+do $$ begin insert into public.message_queue (rule_key, template_key, dedupe, phone, student_id, dedupe_group, group_key, module)
+  values ('rep_prog', 'bt_mod_progress', 'race', '+919822000001', 'b1a00000-0000-0000-0000-000000000001', 'parent_progress', 'b1a00000-0000-0000-0000-000000000001:m2:parent', 2);
+  raise exception 'V908 FAIL'; exception when unique_violation then raise notice 'V908 pass: a second live report for the same student+module is refused by the index'; end $$;
+-- Kid1 starts watching after the queue was built: the same row becomes the In-progress report (no duplicate).
+insert into public.lesson_progress (student_id, lesson_id, watched_pct)
+  select 'b1a00000-0000-0000-0000-000000000001', l.id, 50 from public.lessons l where l.chapter_id = 'b1c00000-0000-0000-0000-000000000002';
+select pg_temp.v3send();
+select 'V909 progress changed before sending: switched to the right report, one message' t,
+  pg_temp.rep(1) = 'rep_prog@m2:sent' and (select params ->> 3 = '50' from public.message_queue where student_id = 'b1a00000-0000-0000-0000-000000000001' and rule_key like 'rep\_%') as pass;
+select 'V910 shared number: 2 utility a day, the third waits for tomorrow with its intended time kept' t,
+  (select count(*) from public.message_queue where phone = '+919822000005' and status = 'sent') = 2
+  and (select count(*) from public.message_queue where phone = '+919822000005' and status = 'queued' and next_try > now() and due_at = intended_at) = 1 as pass;
+-- Next Monday, still Module 2, Kid3 now at 95%: no second report for Module 2.
+update public.lesson_progress set watched_pct = 95 where student_id = 'b1a00000-0000-0000-0000-000000000003';
+select pg_temp.next_week(); select public.wa_v3_tick();
+select 'V911 at most one parent report per student per module across the three rules' t,
+  (select count(*) from public.message_queue where rule_key like 'rep\_%' and module = 2 and status in ('queued','sending','sent')
+   group by student_id order by 1 desc limit 1) = 1 and pg_temp.rep(3) = 'rep_prog@m2:sent' as pass;
+-- Batch A moves to Module 3, Batch B to Module 2, Batch C to Module 1 (the 21 December example).
+update public.schools set batch_start = batch_start - interval '7 days' where id::text like 'b1500000-%';
+select pg_temp.next_week(); select public.wa_v3_tick();
+select 'V912 next week: A gets Module 3, B gets Module 2, C (Module 1) still none from the dynamic rules' t,
+  pg_temp.rep(1) like '%rep_not@m3:queued' and pg_temp.rep(7) = 'rep_not@m2:queued' and pg_temp.rep(8) is null as pass;
+-- Batch B moves on again before its Module 2 report is sent: cancelled, never re-labelled as Module 3.
+update public.schools set batch_start = batch_start - interval '7 days' where id = 'b1500000-0000-0000-0000-00000000000b';
+update public.message_queue set next_try = null where rule_key like 'rep\_%' and status = 'queued';
+select pg_temp.v3send();
+select 'V913 a queued report whose batch moved on is cancelled, not switched to another module' t,
+  pg_temp.rep(7) = 'rep_not@m2:skipped' and (select error like 'Cancelled: Current module changed%' from public.message_queue where student_id = 'b1a00000-0000-0000-0000-000000000007' and rule_key like 'rep\_%') as pass;
+-- A failed send does not block the module for good.
+update public.message_queue set status = 'failed' where student_id = 'b1a00000-0000-0000-0000-000000000002' and module = 3 and rule_key like 'rep\_%';
+select pg_temp.next_week(); select public.wa_v3_tick();
+select 'V914 failed report: the next run queues it again' t, pg_temp.rep(2) like '%rep_not@m3:failed,rep_not@m3:queued' as pass;
+-- Module 5 and beyond: no Module 6.
+update public.schools set batch_start = now() - interval '60 days' where id = 'b1500000-0000-0000-0000-00000000000a';
+update public.message_queue set status = 'skipped' where rule_key like 'rep\_%' and status = 'queued';
+select pg_temp.next_week(); select public.wa_v3_tick();
+update public.message_queue set status = 'sent', sent_at = now() where rule_key like 'rep\_%' and module = 5 and status = 'queued';
+select pg_temp.next_week(); select public.wa_v3_tick();
+select 'V915 Module 5 is the last: one report, no Module 6' t,
+  (select count(*) from public.message_queue where student_id = 'b1a00000-0000-0000-0000-000000000001' and rule_key like 'rep\_%' and module = 5) = 1
+  and not exists (select 1 from public.message_queue where rule_key like 'rep\_%' and module > 5) as pass;
+select 'V916 Module 1 rules (fixed module) are untouched: current_module = 1 still works for Batch B-style kids' t,
+  public.wa_eval('{"all":[{"field":"current_module","op":"eq","value":1},{"field":"video_pct","op":"eq","value":0,"module":1}]}',
+    'b1a00000-0000-0000-0000-000000000008', null) = (public.wa_module_of(public.wa_current_module('b1a00000-0000-0000-0000-000000000008')) = 1) as pass;
+select 'V917 >= and <= operators' t, public.wa_cmp('90', 'gte', '90') and not public.wa_cmp('89.9', 'gte', '90') and public.wa_cmp('5', 'lte', '5') as pass;
+
+-- Preview (read-only)
+select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+create temp table y_prev as select public.wa_v3_module_preview('parent_progress', 50) j;
+reset role;
+select 'V918 preview shows module, title, %, category, template, values, send time and reasons' t,
+  (select (j ->> 'total')::int > 5 and exists (select 1 from jsonb_array_elements(j -> 'rows') r where r ? 'module_title' and r ? 'video_pct' and r ? 'campaign'
+     and r ? 'send_at' and r ? 'reason' and r ? 'values' and r ? 'school' and r ? 'batch') from y_prev) as pass;
+
+-- Payments
+update public.automation_rules set mode = 'off' where engine = 'v3';
+insert into public.wa_templates (key, title, campaign, language, category, body, params, active) values
+  ('pay_ok', 'Payment received', 'pay_ok', 'kn', 'utility', 'Rs {{1}} ref {{2}}', array['field:pay_amount', 'field:pay_ref'], true);
+insert into public.automation_rules (key, title, engine, event_kind, recipient, template_key, mode, frequency, purpose)
+  values ('pay_rule', 'pay', 'v3', 'payment_success', 'parent', 'pay_ok', 'on', 'once_per_event', 'service');
+update public.automation_rules set mode = 'on' where key = 'pay_rule';
+select public.wa_v3_tick();
+insert into public.purchases (course_id, reference, phone, amount_paise, status, claimed_by, claimed_at) values
+  ('ai-for-students', 'pay_Y1', '+919822000003', 29900, 'claimed', 'b1a00000-0000-0000-0000-000000000003', now()),
+  ('ai-for-students', 'pay_Y2', '+919822000003', 49900, 'claimed', 'b1a00000-0000-0000-0000-000000000003', now()),
+  ('ai-for-students', 'free_Y3', '+919822000004', 0, 'claimed', 'b1a00000-0000-0000-0000-000000000004', now()),
+  ('ai-for-students', 'pay_Y4', '+919822000006', 29900, 'pending', null, null);
+select public.wa_v3_tick();
+select 'V919 ₹299 payment → receipt 299 with its own reference; a second payment gets its own receipt' t,
+  (select array_agg(params::text order by params::text) from public.message_queue where rule_key = 'pay_rule' and student_id = 'b1a00000-0000-0000-0000-000000000003')
+    = array['["299", "pay_Y1"]', '["499", "pay_Y2"]'] as pass;
+select 'V920 manual course access makes no payment event' t,
+  not exists (select 1 from public.wa_events where kind = 'payment_success' and student_id = 'b1a00000-0000-0000-0000-000000000007') as pass;
+select 'V921 unlinked guest payment is parked, not lost' t,
+  exists (select 1 from public.wa_event_waits w join public.wa_events e on e.id = w.event_id where w.rule_key = 'pay_rule' and e.ref = (select id::text from public.purchases where reference = 'pay_Y4')) as pass;
+update public.purchases set claimed_by = 'b1a00000-0000-0000-0000-000000000006', status = 'claimed', claimed_at = now() where reference = 'pay_Y4';
+select public.wa_v3_tick();
+select 'V922 linked later: the parked payment is confirmed with its own amount and reference' t,
+  (select params = '["299", "pay_Y4"]' from public.message_queue where rule_key = 'pay_rule' and student_id = 'b1a00000-0000-0000-0000-000000000006')
+  and not exists (select 1 from public.wa_event_waits where rule_key = 'pay_rule') as pass;
+update public.message_queue set next_try = null where rule_key = 'pay_rule';
+select pg_temp.v3send();
+select 'V923 free/complimentary access: no amount, the confirmation is blocked with a clear reason' t,
+  (select status = 'skipped' and error like 'Cancelled: Blank value for {{1}} (field:pay_amount)%' from public.message_queue where rule_key = 'pay_rule' and student_id = 'b1a00000-0000-0000-0000-000000000004') as pass;
+select 'V924 a payment is never confirmed twice' t,
+  (select count(*) = count(distinct event_id) from public.message_queue where rule_key = 'pay_rule') as pass;
+
+-- Delayed evaluation + conversion groups
+insert into public.wa_templates (key, title, campaign, language, category, body, params, active) values
+  ('bt_enroll1', 'Generic offer', 'bt_enroll1', 'en', 'marketing', 'Join for Rs {{1}}', array['field:price'], true),
+  ('bt_m0_enroll', 'M0 offer', 'bt_m0_enroll', 'en', 'marketing', 'Well done, join for Rs {{1}}', array['field:price'], true);
+update public.automation_rules set mode = 'off' where engine = 'v3';
+insert into public.automation_rules (key, title, engine, event_kind, recipient, template_key, mode, frequency, purpose, priority, dedupe_group, timing, cond_tree)
+values ('off_gen', 'Generic offer', 'v3', 'quiz_failed', 'student', 'bt_enroll1', 'on', 'once_per_person', 'conversion', 10, 'student_offer',
+        '{"mode":"after","minutes":120}', '{"field":"video_pct","op":"gte","value":90,"module":0}'),
+       ('off_m0', 'M0 offer', 'v3', 'quiz_passed', 'student', 'bt_m0_enroll', 'on', 'once_per_person', 'conversion', 20, 'student_offer',
+        '{"mode":"after","minutes":0}', '{}');
+update public.automation_rules set mode = 'on' where key in ('off_gen', 'off_m0');
+select public.wa_v3_tick();
+insert into auth.users (id, email) values ('b1a00000-0000-0000-0000-000000000020', 'k20@x.in'), ('b1a00000-0000-0000-0000-000000000021', 'k21@x.in'), ('b1a00000-0000-0000-0000-000000000022', 'k22@x.in');
+insert into public.profiles (id, role, full_name, guardian_name, guardian_phone, student_phone, grade, school_id) values
+  ('b1a00000-0000-0000-0000-000000000020', 'student', 'Kid20', 'P20', '+919822000020', '+919822100020', 9, 'b1500000-0000-0000-0000-00000000000a'),
+  ('b1a00000-0000-0000-0000-000000000021', 'student', 'Kid21', 'P21', '+919822000021', '+919822100021', 9, 'b1500000-0000-0000-0000-00000000000a'),
+  ('b1a00000-0000-0000-0000-000000000022', 'student', 'Kid22', 'P22', '+919822000022', '+919822100022', 9, 'b1500000-0000-0000-0000-00000000000b')
+  on conflict (id) do update set role = 'student', student_phone = excluded.student_phone, school_id = excluded.school_id, guardian_phone = excluded.guardian_phone;
+insert into public.wa_events (kind, ref, student_id) values ('quiz_failed', 'y-k20', 'b1a00000-0000-0000-0000-000000000020'),
+  ('quiz_failed', 'y-k21', 'b1a00000-0000-0000-0000-000000000021'), ('quiz_failed', 'y-k22', 'b1a00000-0000-0000-0000-000000000022');
+select public.wa_v3_tick();
+select 'V925 a delayed message is queued even though its condition is not met yet (checked when due)' t,
+  (select count(*) from public.message_queue where rule_key = 'off_gen' and status = 'queued' and next_try > now()) = 3 as pass;
+insert into public.wa_events (kind, ref, student_id) values ('quiz_passed', 'y-k20p', 'b1a00000-0000-0000-0000-000000000020');
+select public.wa_v3_tick();
+select 'V926 the personalised offer replaces the waiting generic one' t,
+  (select status = 'skipped' and error = 'Replaced by: M0 offer' from public.message_queue where rule_key = 'off_gen' and student_id = 'b1a00000-0000-0000-0000-000000000020')
+  and (select status = 'queued' from public.message_queue where rule_key = 'off_m0' and student_id = 'b1a00000-0000-0000-0000-000000000020') as pass;
+update public.message_queue set status = 'sent', sent_at = now(), dispatch_at = now() where rule_key = 'off_gen' and student_id = 'b1a00000-0000-0000-0000-000000000021';
+insert into public.wa_events (kind, ref, student_id) values ('quiz_passed', 'y-k21p', 'b1a00000-0000-0000-0000-000000000021');
+select public.wa_v3_tick();
+select 'V927 a generic offer already sent blocks the personalised one, with a reason' t,
+  not exists (select 1 from public.message_queue where rule_key = 'off_m0' and student_id = 'b1a00000-0000-0000-0000-000000000021')
+  and exists (select 1 from public.wa_decisions where rule_key = 'off_m0' and student_id = 'b1a00000-0000-0000-0000-000000000021' and reason like 'Already sent in group student_offer%') as pass;
+insert into public.course_access (student_id, course_id, source) values ('b1a00000-0000-0000-0000-000000000022', 'ai-for-students', 'admin');
+update public.message_queue set next_try = null where rule_key in ('off_gen', 'off_m0') and status = 'queued';
+select pg_temp.v3send();
+select 'V928 a delayed conversion message is cancelled when the student pays meanwhile' t,
+  (select status = 'skipped' and error like 'Cancelled:%' from public.message_queue where rule_key = 'off_gen' and student_id = 'b1a00000-0000-0000-0000-000000000022') as pass;
+
+-- Pricing: same resolver as checkout
+update public.schools set price_inr = 499, offer_ends_at = null where id = 'b1500000-0000-0000-0000-00000000000a';
+update public.schools set price_inr = 799, offer_ends_at = now() + interval '2 days' where id = 'b1500000-0000-0000-0000-00000000000b';
+update public.schools set price_inr = 299, offer_ends_at = now() - interval '1 hour' where id = 'b1500000-0000-0000-0000-00000000000c';
+select 'V929 school prices 499 / 799, expired offer falls back to the checkout course price' t,
+  public.checkout_price_inr('ai-for-students', 'b1a00000-0000-0000-0000-000000000001') = 499
+  and public.checkout_price_inr('ai-for-students', 'b1a00000-0000-0000-0000-000000000007') = 799
+  and public.checkout_price_inr('ai-for-students', 'b1a00000-0000-0000-0000-000000000008') = (select price_inr from public.courses where id = 'ai-for-students')
+  and public.wa_student_field('price', 'b1a00000-0000-0000-0000-000000000007', null) = '799' as pass;
+select 'V930 price filler = checkout price (number, no ₹) and never takes a fallback' t,
+  (select public.wa_render_params(t, '{}', '[]', null, 'b1a00000-0000-0000-0000-000000000007', null) = '["799"]'
+     and public.wa_render_params(t, '{}', '[]', null, 'b1a00000-0000-0000-0000-000000000001', null) = '["499"]'
+   from public.wa_templates t where key = 'bt_m0_enroll') as pass;
+
+-- Template checks
+update public.wa_templates set campaign = E'\tbt_tab_name  ' where key = 'bt_enroll1';
+select 'V931 campaign names lose leading tabs / trailing spaces' t, (select campaign = 'bt_tab_name' from public.wa_templates where key = 'bt_enroll1') as pass;
+do $$ begin update public.wa_templates set campaign = E'bt\u0007x' where key = 'bt_enroll1'; raise exception 'V932 FAIL';
+exception when others then if sqlerrm like 'V932%' then raise; end if; raise notice 'V932 pass: %', sqlerrm; end $$;
+update public.wa_templates set body = 'Pay ₹499 now {{1}}' where key = 'bt_m0_enroll';
+select 'V933 warnings: hardcoded price, % twice, unmapped header' t,
+  (select public.wa_template_warnings(t) ->> 0 like 'Price or amount typed%' from public.wa_templates t where key = 'bt_m0_enroll')
+  and public.wa_template_warnings(row('x','x','x','en','utility',array['field:watched_pct'],'{{1}}% done',null,true,now(),'[]','image','',null,false)::public.wa_templates)::text like '%sign twice%Needs a image%'
+  and public.wa_template_warnings(row('x','x','x','en','utility',array['{student_first}','499'],'{{1}} pay {{2}}',null,true,now(),'[]','none','',null,false)::public.wa_templates)::text like '%{{2}} is a fixed number (499)%' as pass;
+select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+insert into public.automation_rules (key, title, engine, event_kind, template_key, mode) values ('y_bad', 'bad', 'v3', 'quiz_failed', 'pay_ok', 'off');
+do $$ begin perform public.admin_wa_v3_set_mode('y_bad', 'on'); raise exception 'V934 FAIL';
+exception when others then if sqlerrm like 'V934%' then raise; end if; raise notice 'V934 pass: %', sqlerrm; end $$;
+-- Rule edits never move the event cursor back (no replay of old events).
+select public.admin_wa_v3_save(jsonb_build_object('key', 'off_gen', 'title', 'Generic offer v2', 'cond_tree', '{}'::jsonb));
+reset role;
+select public.wa_v3_tick();
+select 'V935 editing a rule does not replay events it already handled' t,
+  (select count(*) from public.message_queue where rule_key = 'off_gen') = 3 as pass;
+
+-- Scheduling and expiry
+insert into public.automation_rules (key, title, engine, timing, days, at_time) values ('y_mon', 'Monday 9', 'v3', '{"mode":"weekly"}', '{1}', '09:00');
+select 'V936 Monday 09:00 IST rule: next run is a Monday at 09:00 IST, and a 09:00 slot is kept, not moved a day' t,
+  (select extract(isodow from public.wa_rule_next_at(r) at time zone 'Asia/Kolkata') = 1
+      and (public.wa_rule_next_at(r) at time zone 'Asia/Kolkata')::time = '09:00' from public.automation_rules r where key = 'y_mon')
+  and public.wa_next_slot(((date_trunc('week', now() at time zone 'Asia/Kolkata')::date) + time '09:00') at time zone 'Asia/Kolkata', '09:00')
+      = ((date_trunc('week', now() at time zone 'Asia/Kolkata')::date) + time '09:00') at time zone 'Asia/Kolkata' as pass;
+insert into public.message_queue (rule_key, template_key, dedupe, phone, student_id, due_at, next_try)
+  values ('rep_not', 'bt_mod_notwatch', 'y-future', '+919822000001', 'b1a00000-0000-0000-0000-000000000001', now() + interval '3 days', now() + interval '3 days');
+select count(*) from public.automation_claim(50);
+select 'V937 a message due in 3 days does not expire before it is due' t,
+  (select status = 'queued' and expires_at > due_at from public.message_queue where dedupe = 'y-future') as pass;
+update public.message_queue set status = 'sending' where dedupe = 'y-future';
+select public.wa_delay((select id from public.message_queue where dedupe = 'y-future'), now() + interval '30 days', 'Daily utility limit (2)');
+select 'V938 a delay past the expiry skips the message instead of stretching it' t,
+  (select status = 'skipped' and error like 'Expired: Daily utility limit%' from public.message_queue where dedupe = 'y-future') as pass;
+insert into public.wa_optouts (phone) values ('+919822000002') on conflict do nothing;
+select count(*) from public.automation_claim(50);
+select 'V939 opting out cancels pending messages' t,
+  not exists (select 1 from public.message_queue where phone = '+919822000002' and status = 'queued') as pass;
+-- Test mode never reaches a live number.
+update public.wa_settings set test_mode = true where true;
+update public.message_queue set status = 'skipped' where status = 'queued';
+insert into public.message_queue (rule_key, template_key, dedupe, phone, student_id, params)
+  values ('off_m0', 'bt_m0_enroll', 'y-test', '+919822100020', 'b1a00000-0000-0000-0000-000000000020', '["499"]');
+update public.automation_rules set mode = 'on', enabled = true where key = 'off_m0';
+update public.message_queue set status = 'sending', claimed_at = now() where dedupe = 'y-test';
+create temp table y_disp as select public.wa_dispatch((select id from public.message_queue where dedupe = 'y-test')) d;
+select 'V940 test mode sends to the test number only' t,
+  (select d ->> 'phone' = '+919000000000' and (d ->> 'test')::boolean from y_disp) as pass;
+select 'V941 report: sends, costs, skips and test messages separately' t,
+  (select r ? 'live' and r ? 'test' and r -> 'live' ? 'cost_inr' and r ? 'skip_reasons' and r ? 'by_rule' from (select public.wa_report(7) r) x) as pass;
+update public.wa_settings set test_mode = true where true;

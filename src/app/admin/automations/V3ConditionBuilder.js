@@ -76,10 +76,10 @@ function Leaf({ node = DEFAULT_LEAF, path, onChange, catalog, operators }) {
         <option value="">Choose a field</option>{catalog.fields.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}
       </select></label>
       <label className="label">Rule<select className="input" disabled={!field} value={node.op || "eq"} onChange={(event) => update({ ...node, op: event.target.value, value: "" })}>
-        {ops.map((op) => <option key={op} value={op}>{({ eq: "is", neq: "is not", gt: "is greater than", lt: "is less than", between: "is between", contains: "includes", not_contains: "does not include", empty: "is empty", not_empty: "is not empty" })[op] || op}</option>)}
+        {ops.map((op) => <option key={op} value={op}>{({ eq: "is", neq: "is not", gt: "is greater than", gte: "is at least", lt: "is less than", lte: "is at most", between: "is between", contains: "includes", not_contains: "does not include", empty: "is empty", not_empty: "is not empty" })[op] || op}</option>)}
       </select></label>
     </div>
-    {field?.needs_module && <label className="label">Module<select className="input" value={node.module ?? "event"} onChange={(event) => update({ ...node, module: event.target.value === "event" ? "event" : Number(event.target.value) })}><option value="event">Same module as the event</option>{MODULES.map((module) => <option key={module} value={module}>Module {module}</option>)}</select></label>}
+    {field?.needs_module && <label className="label">Module<select className="input" value={node.module ?? "event"} onChange={(event) => update({ ...node, module: ["event", "current"].includes(event.target.value) ? event.target.value : Number(event.target.value) })}><option value="event">Same module as the event</option><option value="current">Current module (from the batch schedule)</option>{MODULES.map((module) => <option key={module} value={module}>Module {module}</option>)}</select></label>}
     {field?.key === "templates_sent" && <label className="label">Look back (days)<input className="input" type="number" min="1" max="365" value={node.days ?? 30} onChange={(event) => update({ ...node, days: Number(event.target.value) })} /></label>}
     {field && !emptyOp && <div className="grid gap-2 sm:grid-cols-2">
       {node.op === "between" ? <>
