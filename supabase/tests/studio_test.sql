@@ -3015,3 +3015,12 @@ select 'V943 account that signed in is "logged in"' t,
    and public.wa_filters_reason('{"logged_in":"no"}', ('b1a00000-0000-0000-0000-000000000060')::uuid) = 'has already logged in') as pass;
 select 'V944 a lead (no account) is never "logged in"' t,
   (not public.wa_filters_ok('{"logged_in":"yes"}', null) and public.wa_filters_ok('{"logged_in":"no"}', null)) as pass;
+-- Late joiners: module_unlocked uses the longer of 3 days and the rule's expiry; other events keep 3 days.
+select 'V945 tick: module_unlocked cut-off follows expiry_hours' t,
+  (position('greatest(interval ''3 days'', make_interval(hours => coalesce(r.expiry_hours, 24)))' in pg_get_functiondef('public.wa_v3_tick()'::regprocedure)) > 0
+   and position('else interval ''3 days'' end) then continue' in pg_get_functiondef('public.wa_v3_tick()'::regprocedure)) > 0) as pass;
+select 'V946 "Mark as opted out" is admins only' t,
+  (not has_function_privilege('anon', 'public.admin_wa_mark_optout(text, text)', 'execute')
+   and has_function_privilege('authenticated', 'public.admin_wa_mark_optout(text, text)', 'execute')) as pass;
+select 'V947 918722621464 is recorded as opted out' t,
+  public.automation_dnc('+918722621464') as pass;
