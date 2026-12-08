@@ -21,6 +21,15 @@ export async function saveAutomation(key, campaign, enabled, template) {
   return done(error);
 }
 
+// "Mark as opted out" (no WhatsApp webhooks): records the opt-out and cancels waiting messages to the number.
+export async function markOptedOut(phone) {
+  const supabase = await studioClient();
+  if (!supabase) return NOT_ADMIN;
+  const { data, error } = await supabase.rpc("admin_wa_mark_optout", { p_phone: String(phone || "").slice(0, 20) });
+  if (error) return done(error);
+  return { ...done(null), phone: data };
+}
+
 export async function retryMessage(id) {
   const supabase = await studioClient();
   if (!supabase) return NOT_ADMIN;

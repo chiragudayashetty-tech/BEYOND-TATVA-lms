@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Card } from "@/components/ui";
 import { createClient } from "@/lib/supabase/client";
+import { markOptedOut } from "./actions";
 
 const WEEKDAYS = [[1, "Monday"], [2, "Tuesday"], [3, "Wednesday"], [4, "Thursday"], [5, "Friday"], [6, "Saturday"], [7, "Sunday"]];
 
@@ -127,6 +128,30 @@ function SchoolSettings({ schools = [] }) {
   </Card>;
 }
 
+// No WhatsApp webhooks: when a family asks to stop, an admin records it here. Waiting messages to the number are
+// cancelled and no rule sends to it again.
+function OptOutForm() {
+  const [phone, setPhone] = useState("");
+  const [notice, setNotice] = useState("");
+  const [pending, start] = useTransition();
+  function submit(event) {
+    event.preventDefault();
+    if (!window.confirm(`Stop all WhatsApp messages to ${phone}? This cannot be undone here.`)) return;
+    start(async () => {
+      const result = await markOptedOut(phone);
+      setNotice(result.ok ? `${result.phone} is opted out. Waiting messages were cancelled.` : result.error);
+      if (result.ok) setPhone("");
+    });
+  }
+  return <Card title="Mark as opted out">
+    <form className="grid gap-3" onSubmit={submit}>
+      <p className="text-sm text-muted">Use this when a parent or student asks us to stop messaging them on WhatsApp.</p>
+      <label className="label">Phone number<input className="input" required inputMode="tel" placeholder="98765 43210" value={phone} onChange={(event) => setPhone(event.target.value)} /></label>
+      <div className="flex flex-wrap items-center gap-3"><button className="btn-secondary min-h-11" disabled={pending}>{pending ? "Saving…" : "Mark as opted out"}</button><p role="status" className="text-sm">{notice}</p></div>
+    </form>
+  </Card>;
+}
+
 export default function V3Settings({ settings, schools }) {
-  return <div className="space-y-4"><SettingsForm settings={settings} /><SchoolSettings schools={schools} /></div>;
+  return <div className="space-y-4"><SettingsForm settings={settings} /><OptOutForm /><SchoolSettings schools={schools} /></div>;
 }
