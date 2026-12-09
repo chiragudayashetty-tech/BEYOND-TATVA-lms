@@ -54,7 +54,7 @@ export default async function Dashboard() {
         </div>
       )}
 
-      <section aria-label="Welcome" className="mb-4 flex flex-col gap-4 rounded-3xl bg-primary p-5 text-primary-fg sm:p-6 lg:mb-6">
+      <section aria-label="Welcome" className="mb-4 flex flex-col gap-4 rounded-3xl bt-hero p-5 shadow-[0_20px_40px_-20px_rgb(79_70_229/0.6)] sm:p-6 lg:mb-6">
         <div className="flex items-center gap-3">
           <Mascot />
           <p className="rounded-2xl rounded-bl-sm bg-surface px-4 py-2.5 text-sm font-semibold text-fg">{tip}</p>

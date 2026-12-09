@@ -55,7 +55,7 @@ export default async function TeacherPage() {
 
   return (
     <Shell roles={["teacher"]} greeting>
-      <section className="mb-4 rounded-3xl bg-primary p-5 text-primary-fg sm:p-6 lg:mb-6">
+      <section className="mb-4 rounded-3xl bt-hero p-5 shadow-[0_20px_40px_-20px_rgb(79_70_229/0.6)] sm:p-6 lg:mb-6">
         <p className="text-sm opacity-90">{course.title}</p>
         <h1 className="mt-1 text-2xl font-semibold sm:text-3xl">{classes.map((c) => c.name).join(", ") || "My class"}</h1>
         <p className="mt-1 text-sm opacity-90">{students.length} student{students.length === 1 ? "" : "s"}</p>

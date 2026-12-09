@@ -23,10 +23,12 @@ const FACTS = [
 
 // inline: fills its box instead of covering the screen. title: replaces "Loading <label>…".
 export default function FactLoader({ label = "page", title, inline = false }) {
-  const [i, setI] = useState(() => Math.floor(Math.random() * FACTS.length));
+  // Same first fact on the server and in the browser (a random start broke hydration); shuffle after mount.
+  const [i, setI] = useState(0);
   useEffect(() => {
+    const s = window.setTimeout(() => setI(Math.floor(Math.random() * FACTS.length)), 0);
     const t = setInterval(() => setI((n) => (n + 1) % FACTS.length), 3500);
-    return () => clearInterval(t);
+    return () => { clearTimeout(s); clearInterval(t); };
   }, []);
   return (
     <div role="status" aria-live="polite" className={inline ? "grid min-h-80 place-items-center px-4 py-10" : "fixed inset-0 z-[55] grid place-items-center bg-bg/80 px-4 backdrop-blur-sm"}>

@@ -7,7 +7,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { LoaderCircle } from "lucide-react";
 import { safeNext } from "@/lib/safe-next";
-import Logo from "@/components/Logo";
+import AuthShell from "@/components/AuthShell";
 import { createClient } from "@/lib/supabase/client";
 
 import { cleanEmail, indianMobile, parseLoginId, passwordProblem, showPhone } from "@/lib/login-id";
@@ -422,7 +422,7 @@ function LoginForm() {
       </button>
     </div>}
     <div className="mb-3 flex justify-end"><LangToggle lang={lang} onChange={changeLang} /></div>
-    <div className="card p-6 shadow-xl shadow-black/5 sm:p-8">
+    <div className="bt-auth-card bt-rise p-6 sm:p-8">
       {mode === "codeSent" && byWhatsApp && <div className="mb-3 grid h-14 w-14 place-items-center rounded-2xl bg-[#25D366]/15"><WhatsAppIcon className="h-8 w-8" /></div>}
       <h1 className="text-2xl font-semibold">{mode === "addEmail" ? t.addEmailTitle : mode === "pick" ? t.pickTitle : mode === "signup" ? t.signupTitle : mode === "forgot" ? t.forgotTitle : mode === "whatsapp" ? t.whatsappTitle : mode === "codeSent" && byWhatsApp ? t.codeTitle : t.signinTitle}</h1>
       {mode !== "codeSent" && mode !== "pick" && <p className="mt-1 text-sm text-muted">
@@ -437,7 +437,7 @@ function LoginForm() {
             <input id="wa-phone" className="input text-lg" type="tel" inputMode="numeric" value={contact} onChange={(e) => setContact(e.target.value)}
               placeholder={t.waPlaceholder} autoComplete="tel-national" required />
           </div>
-          <button disabled={busy || wait > 0} className="btn-primary min-h-12 w-full py-3">{busy ? t.sending : wait > 0 ? t.sendAgain(wait) : <><WhatsAppIcon className="h-5 w-5 [&>path]:fill-white" /> {t.send}</>}</button>
+          <button disabled={busy || wait > 0} className="btn-primary bt-cta min-h-12 w-full py-3">{busy ? t.sending : wait > 0 ? t.sendAgain(wait) : <><WhatsAppIcon className="h-5 w-5 [&>path]:fill-white" /> {t.send}</>}</button>
           <p className="text-center text-xs text-muted">⏱️ {t.waitNote}<br />{t.newHere}</p>
         </form>
         <div className="my-6 flex items-center gap-3 text-xs text-muted">
@@ -489,7 +489,7 @@ function LoginForm() {
           </div>}
           {/* Bots fill every field; people never see this one. */}
           <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
-          <button disabled={busy} className="btn-primary min-h-12 w-full py-3">
+          <button disabled={busy} className="btn-primary bt-cta min-h-12 w-full py-3">
             {busy ? (mode === "signup" ? "Creating account…" : "Signing in…") : mode === "signup" ? "Create account" : "Sign in"}
           </button>
         </form>
@@ -506,14 +506,14 @@ function LoginForm() {
       {mode === "addEmail" && (notice === "emailSent" ? (
         <div className="mt-6 space-y-3 text-sm">
           <p className="rounded-xl bg-success-soft p-3 text-success">We sent a link to <b>{cleanEmail(email)}</b>. Tap it to confirm your email (check Spam too). You can carry on now.</p>
-          <button type="button" onClick={finish} className="btn-primary min-h-12 w-full py-3">Continue</button>
+          <button type="button" onClick={finish} className="btn-primary bt-cta min-h-12 w-full py-3">Continue</button>
         </div>
       ) : (
         <form onSubmit={addEmail} className="mt-6 space-y-3">
           <label className="label" htmlFor="add-email">Email (student&apos;s or parent&apos;s)</label>
           <input id="add-email" className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com"
             autoComplete="email" autoCapitalize="none" spellCheck={false} required autoFocus />
-          <button disabled={busy} className="btn-primary min-h-12 w-full py-3">{busy ? "Saving…" : "Save email"}</button>
+          <button disabled={busy} className="btn-primary bt-cta min-h-12 w-full py-3">{busy ? "Saving…" : "Save email"}</button>
           <button type="button" onClick={finish} className="min-h-11 w-full text-sm text-muted hover:text-fg">Skip for now</button>
         </form>
       ))}
@@ -527,7 +527,7 @@ function LoginForm() {
       ) : (
         <form onSubmit={forgot} className="mt-6 space-y-3">
           <input className="input" value={contact} onChange={(e) => setContact(e.target.value)} placeholder="Mobile number or email" autoComplete="username" autoCapitalize="none" required />
-          <button disabled={busy} className="btn-primary min-h-12 w-full py-3">{busy ? "Sending…" : "Reset my password"}</button>
+          <button disabled={busy} className="btn-primary bt-cta min-h-12 w-full py-3">{busy ? "Sending…" : "Reset my password"}</button>
           <button type="button" onClick={() => go(HOME)} className="min-h-11 w-full text-sm text-muted hover:text-fg">Back to sign in</button>
         </form>
       ))}
@@ -537,7 +537,7 @@ function LoginForm() {
           <label className="label" htmlFor="code-to">{WHATSAPP_CODES ? "Mobile number (WhatsApp) or email" : "Email"}</label>
           <input id="code-to" className="input" type={WHATSAPP_CODES ? "text" : "email"} value={contact} onChange={(e) => setContact(e.target.value)}
             placeholder={WHATSAPP_CODES ? "Mobile number or email" : "you@example.com"} autoComplete="username" autoCapitalize="none" spellCheck={false} required />
-          <button disabled={busy || wait > 0} className="btn-primary min-h-12 w-full py-3">{busy ? "Sending…" : wait > 0 ? `Send again in ${wait}s` : byWhatsApp ? "Send code on WhatsApp" : "Send code"}</button>
+          <button disabled={busy || wait > 0} className="btn-primary bt-cta min-h-12 w-full py-3">{busy ? "Sending…" : wait > 0 ? `Send again in ${wait}s` : byWhatsApp ? "Send code on WhatsApp" : "Send code"}</button>
           <button type="button" onClick={() => go(HOME)} className="min-h-11 w-full text-sm text-muted hover:text-fg">Use a password instead</button>
         </form>
       )}
@@ -567,7 +567,7 @@ function LoginForm() {
             <OpenCodeChat kn={lang === "kn"} />
           </> : <p className="text-sm text-muted">We sent an {codeLength}-digit code to <b className="text-fg">{contact}</b>. You can also just tap the link in the email.</p>}
           <input className="input text-center text-2xl tracking-[0.3em]" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]*" maxLength={codeLength} value={code} onChange={(e) => onCode(e.target.value)} onPaste={(e) => { e.preventDefault(); onCode(e.clipboardData.getData("text")); }} placeholder={"•".repeat(codeLength)} aria-label={`${codeLength}-digit code`} autoFocus required />
-          <button disabled={busy} className="btn-primary min-h-12 w-full py-3">{busy ? t.checking : t.verify}</button>
+          <button disabled={busy} className="btn-primary bt-cta min-h-12 w-full py-3">{busy ? t.checking : t.verify}</button>
           <p className="text-center text-sm text-muted">{t.noCode}{" "}
             {wait > 0
               ? <span>{t.resendIn} <b className="tabular-nums text-fg">{Math.floor(wait / 60)}:{String(wait % 60).padStart(2, "0")}</b></span>
@@ -587,14 +587,11 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <div className="grid min-h-screen bg-bg place-items-center px-4 py-10">
-      <div className="w-full max-w-md">
-        <div className="mb-8 flex justify-center"><Logo /></div>
-        <Suspense fallback={<div className="card"><FactLoader inline label="sign in" /></div>}>
-          <LoginForm />
-        </Suspense>
-        <SocialLinks className="mt-4 justify-center" />
-      </div>
-    </div>
+    <AuthShell>
+      <Suspense fallback={<div className="bt-auth-card"><FactLoader inline label="sign in" /></div>}>
+        <LoginForm />
+      </Suspense>
+      <SocialLinks className="mt-4 justify-center" />
+    </AuthShell>
   );
 }

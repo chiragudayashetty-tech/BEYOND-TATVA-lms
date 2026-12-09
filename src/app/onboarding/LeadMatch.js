@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { CheckCircle2 } from "lucide-react";
-import Logo from "@/components/Logo";
+import AuthShell from "@/components/AuthShell";
 import FactLoader from "@/components/FactLoader";
 import { createClient } from "@/lib/supabase/client";
 import { track } from "@/lib/track-client";
@@ -58,11 +58,9 @@ export default function LeadMatch({ matches, paid, next, onSomeoneElse }) {
   return (
     <>
       {busy && <FactLoader title="Opening your course… please don't close this page." />}
-      <main className="grid min-h-dvh place-items-center bg-bg px-4 py-8">
-        <div className="w-full max-w-md">
-          <div className="mb-5 flex justify-center"><Logo /></div>
+      <AuthShell>
           {paid && <p className="mb-4 flex items-center gap-2 rounded-xl bg-success-soft p-3 text-sm font-semibold text-success"><CheckCircle2 className="h-5 w-5" /> Payment received</p>}
-          <section className="card p-5 sm:p-6">
+          <section className="bt-auth-card bt-rise p-5 sm:p-6">
             {!form ? (
               <>
                 <h1 className="text-xl font-bold">{matches.length > 1 ? "Who is joining?" : "Is this your child?"}</h1>
@@ -100,8 +98,7 @@ export default function LeadMatch({ matches, paid, next, onSomeoneElse }) {
             )}
             {error && <p role="alert" className="mt-3 rounded-xl bg-danger-soft p-3 text-sm text-danger">{error}</p>}
           </section>
-        </div>
-      </main>
+      </AuthShell>
     </>
   );
 }

@@ -27,7 +27,7 @@ export default function TopBar({ name, role, greeting }) {
   const unread = 0;
 
   return (
-    <header className="sticky top-0 z-30 border-b border-border bg-bg/85 backdrop-blur">
+    <header className="sticky top-0 z-30 bg-bg/80 backdrop-blur-md">
       <div className="flex items-center gap-3 px-4 py-3 sm:px-6 lg:px-8">
         <div className="min-w-0 flex-1 lg:flex-none">
           {greeting && (
@@ -40,7 +40,7 @@ export default function TopBar({ name, role, greeting }) {
 
         <form
           onSubmit={(e) => { e.preventDefault(); if (location.pathname !== "/search") startNavLoader(); router.push(`/search?q=${encodeURIComponent(q)}`); }}
-          className="ml-auto hidden w-full max-w-sm items-center gap-2 rounded-xl border border-border bg-surface px-3 md:flex"
+          className="ml-auto hidden w-full max-w-sm items-center gap-2 rounded-full border border-border/70 bg-surface px-4 shadow-sm md:flex"
         >
           <Search className="h-4 w-4 text-subtle" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search courses, lessons, topics" className="w-full bg-transparent py-2.5 text-sm outline-none placeholder:text-subtle" />
@@ -48,11 +48,11 @@ export default function TopBar({ name, role, greeting }) {
         </form>
 
         <div ref={ref} className="flex items-center gap-2">
-          <Link href="/search" aria-label="Search" className="grid h-11 w-11 place-items-center rounded-xl border border-border bg-surface text-muted md:hidden"><Search className="h-[18px] w-[18px]" /></Link>
+          <Link href="/search" aria-label="Search" className="grid h-11 w-11 place-items-center rounded-2xl border border-border/70 bg-surface text-muted shadow-sm md:hidden"><Search className="h-[18px] w-[18px]" /></Link>
           <ThemeToggle />
           <div className="relative">
             <button onClick={() => setMenu(menu === "bell" ? null : "bell")} aria-label="Notifications"
-              className="relative grid h-11 w-11 place-items-center rounded-xl border border-border bg-surface text-muted hover:text-fg">
+              className="relative grid h-11 w-11 place-items-center rounded-2xl border border-border/70 bg-surface text-muted shadow-sm hover:text-fg">
               <Bell className="h-[18px] w-[18px]" />
               {unread > 0 && <span className="absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-danger px-1 text-[10px] font-bold text-white">{unread}</span>}
             </button>
