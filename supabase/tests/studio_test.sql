@@ -3015,3 +3015,15 @@ select 'V943 account that signed in is "logged in"' t,
    and public.wa_filters_reason('{"logged_in":"no"}', ('b1a00000-0000-0000-0000-000000000060')::uuid) = 'has already logged in') as pass;
 select 'V944 a lead (no account) is never "logged in"' t,
   (not public.wa_filters_ok('{"logged_in":"yes"}', null) and public.wa_filters_ok('{"logged_in":"no"}', null)) as pass;
+
+-- Z9990–Z9991: a payment for someone with no account uses the lead with the same phone
+reset role;
+insert into public.leads (id, reference, phone, source, parent_name) values ('a7000000-0000-0000-0000-0000000000c1', 'ref_Z9990', '+919845066671', 'manual', 'Z9990 parent');
+insert into public.purchases (reference, course_id, phone, status, amount_paise) values ('pay_Z9971', 'ai-for-students', '+919845066671', 'pending', 49900);
+select 'Z9990 unlinked payment event gets the lead with the same phone' t,
+  (select e.lead_id = 'a7000000-0000-0000-0000-0000000000c1' and e.student_id is null from public.wa_events e
+   join public.purchases p on e.ref = p.id::text where p.reference = 'pay_Z9971' and e.kind = 'payment_success') as pass;
+insert into public.purchases (reference, course_id, phone, status, amount_paise) values ('pay_Z9972', 'ai-for-students', '+919845066672', 'pending', 49900);
+select 'Z9991 unlinked payment with no matching lead stays without one' t,
+  (select e.lead_id is null from public.wa_events e join public.purchases p on e.ref = p.id::text
+   where p.reference = 'pay_Z9972' and e.kind = 'payment_success') as pass;
