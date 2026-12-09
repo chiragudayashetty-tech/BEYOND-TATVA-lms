@@ -712,3 +712,11 @@ export async function unmergeAccount(id) {
   const res = await rpc("admin_unmark_duplicate", { p_duplicate: id }, "/admin/pipeline");
   return res.ok ? { ok: true, message: "Separated again." } : res;
 }
+
+// Pipeline → Link to account: tie a lead to the student's account when the phones don't match, so the
+// child shows once (the lead's notes and status move onto the account's row). studentId null unlinks.
+export async function linkLead(leadId, studentId) {
+  if (!leadId) return { ok: false, error: "No lead to link." };
+  const res = await rpc("admin_link_lead", { p_lead: leadId, p_student: studentId || null }, "/admin/pipeline");
+  return res.ok ? { ok: true, message: studentId ? "Linked to the account." : "Unlinked." } : res;
+}

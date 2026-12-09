@@ -3015,3 +3015,15 @@ select 'V943 account that signed in is "logged in"' t,
    and public.wa_filters_reason('{"logged_in":"no"}', ('b1a00000-0000-0000-0000-000000000060')::uuid) = 'has already logged in') as pass;
 select 'V944 a lead (no account) is never "logged in"' t,
   (not public.wa_filters_ok('{"logged_in":"yes"}', null) and public.wa_filters_ok('{"logged_in":"no"}', null)) as pass;
+-- Pipeline link a lead to an account by hand (20261215000001)
+select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+select public.admin_link_lead((select id from public.leads where reference = 'sc-5'), '5c0ffee0-0000-4000-8000-000000000099');
+select 'Y9851 admin links a lead to a student account' t,
+  (select student_id = '5c0ffee0-0000-4000-8000-000000000099' from public.leads where reference = 'sc-5') as pass;
+select public.admin_link_lead((select id from public.leads where reference = 'sc-5'), null);
+select 'Y9852 null unlinks' t, (select student_id is null from public.leads where reference = 'sc-5') as pass;
+do $$ begin perform public.admin_link_lead((select id from public.leads where reference = 'sc-5'), '33333333-3333-3333-3333-333333333333'); raise exception 'Y9853 FAIL';
+exception when others then if sqlerrm like 'Y9853%' then raise; end if; raise notice 'Y9853 pass: %', sqlerrm; end $$;
+select pg_temp.as_user('99999999-9999-9999-9999-999999999999');
+do $$ begin perform public.admin_link_lead((select id from public.leads where reference = 'sc-5'), null); raise exception 'Y9854 FAIL';
+exception when others then if sqlerrm like 'Y9854%' then raise; end if; raise notice 'Y9854 pass: %', sqlerrm; end $$;
