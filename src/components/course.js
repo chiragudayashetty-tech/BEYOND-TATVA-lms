@@ -67,7 +67,7 @@ export function ModuleCard({ module: m, hasAccess, compact = false }) {
   const playable = (state !== "upcoming" && state !== "locked") && m.lessons.length > 0;
   // Every card opens the module page (lessons, quiz, assignment, files). Same size everywhere.
   return (
-    <Link href={`/course/${m.n}`} className="card group flex h-full w-full flex-col overflow-hidden transition hover:-translate-y-0.5 hover:shadow-lg hover:shadow-black/5">
+    <Link href={`/course/${m.n}`} className="card bt-lift group flex h-full w-full flex-col overflow-hidden">
       <Thumb module={m} className="aspect-video shrink-0" dim={!playable}>
         <span className="absolute left-2 top-2 rounded-lg bg-black/60 px-2 py-0.5 text-xs font-semibold text-white backdrop-blur">Module {m.n}</span>
         {playable && <span className="absolute inset-0 m-auto grid h-10 w-10 place-items-center rounded-full bg-white/95 text-[#0f172a] opacity-0 shadow-lg transition group-hover:opacity-100"><PlayCircle className="h-6 w-6" strokeWidth={1.75} /></span>}

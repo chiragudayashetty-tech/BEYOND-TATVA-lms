@@ -4,10 +4,10 @@
 
 /* Beyond Tatva design system. Brand: Indigo #4F46E5, Teal #14B8A6, Navy #0F172A, Yellow #FACC15, Soft white #F8FAFC */
 :root {
-  --bg: #f6f7fb;
+  --bg: #f5f4fe;
   --surface: #ffffff;
-  --surface-2: #f2f3f8;
-  --border: #e6e8f0;
+  --surface-2: #f1f0fb;
+  --border: #e9e7f6;
   --fg: #0f172a;
   --muted: #64748b;
   --subtle: #64748b;
@@ -25,10 +25,10 @@
 }
 
 .dark {
-  --bg: #0b0d14;
-  --surface: #12151f;
-  --surface-2: #191d2a;
-  --border: #242a3a;
+  --bg: #0c0b16;
+  --surface: #15142a;
+  --surface-2: #1d1c36;
+  --border: #2a2847;
   --fg: #e9ebf3;
   --muted: #8c94a8;
   --subtle: #9aa3b8;
@@ -73,9 +73,12 @@ body {
   transition: background-color 0.2s ease;
 }
 
-:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 2px;
+/* In the base layer so a component's own focus style (outline-none + ring) wins. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
 }
 
 /* Touch: no double-tap-zoom wait, no grey flash, instant pressed feedback on every tappable thing. */
@@ -137,10 +140,10 @@ h1, h2, h3, h4 {
 }
 
 @utility btn {
-  @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition active:scale-[0.97] active:brightness-95 disabled:opacity-50 disabled:pointer-events-none;
+  @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-semibold transition duration-200 active:scale-[0.97] disabled:opacity-50 disabled:pointer-events-none;
 }
 @utility btn-primary {
-  @apply btn bg-primary text-primary-fg hover:brightness-110;
+  @apply btn bg-primary bg-gradient-to-br from-[#7466f4] to-[#4f46e5] text-primary-fg shadow-[0_8px_20px_-10px_rgb(79_70_229/0.7)] hover:brightness-110;
 }
 @utility btn-secondary {
   @apply btn border border-border bg-surface text-fg hover:bg-surface-2;
@@ -149,10 +152,10 @@ h1, h2, h3, h4 {
   @apply btn text-muted hover:bg-surface-2 hover:text-fg;
 }
 @utility input {
-  @apply min-h-11 w-full rounded-xl border border-border bg-surface px-3.5 py-2.5 text-base text-fg sm:text-sm outline-none placeholder:text-subtle focus:border-primary focus:ring-4 focus:ring-primary/15;
+  @apply min-h-11 w-full rounded-2xl border border-border bg-surface px-3.5 py-2.5 text-base text-fg sm:text-sm outline-none placeholder:text-subtle focus:border-primary focus:ring-4 focus:ring-primary/15;
 }
 @utility card {
-  @apply rounded-2xl border border-border bg-surface;
+  @apply rounded-3xl border border-border/70 bg-surface shadow-[0_1px_2px_rgb(15_23_42/0.03),0_12px_32px_-18px_rgb(79_70_229/0.25)];
 }
 @utility chip {
   @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium;
@@ -275,3 +278,20 @@ html:not(.in-app) .app-only { display: none !important; }
   .bt-tick circle, .bt-tick path { animation: none; stroke-dashoffset: 0; }
   .bt-progress > i, .bt-press { transition: none; }
 }
+
+/* App-wide motion (2026-12-09): page content rises in, cards lift on hover. Transform/opacity only. */
+.bt-page { animation: bt-rise-in .45s var(--ease-out) both; }
+.bt-lift { transition: transform .2s var(--ease-out), box-shadow .2s; }
+@media (hover: hover) { .bt-lift:hover { transform: translateY(-2px); box-shadow: 0 16px 36px -18px rgb(79 70 229 / .4); } }
+.bt-hero { background: radial-gradient(18rem 12rem at 100% 0%, rgb(255 255 255 / .18), transparent 70%), linear-gradient(135deg, #7c6cf2, #4f46e5 60%, #4338ca); color: #fff; }
+@media (prefers-reduced-motion: reduce) { .bt-page { animation: none; } .bt-lift { transition: none; } }
+
+/* Dark mode switch: one cross-fade snapshot (see ThemeToggle). */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+@keyframes bt-icon-spin { from { opacity: 0; transform: rotate(-90deg) scale(.6); } }
+.bt-icon-spin { display: grid; animation: bt-icon-spin .35s var(--ease-out); }
+/* Softer dark surfaces: deep indigo glow instead of black shadows, calmer gradient hero. */
+.dark .card, .dark .bt-auth-card { box-shadow: 0 1px 0 rgb(255 255 255 / .03) inset, 0 16px 40px -20px rgb(0 0 0 / .6); }
+.dark .bt-hero { background: radial-gradient(18rem 12rem at 100% 0%, rgb(255 255 255 / .1), transparent 70%), linear-gradient(135deg, #5b4fd6, #3f37b8 60%, #322b96); }
+.dark .bt-auth-bg { background: radial-gradient(60rem 30rem at 85% 110%, rgb(109 103 240 / .12), transparent 70%), var(--bg); }
+@media (prefers-reduced-motion: reduce) { .bt-icon-spin { animation: none; } }

@@ -55,7 +55,7 @@ export function SidebarLinks({ items }) {
           <li key={href}>
             {group && <div className="mx-3 mb-1.5 mt-5 text-[11px] font-semibold uppercase tracking-wider text-subtle">{group}</div>}
             <NavLink href={href} aria-current={active ? "page" : undefined}
-              className={`relative flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${active ? "bg-primary-soft text-primary" : "text-muted hover:bg-surface-2 hover:text-fg"}`}>
+              className={`relative flex min-h-11 items-center gap-3 rounded-2xl px-3 py-2.5 text-sm font-medium transition ${active ? "bg-gradient-to-br from-[#7466f4] to-[#4f46e5] text-white shadow-[0_8px_18px_-10px_rgb(79_70_229/0.8)]" : "text-muted hover:bg-surface-2 hover:text-fg"}`}>
               <Icon className="h-[18px] w-[18px]" strokeWidth={active ? 2.25 : 1.75} />
               {label}
               <Pending />
@@ -70,15 +70,15 @@ export function SidebarLinks({ items }) {
 export function MobileTabs({ items }) {
   const pathname = usePathname();
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
+    <nav className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 rounded-3xl border border-border/70 bg-surface/95 shadow-[0_16px_40px_-16px_rgb(79_70_229/0.45)] backdrop-blur lg:hidden">
       <ul className="grid" style={{ gridTemplateColumns: `repeat(${items.length}, 1fr)` }}>
         {items.map(({ href, label, icon }) => {
           const Icon = Icons[icon] ?? Icons.Circle;
           const active = isActive(pathname, href);
           return (
             <li key={href}>
-              <NavLink href={href} className={`relative flex min-h-14 flex-col items-center justify-center gap-1 py-2 text-[11px] font-medium ${active ? "text-primary" : "text-subtle"}`}>
-                <Icon className="h-5 w-5" strokeWidth={active ? 2.25 : 1.75} />
+              <NavLink href={href} className={`relative flex min-h-16 flex-col items-center justify-center gap-1 py-2 text-[11px] font-medium transition-colors ${active ? "text-primary" : "text-subtle"}`}>
+                <span className={`grid h-8 w-12 place-items-center rounded-full transition-all duration-300 ${active ? "bg-primary-soft" : ""}`}><Icon className="h-5 w-5" strokeWidth={active ? 2.25 : 1.75} /></span>
                 {label}
                 <Pending />
               </NavLink>

@@ -15,7 +15,7 @@ const tones = {
 // A missing icon falls back to Inbox instead of crashing the whole page (Studio Analytics bug, 2026-11-02).
 export function IconTile({ icon: Icon = Inbox, tone = "primary", size = "md" }) {
   const s = size === "lg" ? "h-12 w-12 [&>svg]:h-6 [&>svg]:w-6" : size === "sm" ? "h-8 w-8 [&>svg]:h-4 [&>svg]:w-4" : "h-10 w-10 [&>svg]:h-5 [&>svg]:w-5";
-  return <span className={`grid shrink-0 place-items-center rounded-xl ${s} ${tones[tone]}`}><Icon /></span>;
+  return <span className={`grid shrink-0 place-items-center rounded-2xl ${s} ${tones[tone]}`}><Icon /></span>;
 }
 
 export function Badge({ tone = "neutral", children }) {
@@ -46,7 +46,7 @@ export function ViewAll({ href, children = "View all" }) {
 
 export function StatCard({ label, value, hint, icon, tone = "primary" }) {
   return (
-    <div className="card flex items-start justify-between gap-3 p-4 sm:p-5">
+    <div className="card bt-lift flex items-start justify-between gap-3 p-4 sm:p-5">
       <div className="min-w-0">
         <div className="text-xs text-muted sm:text-sm">{label}</div>
         <div className="mt-1 font-display text-2xl font-semibold tracking-tight sm:mt-1.5 sm:text-3xl">{value}</div>
@@ -61,7 +61,7 @@ export function Progress({ value, tone = "primary", className = "h-2" }) {
   const bar = { primary: "bg-primary", success: "bg-success", warning: "bg-warning", danger: "bg-danger" }[tone];
   return (
     <div className={`w-full overflow-hidden rounded-full bg-surface-2 ${className}`} role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}>
-      <div className={`h-full rounded-full ${bar} transition-all`} style={{ width: `${Math.max(0, Math.min(100, value))}%` }} />
+      <div className={`h-full origin-left rounded-full ${bar} transition-transform duration-700 ease-out`} style={{ transform: `scaleX(${Math.max(0, Math.min(100, value)) / 100})` }} />
     </div>
   );
 }
@@ -76,7 +76,7 @@ export function Ring({ value, size = 140, stroke = 12, tone = "primary", childre
       <svg width={size} height={size} className="-rotate-90">
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={track} strokeWidth={stroke} />
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth={stroke} strokeLinecap="round"
-          strokeDasharray={c} strokeDashoffset={c * (1 - value / 100)} />
+          strokeDasharray={c} strokeDashoffset={c * (1 - value / 100)} style={{ transition: "stroke-dashoffset .9s cubic-bezier(.22,1,.36,1)" }} />
       </svg>
       <div className="absolute inset-0 grid place-items-center text-center">{children}</div>
     </div>
@@ -136,7 +136,7 @@ export function PageTitle({ title, subtitle, children }) {
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h1 className="text-2xl font-semibold sm:text-[28px]">{title}</h1>
+        <h1 className="text-2xl font-bold tracking-tight sm:text-[30px]">{title}</h1>
         {subtitle && <p className="mt-1 text-sm text-muted">{subtitle}</p>}
       </div>
       {children}

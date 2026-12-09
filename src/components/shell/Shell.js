@@ -18,8 +18,8 @@ export default async function Shell({ roles, children, greeting = false }) {
   const items = nav[profile.role] ?? nav.student;
 
   return (
-    <div className="min-h-screen lg:pl-64">
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 flex-col border-r border-border bg-surface lg:flex">
+    <div className="min-h-screen lg:pl-[16.5rem]">
+      <aside className="fixed inset-y-3 left-3 z-40 hidden w-60 flex-col rounded-3xl border border-border/70 bg-surface shadow-[0_12px_40px_-20px_rgb(79_70_229/0.3)] lg:flex">
         <div className="px-5 py-5"><Logo href="/dashboard" /></div>
         <nav className="flex-1 overflow-y-auto px-3 pb-4">
           <SidebarLinks items={items.main} />
@@ -30,7 +30,7 @@ export default async function Shell({ roles, children, greeting = false }) {
             </>
           )}
         </nav>
-        <Link href="/profile" className="m-3 flex items-center gap-3 rounded-xl border border-border p-3 transition hover:bg-surface-2">
+        <Link href="/profile" className="m-3 flex items-center gap-3 rounded-2xl bg-surface-2 p-3 transition hover:bg-primary-soft">
           <Avatar name={profile.full_name} />
           <div className="min-w-0">
             <div className="truncate text-sm font-semibold">{profile.full_name}</div>
@@ -44,7 +44,7 @@ export default async function Shell({ roles, children, greeting = false }) {
         role={profile.role}
         greeting={greeting ? { top: `${greet()},`, name: profile.full_name } : null}
       />
-      <main className="mx-auto w-full max-w-7xl px-4 pb-28 pt-6 sm:px-6 lg:px-8 lg:pb-12">{children}</main>
+      <main className="bt-page mx-auto w-full max-w-7xl px-4 pb-32 pt-6 sm:px-6 lg:px-8 lg:pb-12">{children}</main>
       <MobileTabs items={items.mobile} />
       {isPreview && <PreviewSwitcher role={profile.role} hasAccess={hasAccess} />}
     </div>
