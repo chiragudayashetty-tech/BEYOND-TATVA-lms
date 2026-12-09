@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { CopyX, FlaskConical, Merge, RotateCcw, Trash2 } from "lucide-react";
-import { bulkSiblings, clearLeads, dedupeLeads, deleteLeads, mergeLeads, resolveNameDuplicate, restoreLead, setTestAccount, unmergeAccount } from "@/app/admin/actions";
+import { bulkSiblings, clearLeads, linkLead, dedupeLeads, deleteLeads, mergeLeads, resolveNameDuplicate, restoreLead, setTestAccount, unmergeAccount } from "@/app/admin/actions";
 
 function useAction() {
   const [pending, start] = useTransition();
@@ -145,5 +145,29 @@ export function NotSiblingsButton({ phone }) {
       </button>
       {msg && <span role="status" className="text-[11px] text-muted">{msg}</span>}
     </>
+  );
+}
+
+// A lead marked won but not tied to an account (the phone on the form didn't match): pick the paid
+// student it belongs to, so the child shows once on the Bought tab.
+export function LinkLeadButton({ leadId, name, accounts }) {
+  const { pending, msg, go } = useAction();
+  const [pick, setPick] = useState("");
+  if (!leadId || !accounts?.length) return null;
+  return (
+    <div className="flex max-w-56 flex-col items-end gap-1">
+      <label className="sr-only" htmlFor={`link-${leadId}`}>Link {name} to a student account</label>
+      <select id={`link-${leadId}`} className="input min-h-11 text-xs" value={pick} onChange={(e) => setPick(e.target.value)} disabled={pending}>
+        <option value="">Link to paid account…</option>
+        {accounts.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
+      </select>
+      {pick && (
+        <button type="button" className="btn-secondary min-h-11 text-xs" disabled={pending}
+          onClick={() => confirm(`Link ${name} to ${accounts.find((a) => a.id === pick)?.label}?`) && go(() => linkLead(leadId, pick))}>
+          {pending ? "Linking…" : "Link"}
+        </button>
+      )}
+      {msg && <span role="status" className="text-[11px] text-muted">{msg}</span>}
+    </div>
   );
 }

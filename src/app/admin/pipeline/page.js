@@ -9,7 +9,7 @@ import { todayIST } from "@/lib/outreach";
 import { adminPage } from "@/lib/supabase/server";
 import { fetchAll } from "@/lib/fetch-all";
 import { NotesButton } from "./CrmNotes";
-import { ClearLeadsButton, DeleteLeadButton, TestAccountButton } from "./LeadActions";
+import { ClearLeadsButton, DeleteLeadButton, LinkLeadButton, TestAccountButton } from "./LeadActions";
 import AddLeads from "./AddLeads";
 import BulkBar from "./BulkBar";
 import SendWhatsApp from "@/components/whatsapp/SendWhatsApp";
@@ -86,6 +86,11 @@ export default async function PipelinePage({ searchParams }) {
   // Tabs: Open, Closed (lost / do not contact), Bought (won) (has the course, stage 5), Test accounts.
   // Bought = has the course (stage 5) or marked won by hand (Pipeline → Move to → Bought).
   const isBought = (r) => r.stage === 5 || r.outcome === "won";
+  // Won by hand but no account: likely a paid child whose form phone didn't match (shows twice). Offer the
+  // paid accounts that have no lead yet, to link it by hand.
+  const unlinkedAccounts = (data ?? []).filter((r) => r.student_id && r.stage === 5 && !r.lead_id && !r.is_test)
+    .map((r) => ({ id: r.student_id, label: [r.name, r.phone && `…${String(r.phone).slice(-4)}`].filter(Boolean).join(" · ") }))
+    .sort((a, b) => a.label.localeCompare(b.label));
   const notBought = realFiltered.filter((r) => !isBought(r));
   const openCount = notBought.filter((r) => !isClosed(r)).length, closedCount = notBought.length - openCount;
   const boughtCount = realFiltered.length - notBought.length;
@@ -260,6 +265,7 @@ export default async function PipelinePage({ searchParams }) {
                           r.seconds_watched > 0 && `Watched ${mins(r.seconds_watched)} (last ${date(r.last_watch_at)})`,
                           r.bought_at && `${r.paid_waiting ? "Paid" : "Bought"} ${date(r.bought_at)}`].filter(Boolean).join(" · ")}
                         {r.paid_waiting && <span className="ml-1 font-semibold text-warning">· not signed in yet</span>}
+                        {!r.student_id && r.outcome === "won" && !r.paid_waiting && <span className="ml-1 font-semibold text-warning">· not linked to an account</span>}
                       </div>
                     </div>
                     <div className="flex flex-col items-end gap-1">
@@ -269,6 +275,7 @@ export default async function PipelinePage({ searchParams }) {
                       {r.source && <span className="text-[11px] text-subtle">from {r.source}</span>}
                       <NotesButton person={r} notes={notesFor(r)} />
                       <TestAccountButton studentId={r.student_id} isTest={r.is_test} name={r.name} />
+                      {!r.student_id && r.outcome === "won" && !r.paid_waiting && <LinkLeadButton leadId={r.lead_id} name={r.name} accounts={unlinkedAccounts} />}
                       <DeleteLeadButton leadId={r.lead_id} name={r.name} />
                     </div>
                   </li>
