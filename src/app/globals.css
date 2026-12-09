@@ -225,15 +225,53 @@ html:not(.in-app) .app-only { display: none !important; }
 .bt-loading-in { animation: bt-loading-in 0.25s ease-out 0.15s both; }
 @media (prefers-reduced-motion: reduce) { .bt-loading-in { animation: none; } }
 
-/* Sign-up chat: floating 3D progress bar and a slow moving background (2026-12-04). */
-.bt-bar3d { position: relative; height: 14px; border-radius: 999px; background: linear-gradient(180deg, rgba(0,0,0,.08), rgba(255,255,255,.4)); box-shadow: inset 0 2px 4px rgba(0,0,0,.15), 0 8px 18px -8px rgba(80,60,200,.45); transform: perspective(400px) rotateX(18deg); animation: bt-float 3.2s ease-in-out infinite; }
-.bt-bar3d-fill { position: relative; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--color-primary), #8b5cf6 60%, #22c55e); box-shadow: inset 0 3px 2px rgba(255,255,255,.45), inset 0 -3px 3px rgba(0,0,0,.18), 0 3px 8px rgba(99,70,230,.45); transition: width .7s cubic-bezier(.3,1.4,.5,1); overflow: hidden; }
-.bt-bar3d-fill::after { content: ""; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 30%, rgba(255,255,255,.55) 50%, transparent 70%); animation: bt-shine 2.2s linear infinite; }
-@keyframes bt-float { 50% { transform: perspective(400px) rotateX(18deg) translateY(-3px); } }
-@keyframes bt-shine { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
-.bt-blob { position: absolute; width: 22rem; height: 22rem; border-radius: 50%; filter: blur(60px); opacity: .35; pointer-events: none; }
-.bt-blob-a { background: #8b5cf6; top: -6rem; left: -6rem; animation: bt-drift 18s ease-in-out infinite; }
-.bt-blob-b { background: #22c55e; bottom: -8rem; right: -6rem; animation: bt-drift 22s ease-in-out infinite reverse; }
-.bt-blob-c { background: #f59e0b; top: 40%; left: 55%; width: 14rem; height: 14rem; opacity: .25; animation: bt-drift 26s ease-in-out infinite; }
-@keyframes bt-drift { 33% { transform: translate(4rem, 3rem) scale(1.1); } 66% { transform: translate(-3rem, 2rem) scale(.95); } }
-@media (prefers-reduced-motion: reduce) { .bt-bar3d, .bt-bar3d-fill::after, .bt-blob { animation: none; } .bt-bar3d-fill { transition: none; } }
+/* ---- Auth / onboarding / checkout frame (components/AuthShell.js, 2026-12-09) ----
+   Smooth on any phone: only transform + opacity animate, no blur filters, no width/height animation. */
+:root { --ease-out: cubic-bezier(.22, 1, .36, 1); --ease-spring: cubic-bezier(.34, 1.56, .64, 1); }
+.bt-auth-bg { position: absolute; inset: 0; overflow: hidden; pointer-events: none;
+  background: radial-gradient(60rem 30rem at 85% 110%, color-mix(in srgb, var(--primary) 10%, transparent), transparent 70%), var(--bg); }
+.bt-auth-wave { position: absolute; inset: 0 0 auto 0; width: 100%; height: 19rem; }
+@media (min-width: 1024px) { .bt-auth-wave { height: 100%; max-height: 46rem; } }
+.dark .bt-auth-wave { opacity: .55; }
+.bt-shape { position: absolute; display: block; will-change: transform; animation: bt-float-y 7s ease-in-out infinite; }
+.bt-shape-dot { width: 3rem; height: 3rem; border-radius: 50%; background: #8b7cf6; top: 22rem; left: 6%; }
+.bt-shape-ring { width: 9rem; height: 9rem; border-radius: 50%; border: 1.6rem solid rgb(255 255 255 / .18); top: 2.5rem; right: 8%; animation-duration: 9s; }
+.bt-shape-tri { width: 0; height: 0; border-left: .8rem solid transparent; border-right: .8rem solid transparent; border-bottom: 1.3rem solid #8b7cf6; bottom: 12%; right: 12%; animation-duration: 8s; animation-delay: -2s; }
+.bt-shape-teal { width: 1rem; height: 1rem; border-radius: 50%; background: #2dd4bf; bottom: 22%; left: 14%; animation-duration: 6s; animation-delay: -3s; }
+@media (max-width: 1023px) { .bt-shape-dot, .bt-shape-tri, .bt-shape-teal { display: none; } }
+@keyframes bt-float-y { 50% { transform: translate3d(0, -14px, 0); } }
+
+.bt-auth-card { position: relative; border-radius: 1.75rem; background: var(--surface); border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+  box-shadow: 0 1px 2px rgb(15 23 42 / .04), 0 24px 60px -20px rgb(79 70 229 / .35); }
+@keyframes bt-rise-in { from { opacity: 0; transform: translate3d(0, 14px, 0) scale(.985); } }
+.bt-rise { animation: bt-rise-in .55s var(--ease-out) both; }
+@keyframes bt-step-in { from { opacity: 0; transform: translate3d(12px, 0, 0); } }
+.bt-step-in { animation: bt-step-in .35s var(--ease-out) both; }
+.bt-press { transition: transform .18s var(--ease-out), border-color .18s, background-color .18s, box-shadow .18s; }
+.bt-press:active { transform: scale(.97); opacity: 1; }
+@media (hover: hover) { .bt-press:hover { transform: translateY(-2px); box-shadow: 0 10px 24px -12px rgb(79 70 229 / .45); } }
+
+/* Gradient primary button with a soft glow. */
+.bt-cta { background: linear-gradient(135deg, #6d5cf6, #4f46e5 60%, #4338ca); box-shadow: 0 10px 24px -10px rgb(79 70 229 / .7); }
+.bt-cta:not(:disabled):hover { filter: brightness(1.07); }
+
+/* Progress bar: scaleX instead of width, so it never re-lays out the page. */
+.bt-progress { height: .5rem; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.bt-progress > i { display: block; height: 100%; border-radius: inherit; transform-origin: left; background: linear-gradient(90deg, #6d5cf6, #8b5cf6 60%, #14b8a6);
+  transition: transform .6s var(--ease-out); }
+
+/* Checkout success tick: ring + drawn check. */
+.bt-tick circle { stroke-dasharray: 166; stroke-dashoffset: 166; animation: bt-draw .6s var(--ease-out) .1s forwards; }
+.bt-tick path { stroke-dasharray: 48; stroke-dashoffset: 48; animation: bt-draw .35s var(--ease-out) .6s forwards; }
+@keyframes bt-draw { to { stroke-dashoffset: 0; } }
+.bt-tick-wrap { animation: bt-pop-in .5s var(--ease-spring) both; }
+@keyframes bt-pop-in { from { opacity: 0; transform: scale(.6); } }
+
+/* Kept for older markup: the old blurred blobs are now cheap, static gradients. */
+.bt-blob { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .bt-shape, .bt-rise, .bt-step-in, .bt-tick-wrap { animation: none !important; }
+  .bt-tick circle, .bt-tick path { animation: none; stroke-dashoffset: 0; }
+  .bt-progress > i, .bt-press { transition: none; }
+}

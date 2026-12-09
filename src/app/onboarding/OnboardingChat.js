@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Check, GraduationCap, House, KeyRound, RotateCcw, School, Users } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import Logo from "@/components/Logo";
+import AuthShell from "@/components/AuthShell";
 import { TermsList } from "@/components/TeacherTerms";
 
 // Sign-up as a short chat with Loki (like the website): one question at a time, tap answers,
@@ -234,28 +234,25 @@ export default function OnboardingChat({ paid, defaultName, next, signedInAs, lo
   return (
     <>
       {busy && <FactLoader title="Setting up your course…" />}
-      <div className="bt-onb-bg relative grid min-h-dvh place-items-center overflow-hidden bg-bg px-4 py-8">
-        <span className="bt-blob bt-blob-a" aria-hidden="true" /><span className="bt-blob bt-blob-b" aria-hidden="true" /><span className="bt-blob bt-blob-c" aria-hidden="true" />
-        <div className="relative z-10 w-full max-w-md">
-          <div className="mb-5 flex justify-center"><Logo /></div>
+      <AuthShell headline={<>Almost there.<br /><span className="text-[#ffe27a]">Your course is one minute away.</span></>}>
           {paid && (
             <div role="status" className="mb-4 rounded-xl bg-success-soft p-3 text-sm text-success">
               <p className="font-semibold">Payment received ✓ <span lang="kn" className="font-normal">· ಪಾವತಿ ಸ್ವೀಕರಿಸಲಾಗಿದೆ</span></p>
               <p className="mt-1">Answer these few questions and the full course opens. No need to pay again.</p>
             </div>
           )}
-          <div className="card overflow-hidden shadow-xl shadow-black/5">
+          <div className="bt-auth-card bt-rise overflow-hidden">
             <div className="px-5 pt-5 sm:px-6">
               <div className="flex items-center justify-between text-xs font-semibold text-muted">
                 <span>Step {step} of {steps.length} <span lang="kn" className="font-normal">· ಹಂತ {step}/{steps.length}</span></span>
                 {log.length > 2 && !busy && <button type="button" onClick={restart} className="flex items-center gap-1 rounded-full px-2 py-1 hover:bg-surface-2"><RotateCcw className="h-3.5 w-3.5" /> Start again</button>}
               </div>
-              <div className="bt-bar3d mt-3" aria-hidden="true">
-                <div className="bt-bar3d-fill" style={{ width: `${Math.max(8, Math.round(((step - (ask ? 1 : 0)) / steps.length) * 100))}%` }} />
+              <div className="bt-progress mt-3" aria-hidden="true">
+                <i style={{ transform: `scaleX(${Math.max(0.06, (step - (ask ? 1 : 0)) / steps.length)})` }} />
               </div>
             </div>
 
-            <div key={lastMe} className="animate-[chat-in_.35s_ease-out] px-5 pb-6 pt-5 sm:px-6">
+            <div key={lastMe} className="bt-step-in px-5 pb-6 pt-5 sm:px-6">
               {answered && <p className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-success-soft px-3 py-1 text-xs font-semibold text-success"><Check className="h-3.5 w-3.5" /> {answered}</p>}
               <div className="flex items-start gap-3">
                 {/* eslint-disable-next-line @next/next/no-img-element -- small static mascot */}
@@ -289,7 +286,7 @@ export default function OnboardingChat({ paid, defaultName, next, signedInAs, lo
             {ask === "grade" && (
               <div className="grid grid-cols-3 gap-2">
                 {["8", "9", "10"].map((g) => (
-                  <button key={g} type="button" onClick={() => pickGrade(g)} className="rounded-2xl border-2 border-border bg-surface py-3 transition active:scale-95 hover:border-primary hover:bg-primary-soft">
+                  <button key={g} type="button" onClick={() => pickGrade(g)} className="bt-press rounded-2xl border-2 border-border bg-surface py-3 hover:border-primary hover:bg-primary-soft">
                     <span className="block text-2xl font-bold">{g}</span><span lang="kn" className="text-xs text-muted">{g}ನೇ ತರಗತಿ</span>
                   </button>
                 ))}
@@ -349,7 +346,7 @@ export default function OnboardingChat({ paid, defaultName, next, signedInAs, lo
             {ask === "consent" && (
               <div className="grid gap-2">
                 <p className="text-center text-xs text-muted">Tapping &quot;Yes, I agree&quot; confirms that the parent or guardian has read and accepts our <a href="/terms" target="_blank" rel="noopener noreferrer" className="font-medium text-primary underline">Terms</a> and <a href="/privacy" target="_blank" rel="noopener noreferrer" className="font-medium text-primary underline">Privacy policy</a>, and agrees that we track the student&apos;s learning progress in the course.</p>
-                <button type="button" disabled={busy} onClick={() => { me("Yes, I agree ✅"); finish(); }} className="btn-primary w-full py-3.5 text-base"><Check className="h-5 w-5" /> Yes, I agree · Start the course</button>
+                <button type="button" disabled={busy} onClick={() => { me("Yes, I agree ✅"); finish(); }} className="btn-primary bt-cta w-full py-3.5 text-base"><Check className="h-5 w-5" /> Yes, I agree · Start the course</button>
                 <p lang="kn" className="text-center text-xs text-muted">ಹೌದು, ಒಪ್ಪುತ್ತೇನೆ · ಕೋರ್ಸ್ ಆರಂಭಿಸಿ</p>
               </div>
             )}
@@ -372,15 +369,14 @@ export default function OnboardingChat({ paid, defaultName, next, signedInAs, lo
               </div>
             </div>
           </div>
-        </div>
-      </div>
+      </AuthShell>
     </>
   );
 }
 
 function Chip({ onClick, icon: Icon, en, kn }) {
   return (
-    <button type="button" onClick={onClick} className="flex w-full items-center gap-3 rounded-2xl border-2 border-border bg-surface px-4 py-3 text-left transition active:scale-[.98] hover:border-primary hover:bg-primary-soft">
+    <button type="button" onClick={onClick} className="flex w-full items-center gap-3 bt-press rounded-2xl border-2 border-border bg-surface px-4 py-3 text-left hover:border-primary hover:bg-primary-soft">
       <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary"><Icon className="h-5 w-5" /></span>
       <span className="min-w-0"><span className="block font-semibold">{en}</span>{kn && <span lang="kn" className="text-xs text-muted">{kn}</span>}</span>
     </button>
