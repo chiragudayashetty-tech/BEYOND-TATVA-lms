@@ -3027,3 +3027,19 @@ exception when others then if sqlerrm like 'Y9853%' then raise; end if; raise no
 select pg_temp.as_user('99999999-9999-9999-9999-999999999999');
 do $$ begin perform public.admin_link_lead((select id from public.leads where reference = 'sc-5'), null); raise exception 'Y9854 FAIL';
 exception when others then if sqlerrm like 'Y9854%' then raise; end if; raise notice 'Y9854 pass: %', sqlerrm; end $$;
+-- Studio leaderboard in detail (20261216000001)
+reset role; set role authenticated; select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+select 'Y9901 admin sees off-board students with the reason, real names' t,
+  (select off_board from public.admin_leaderboard(null, true) where student_id = 'c3000000-0000-0000-0000-000000000001') = 'Not enrolled'
+  and (select off_board from public.admin_leaderboard(null, true) where student_id = 'c3000000-0000-0000-0000-000000000002') = 'No AI points yet'
+  and (select full_name = 'Lb Yes' and display_name = 'Lb Y.' and overall_rank is null from public.admin_leaderboard(null, true) where student_id = 'c3000000-0000-0000-0000-000000000002') as pass;
+select 'Y9902 default list leaves out not-enrolled, test and 0-point students' t,
+  not exists (select 1 from public.admin_leaderboard() where not enrolled or is_test or xp <= 0) as pass;
+select 'Y9903 ranks only for students on the board, starting at 1' t,
+  not exists (select 1 from public.admin_leaderboard(null, true) where (overall_rank is null) <> (off_board is not null))
+  and coalesce((select min(overall_rank) from public.admin_leaderboard()), 1) = 1 as pass;
+select pg_temp.as_user('c3000000-0000-0000-0000-000000000002');
+do $$ begin perform * from public.admin_leaderboard(); raise exception 'Y9904 FAIL';
+exception when others then if sqlerrm like 'Y9904%' then raise; end if; raise notice 'Y9904 pass: %', sqlerrm; end $$;
+reset role;
+select 'Y9905 anon cannot call admin_leaderboard' t, not has_function_privilege('anon', 'public.admin_leaderboard(uuid, boolean)', 'execute') as pass;

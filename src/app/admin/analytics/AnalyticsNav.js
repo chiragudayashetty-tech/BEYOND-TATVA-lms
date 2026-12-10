@@ -5,6 +5,7 @@ const TABS = [
   ["modules", "Modules", "/admin/analytics/modules"],
   ["students", "Students", "/admin/analytics/students"],
   ["schools", "Schools", "/admin/analytics/schools"],
+  ["leaderboard", "Leaderboard", "/admin/analytics/leaderboard"],
   ["live", "Live tracking", "/admin/analytics/live"],
 ];
 
