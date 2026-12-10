@@ -103,3 +103,26 @@ test("a stored v3 engine error is returned so the route reports it to Sentry", a
   const r = await runAutomations(db, { now: new Date("2026-12-05T20:00:00Z") });
   assert.deepEqual(r.errors, ["wa_v3_tick: UPDATE requires a WHERE clause"]);
 });
+
+test("sends the campaign, values and media wa_dispatch decided, not the copy claimed earlier", async () => {
+  // Claimed: the 0% "not watched" report. At dispatch the student is at 95%, so the database switched the row to
+  // the "watched" sibling and re-filled its values.
+  const claimed = { id: "q1", rule_key: "not_watched", campaign: "bt_m1_notwatch_u", phone: "919000000001", name: "Asha", params: ["Asha"], media_url: null };
+  const decided = { phone: "+919000000001", test: false, rule_key: "watched", template_key: "t_w", campaign: "bt_m1_watched",
+    params: ["Asha", "95", "Opened", "Passed", "No assignment"], media_url: "https://x.in/m1.jpg" };
+  const db = { rpc: async (fn) => (fn === "wa_dispatch" ? { data: decided } : fn === "automation_claim" ? { data: [claimed] } : { data: "ok" }) };
+  const sent = [], events = [];
+  await runAutomations(db, { force: true, send: async (m) => { sent.push(m); return { ok: true }; }, track: async (...a) => events.push(a) });
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].campaign, "bt_m1_watched");
+  assert.deepEqual(sent[0].params, ["Asha", "95", "Opened", "Passed", "No assignment"]);
+  assert.equal(sent[0].media_url, "https://x.in/m1.jpg");
+  assert.equal(aisensyBody(sent[0], "k").templateParams[1], "95");
+  assert.deepEqual([events[0][1], events[0][2].campaign], ["whatsapp:watched", "bt_m1_watched"]);
+  // A switch that drops the picture must not keep the claimed one.
+  const noMedia = { ...decided, media_url: null };
+  const db2 = { rpc: async (fn) => (fn === "wa_dispatch" ? { data: noMedia } : fn === "automation_claim" ? { data: [{ ...claimed, media_url: "https://x.in/old.jpg" }] } : { data: "ok" }) };
+  const sent2 = [];
+  await runAutomations(db2, { force: true, send: async (m) => { sent2.push(m); return { ok: true }; }, track: async () => {} });
+  assert.equal(sent2[0].media_url, null);
+});

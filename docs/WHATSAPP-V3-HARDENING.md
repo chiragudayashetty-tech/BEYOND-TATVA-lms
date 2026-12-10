@@ -1,6 +1,7 @@
 # WhatsApp V3: production hardening + dynamic parent reports
 
-Migration `supabase/migrations/20261213000001_wa_v3_hardening.sql` (**not applied**). Rollback:
+Migration `supabase/migrations/20261213000001_wa_v3_hardening.sql` (**applied to live on 2026-12-07**, live ledger
+version `20261207133014`, name `wa_v3_hardening`; see "Live status" below). Rollback:
 `docs/rollback/20261213000001_wa_v3_hardening_down.sql` (tested: restores byte-identical function sources).
 Tests V901–V941 in `supabase/tests/studio_test.sql`.
 
@@ -123,3 +124,33 @@ Rollback: switch the three dynamic rules Off, then run the rollback file in one 
 - 3 siblings on one parent number: 2 utility/day cap → the third report goes Tuesday 09:00 (needs the 48 h expiry).
 - Manual purchases (`source = manual`) with a real amount are treated as real payments and confirmed.
 - Not tested against the live database (only read-only checks): applying needs your "apply".
+
+## 6. Live status (audit 2026-12-10)
+Checked against the live database and AiSensy, read-only.
+
+**Applied migrations** (live ledger version → repo file):
+- `20261207133014 wa_v3_hardening` → `20261213000001_wa_v3_hardening.sql`
+- `20261207140315 wa_logged_in_real` → `20261214000001_wa_logged_in_real.sql`
+- `20261206163805 wa_enrolled_rules_on_access`, `20261208150307 wa_late_unlock_optout_offers`,
+  `20261209072258 wa_payment_lead_fallback` were applied live without a repo file; recorded in
+  `20261217000002_wa_live_only_changes.sql` (idempotent: re-running it on live changes nothing).
+
+**Section 3B rule fixes, as found live:**
+1. "Parent — M1 Watched": **done** (video % Module 1 ≥ 90; 89.9 excluded, 90 and 95 included).
+2. "Enrolled — Payment confirmation": **done** (event Payment successful; `{{2}}`/`{{3}}` = amount and payment ID of
+   THIS payment). The 4 receipts since then match their purchase. One receipt on 2026-12-07, sent before the fix,
+   showed ₹499 with no purchase behind it (a manual unlock).
+3. Offers: no-repeat groups `student_offer` / `parent_offer` set; price → *Course price now* on all four. The two student
+   offers are switched off (offers go to parents only).
+
+**Still open (rule/template edits, need Chirag's OK):**
+- "Free — M0 Video Reminder" sends "You've watched 4 of Module 0": the value has no `%` (filler `module_video@0`).
+- "Conversion — M0 Watched Parent" uses video % > 89 while every other rule uses ≥ 90.
+- Audiences "Enrolled" (after 3 Dec) and "Logged In" (after 5 Dec) leave out earlier students: no payment receipt,
+  course guide or Module 1 message for a student registered before 3 Dec.
+- AiSensy language labels disagree with the text for `bt_start` (labelled Kannada, English text) and `bt_m1_watched`.
+
+**Fixed in code, migration `20261217000001_wa_send_what_was_decided.sql` (not applied):** the sender now sends the
+campaign, values and media `wa_dispatch` decided (before: what it had claimed, so a switched 0% → 95% report went out
+as 0%); the audience preview uses the send-time matcher (live it missed 2 reachable students in 3 audiences); the
+48-hour forecast lists every time of a rule; the queue list caps overdue and upcoming separately and says when it is cut.

@@ -107,22 +107,29 @@ export async function runAutomations(db, { now = new Date(), force = false, send
     const { data: dispatch, error: guardError } = await db.rpc("wa_dispatch", { p_id: msg.id });
     if (guardError) throw new Error("Could not verify sending permissions");
     if (!dispatch?.phone) continue;
-    const outbound = dispatch.test ? { ...msg, phone: dispatch.phone, name: "Studio test", tags: [], attributes: {} } : { ...msg, phone: dispatch.phone };
+    // Send exactly what the database decided at dispatch time: it may have switched the report (0% → 95%) or
+    // re-filled values after the claim. The claimed copy is only a fallback for a database without migration
+    // 20261217000001 (wa_dispatch then returns phone + test only).
+    const decided = "params" in dispatch
+      ? { rule_key: dispatch.rule_key ?? msg.rule_key, campaign: dispatch.campaign, params: dispatch.params, media_url: dispatch.media_url ?? null }
+      : {};
+    const base = { ...msg, ...decided, phone: dispatch.phone };
+    const outbound = dispatch.test ? { ...base, name: "Studio test", tags: [], attributes: {} } : base;
     const r = await send(outbound);
     if (!dispatch.test && !r.ok && isOptOutError(r.error)) {
       // The parent opted out in AiSensy (STOP etc.): record it and mark them Do not contact. Not a failure.
       const { error: optoutError } = await db.rpc("wa_complete", { p_id: msg.id, p_ok: false, p_error: "Opted out on WhatsApp", p_reply: r.reply ?? null, p_optout: true });
       if (optoutError) throw new Error("Could not record the opt-out");
-      await waEvent(track, "opted_out", msg);
+      await waEvent(track, "opted_out", outbound);
       continue;
     }
     const { error: recordError } = await db.rpc("wa_complete", { p_id: msg.id, p_ok: r.ok, p_error: r.ok ? null : r.error, p_reply: r.reply ?? null, p_optout: false });
     if (recordError) throw new Error("Could not record the message outcome");
-    await waEvent(track, r.ok ? "sent" : "failed", msg, r.ok ? null : r.error);
+    await waEvent(track, r.ok ? "sent" : "failed", outbound, r.ok ? null : r.error);
     if (r.ok) sent++;
     else {
       failed++;
-      console.warn("automation send failed", msg.rule_key, r.error);
+      console.warn("automation send failed", outbound.rule_key, r.error);
     }
   }
   return { sent, failed, ...(errors.length ? { errors } : {}) };

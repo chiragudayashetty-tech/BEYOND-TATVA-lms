@@ -58,8 +58,9 @@ function Timeline({ result, hours }) {
     <nav className="mb-3 flex gap-1" aria-label="Schedule window">{[12,24,48].map(h => <Link key={h} aria-current={hours === h ? "page" : undefined} className={hours === h ? "btn-primary" : "btn-secondary"} href={`?tab=overview&hours=${h}`}>{h} h</Link>)}</nav>
     {result.error || !data ? <p role="status">The sending schedule is unavailable.</p> : !items.length ? <p className="text-sm">Nothing queued or scheduled in this window.</p> : <ol className="max-h-96 divide-y divide-border overflow-y-auto">{items.map(item => <li key={item.id || item.rule_key+"-"+item.at} className="grid grid-cols-[5rem_1fr] gap-3 py-3 text-sm">
       <time dateTime={item.at} className="font-semibold">{time.format(new Date(item.at))}<small className="block font-normal text-muted">{shortDate.format(new Date(item.at))}</small></time>
-      <div><b>{item.rule || "Message"}</b>{item.test && <Badge>Test</Badge>}<p>{item.template?.trim() || "Template unavailable"} · {item.id ? [item.name,item.phone].filter(Boolean).join(" · ") : `${item.people} eligible · ${recipient(item.recipient)}`}</p>{item.reason && <p className="text-muted">{item.reason}</p>}</div>
+      <div><b>{item.rule || "Message"}</b>{item.test && <Badge>Test</Badge>}{item.overdue && <Badge>Overdue</Badge>}{item.forecast && <Badge>Forecast</Badge>}<p>{item.template?.trim() || "Template unavailable"} · {item.id ? [item.name,item.phone].filter(Boolean).join(" · ") : `${item.people} eligible · ${recipient(item.recipient)}`}</p>{item.reason && <p className="text-muted">{item.reason}</p>}</div>
     </li>)}</ol>}
+    {data?.truncated && <p role="status" className="mt-3 text-sm font-semibold">List shortened: showing {Math.min(data.shown_per_group, data.overdue_total)} of {data.overdue_total} overdue and {Math.min(data.shown_per_group, data.upcoming_total)} of {data.upcoming_total} upcoming messages. Upcoming messages are always included.</p>}
     <p className="mt-3 text-xs text-muted">Event messages (payment, login…) appear here once the event happens. All times are in India time.</p>
   </Card>;
 }
