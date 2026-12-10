@@ -333,7 +333,7 @@ Each block is exactly what to fill in. "—" means leave the field at its defaul
 | How often | Once per event | Once per event |
 | Purpose | Conversion | Conversion |
 
-In **Funnel**, these show as steps 1 → 2 under *Payment abandoned*. If the family pays after step 1, step 2 is cancelled.
+In **Journey map**, these show as steps 1 → 2 under *Payment abandoned*. If the family pays after step 1, step 2 is cancelled.
 
 ### D8. Payment failed – help
 | Field | Value |
@@ -372,11 +372,13 @@ Only St Mary's families get it. If you move the offer date in Calendar, waiting 
 
 ## E. The other tabs
 
-### E1. Funnel: your whole automation as a map
-- Six stages: **Leads and students → Created an account → Started learning → Started a payment → Paid → Finished the course**. Each shows the number of people and the % of the stage before.
-- Under each stage, every rule reads as **Trigger → Wait → Check → Send → Stops when**, with its mode (On green, Test amber, Off grey) and sends in the last 7 days.
-- **"No messages here yet"** means a gap in your journey. Click **+ Add rule** to fill it.
-- **How to read it:** the biggest % drop shows where to add or improve messages. Today's biggest drop is Leads → Account, only about 12 %, so D1 and D2 are your most important rules.
+### E1. Journey map
+
+Follow each connected row from its trigger through the audience check to the recipient and template. Open a template title to see its saved message text, language and campaign. Rules in separate rows run independently. A stage’s people count covers the whole stage, even when the rules are filtered.
+
+Choose **Live student journey** to focus on enabled personal-event rules. **Current automations** also includes scheduled rules, older automations and broadcasts. **Include archived** adds retired rules. Choose an audience or template group to find the rules that reference it. A selection with no matches means there is no matching path in the current view.
+
+A student’s own number and their parent’s number can follow different language paths. A missing active version is shown at the end of its path. **Edit rule** opens the existing editor, where you can preview matching people and exclusions. **Add rule** is available at an empty funnel stage.
 
 ### E2. Calendar
 Kinds: **Doubt session**, **Offer** (needs a school), **Content release**, **Custom**.
@@ -397,7 +399,7 @@ The same caps, opt-outs and test switch apply.
 
 ### Student journey and rule limits
 
-Open **Student journey** to follow live rules from sign-up through later events. Each entry shows the wait, template category, recipient and audience. Tap the audience name to inspect it. Earlier sign-ups are excluded when the audience has a registration start date.
+Open **Journey map → Live student journey** to follow live rules from sign-up through later events. Each entry shows the wait, template category, recipient and audience. Tap the audience name to inspect it. Earlier sign-ups are excluded when the audience has a registration start date.
 
 **Rules → select a rule → Sending limits** shows the daily, weekly and first-day allowances. Marketing templates consume the marketing allowance even for a service rule. WhatsApp may decline them with error 131049.
 
@@ -429,7 +431,7 @@ Create, edit, duplicate or delete templates, tick **Can be sent**, and pair lang
 ### F2. Every day (5 minutes)
 1. Check **Overview** for engine or sender issues, test mode and today’s queue counts. Open **Messages → Waiting** for the next attempt in India time and the recorded delay reason. Daily limits and school hours can move that time.
 2. **Rules:** check *sent today* and *skipped today*. A sudden jump in skipped needs looking at.
-3. **Funnel:** once a week, look for the biggest drop and improve the message at that stage.
+3. **Journey map:** once a week, look for the biggest drop and improve the message at that stage.
 
 ### F3. Troubleshooting
 | You see | Why | Fix |
