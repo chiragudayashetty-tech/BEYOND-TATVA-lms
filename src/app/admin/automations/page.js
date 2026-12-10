@@ -11,7 +11,7 @@ import Outreach from "./Outreach";
 import Templates from "./Templates";
 import Rules from "./Rules";
 import V3Rules from "./V3Rules";
-import { WaitingTime, StudentJourney } from "./RuleContext";
+import { WaitingTime } from "./RuleContext";
 import V3DecisionLog from "./V3DecisionLog";
 import Funnel from "./Funnel";
 import V3Calendar from "./V3Calendar";
@@ -23,7 +23,7 @@ import V3Settings from "./V3Settings";
 export const metadata = { title: "WhatsApp · Studio · Beyond Tatva" };
 export const dynamic = "force-dynamic";
 
-const TABS = [["overview", "Overview"], ["auto", "Rules"], ["journey", "Student journey"], ["messages", "Messages"], ["funnel", "Funnel"], ["broadcast", "Broadcast"], ["calendar", "Calendar"], ["audiences", "Audiences"], ["templates", "Templates"], ["settings", "Settings"]];
+const TABS = [["overview", "Overview"], ["auto", "Rules"], ["messages", "Messages"], ["funnel", "Journey map"], ["broadcast", "Broadcast"], ["calendar", "Calendar"], ["audiences", "Audiences"], ["templates", "Templates"], ["settings", "Settings"]];
 const STATUS = { sent: ["success", "Sent"], failed: ["danger", "Failed"], skipped: ["neutral", "Not sent"], optout: ["warning", "Opted out"], queued: ["warning", "Waiting"], sending: ["primary", "Sending"] };
 const FILTERS = [["", "All"], ["sent", "Sent"], ["failed", "Failed"], ["optout", "Opted out"], ["waiting", "Waiting"], ["skipped", "Not sent"]];
 const when = (iso) => (iso ? new Date(iso).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "");
@@ -43,7 +43,7 @@ function StudioHeader({ tab }) {
 
 export default async function WhatsAppPage({ searchParams }) {
   const sp = await searchParams;
-  const tab = ["rules","auto"].includes(sp?.tab) ? "auto" : sp?.tab === "history" ? "messages" : TABS.some(([t]) => t === sp?.tab) ? sp.tab : "overview";
+  const tab = ["rules","auto"].includes(sp?.tab) ? "auto" : sp?.tab === "journey" ? "funnel" : sp?.tab === "history" ? "messages" : TABS.some(([t]) => t === sp?.tab) ? sp.tab : "overview";
   const filter = FILTERS.some(([f]) => f === sp?.status) ? sp.status : "";
   const showArchivedV3 = sp?.archived === "1";
   const { supabase } = await requireAdmin();
@@ -87,7 +87,7 @@ export default async function WhatsAppPage({ searchParams }) {
   const none = Promise.resolve({ data: [], error: null });
   const v3Tab = ["auto", "journey", "funnel", "templates", "settings", "calendar"].includes(tab);
   const [
-    { data: messages, error: setupError }, { data: allRules }, { data: schools }, { data: week }, { data: rows, error: historyError }, { data: optin },
+    { data: messages, error: setupError }, { data: allRules, error: rulesError }, { data: schools }, { data: week }, { data: rows, error: historyError }, { data: optin },
     { data: segments, error: audienceError }, { data: settings, error: settingsError }, { data: modules },
     { data: fillerCatalog, error: fillerError }, { data: v3Catalog, error: v3CatalogError }, { data: allV3Rules, error: v3RulesError },
     { data: filterFields }, { data: calendarEntries, error: calendarError }, funnel, { data: personLog, error: personError },
@@ -103,8 +103,8 @@ export default async function WhatsAppPage({ searchParams }) {
     supabase.from("chapters").select("id, position, title").eq("course_id", "ai-for-students").gte("position", 0).lte("position", 5).order("position"),
     supabase.rpc("wa_filler_catalog"),
     v3Tab ? supabase.rpc("wa_v3_catalog") : Promise.resolve({ data: null, error: null }),
-    ["auto","journey","funnel"].includes(tab) ? supabase.rpc("wa_v3_rules", { p_archived: tab === "auto" && showArchivedV3 }) : Promise.resolve({ data: v3Tab ? [] : null, error: null }),
-    ["auto", "journey"].includes(tab) ? supabase.rpc("wa_filter_catalog") : none,
+    ["auto","journey","funnel"].includes(tab) ? supabase.rpc("wa_v3_rules", { p_archived: tab === "funnel" || (tab === "auto" && showArchivedV3) }) : Promise.resolve({ data: v3Tab ? [] : null, error: null }),
+    ["auto", "funnel"].includes(tab) ? supabase.rpc("wa_filter_catalog") : none,
     tab === "calendar" ? supabase.rpc("wa_calendar_list") : none,
     tab === "funnel" ? supabase.rpc("wa_v3_funnel") : Promise.resolve(null),
     personPhone ? supabase.rpc("wa_v3_person", { p_query: person }) : Promise.resolve({ data: null, error: null }),
@@ -138,10 +138,9 @@ export default async function WhatsAppPage({ searchParams }) {
       </details>}
 
 
-      {tab === "journey" && (v3CatalogError || v3RulesError ? <Card title="Student journey unavailable">Refresh to try again.</Card> : <StudentJourney rules={allV3Rules || []} catalog={ruleCatalog} segments={segments} />)}
-      {tab === "funnel" && (funnel.error || !funnel.data || v3RulesError || v3CatalogError
-        ? <Card title="Funnel unavailable">Refresh the page to try again.</Card>
-        : <Funnel funnel={funnel.data} rules={allV3Rules} catalog={v3Catalog} />)}
+      {tab === "funnel" && (funnel.error || !funnel.data || v3RulesError || v3CatalogError || rulesError || audienceError || setupError
+        ? <Card title="Journey map unavailable">Refresh the page to try again.</Card>
+        : <Funnel funnel={funnel.data} rules={allV3Rules} catalog={ruleCatalog} legacy={(allRules || []).filter(r => r.engine !== "v3")} segments={segments || []} templates={messages || []} studentView={sp?.tab === "journey"} />)}
       {tab === "audiences" && <Audiences segments={segments || []} />}
       {tab === "broadcast" && (settings ? <Outreach tab={tab} segments={segments || []} settings={settings} schools={schools || []} messages={active} broadcasts={customRules.filter(r=>r.segment_id)} configured={Boolean(process.env.AISENSY_API_KEY)} /> : <Card title="Setup required">Apply the WhatsApp Studio database update to use this tab.</Card>)}
       {tab === "calendar" && (v3CatalogError || calendarError ? <Card title="WhatsApp calendar unavailable">Install the WhatsApp v3 calendar update and try again.</Card> : <V3Calendar entries={calendarEntries || []} schools={v3Catalog?.schools || []} />)}
