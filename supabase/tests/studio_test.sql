@@ -2130,10 +2130,14 @@ begin
   where key = k;
   return k;
 end $$;
+-- v3_sent: what each run claimed and what wa_dispatch decided (W001 checks the sender gets the decision).
+create temp table v3_sent (id uuid, claimed_campaign text, claimed_params jsonb, d jsonb);
 create function pg_temp.v3send() returns void language plpgsql as $$
-declare m record; begin
+declare m record; d jsonb; begin
   for m in select * from public.automation_claim(50) loop
-    if public.wa_dispatch(m.id) is not null then perform public.wa_complete(m.id, true, null, 'ok', false); end if;
+    d := public.wa_dispatch(m.id);
+    insert into v3_sent values (m.id, m.campaign, m.params, d);
+    if d is not null then perform public.wa_complete(m.id, true, null, 'ok', false); end if;
   end loop;
 end $$;
 
@@ -2816,6 +2820,13 @@ insert into public.lesson_progress (student_id, lesson_id, watched_pct)
 select pg_temp.v3send();
 select 'V909 progress changed before sending: switched to the right report, one message' t,
   pg_temp.rep(1) = 'rep_prog@m2:sent' and (select params ->> 3 = '50' from public.message_queue where student_id = 'b1a00000-0000-0000-0000-000000000001' and rule_key like 'rep\_%') as pass;
+select 'W001 the switched report is what the sender gets: final campaign, values and media from wa_dispatch' t,
+  (select s.claimed_campaign is distinct from s.d ->> 'campaign'
+      and s.d ->> 'campaign' = (select t.campaign from public.wa_templates t where t.key = q.template_key)
+      and s.d -> 'params' = q.params and s.d ->> 'rule_key' = 'rep_prog' and s.d -> 'params' ->> 3 = '50'
+      and s.d ? 'media_url' and s.claimed_params is distinct from q.params
+   from v3_sent s join public.message_queue q on q.id = s.id
+   where q.student_id = 'b1a00000-0000-0000-0000-000000000001' and q.rule_key like 'rep\_%' and s.d is not null limit 1) as pass;
 select 'V910 shared number: 2 utility a day, the third waits for tomorrow with its intended time kept' t,
   (select count(*) from public.message_queue where phone = '+919822000005' and status = 'sent') = 2
   and (select count(*) from public.message_queue where phone = '+919822000005' and status = 'queued' and next_try > now() and due_at = intended_at) = 1 as pass;
@@ -3066,4 +3077,42 @@ exception when others then if sqlerrm like 'Y9916%' then raise; end if; raise no
 do $$ begin perform public.admin_set_leaderboard_hidden('c3000000-0000-0000-0000-000000000001', true); raise exception 'Y9917 FAIL';
 exception when others then if sqlerrm like 'Y9917%' then raise; end if; raise notice 'Y9917 pass: %', sqlerrm; end $$;
 select 'Y9918 students cannot read adjustments' t, (select count(*) from public.xp_adjustments) = 0 as pass;
+reset role;
+
+-- W002–W005: audit fixes 2026-12-10 (migration 20261217000001)
+reset role;
+select 'W002 a cancelled or refused dispatch still returns nothing to send' t,
+  public.wa_dispatch('00000000-0000-0000-0000-000000000000') is null as pass;
+select 'W003 audience preview = send-time audience: same students as wa_in_audience, opted-out numbers left out' t,
+  (select count(*) > 0 from public.wa_segments s cross join lateral public.wa_audience_people(s.id) p)
+  and not exists (
+    select 1 from public.wa_segments s cross join lateral public.wa_audience_people(s.id) p
+    where not public.wa_in_audience(s.id, p.student_id, p.lead_id) or public.automation_dnc(p.phone))
+  and not exists (
+    select 1 from public.wa_segments s cross join public.wa_universe() u
+    cross join lateral public.wa_recipients(jsonb_populate_record(null::public.automation_rules,
+      jsonb_build_object('key', 'x', 'engine', 'v3', 'recipient', s.recipient, 'segment_id', s.id)), u.student_id, u.lead_id) rc
+    where public.wa_in_audience(s.id, u.student_id, u.lead_id) and rc.phone is not null and not public.automation_dnc(rc.phone)
+      and rc.phone not in (select p.phone from public.wa_audience_people(s.id) p)) as pass;
+-- A daily rule one hour from now and a queue with a big overdue backlog.
+update public.automation_rules set mode = 'off' where engine = 'v3' and coalesce(timing ->> 'mode', '') in ('once', 'daily', 'weekly', 'monthly');
+insert into public.automation_rules (key, title, engine, recipient, template_key, mode, timing, at_time, frequency)
+  values ('w_daily', 'W daily', 'v3', 'parent', 'bt_mod_progress', 'on', '{"mode":"daily"}',
+          ((now() at time zone 'Asia/Kolkata') + interval '1 hour')::time, 'once_per_person');
+update public.automation_rules set mode = 'on' where key = 'w_daily';
+delete from public.wa_rule_state where rule_key = 'w_daily';
+update public.message_queue set status = 'skipped' where status in ('queued', 'sending');
+insert into public.message_queue (template_key, dedupe, phone, status, due_at)
+  select 'bt_mod_progress', 'w-old-' || g, '+9197770' || lpad(g::text, 5, '0'), 'queued', now() - interval '2 hours' from generate_series(1, 150) g;
+insert into public.message_queue (template_key, dedupe, phone, status, due_at) values ('bt_mod_progress', 'w-soon', '+919777099999', 'queued', now() + interval '30 minutes');
+set role authenticated;
+select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+create temp table w_up as select public.wa_upcoming(48) u;
+select 'W004 48-hour forecast lists both daily times (today and tomorrow), a day apart' t,
+  (select count(*) = 2 and max((x ->> 'at')::timestamptz) - min((x ->> 'at')::timestamptz) = interval '1 day'
+   from w_up, jsonb_array_elements(u -> 'scheduled') x where x ->> 'rule_key' = 'w_daily') as pass;
+select 'W005 an overdue backlog cannot hide the next message; the cut is reported' t,
+  (select (u ->> 'truncated')::boolean and (u ->> 'overdue_total')::int = 150 and (u ->> 'upcoming_total')::int = 1
+     and exists (select 1 from jsonb_array_elements(u -> 'queued') x where (x ->> 'overdue')::boolean is false and x ->> 'phone' is not null)
+     and jsonb_array_length(u -> 'queued') = 101 from w_up) as pass;
 reset role;
