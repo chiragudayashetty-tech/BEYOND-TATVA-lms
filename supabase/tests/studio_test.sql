@@ -3027,3 +3027,43 @@ exception when others then if sqlerrm like 'Y9853%' then raise; end if; raise no
 select pg_temp.as_user('99999999-9999-9999-9999-999999999999');
 do $$ begin perform public.admin_link_lead((select id from public.leads where reference = 'sc-5'), null); raise exception 'Y9854 FAIL';
 exception when others then if sqlerrm like 'Y9854%' then raise; end if; raise notice 'Y9854 pass: %', sqlerrm; end $$;
+-- Studio leaderboard in detail (20261216000001)
+reset role; set role authenticated; select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+select 'Y9901 admin sees off-board students with the reason, real names' t,
+  (select off_board from public.admin_leaderboard(null, true) where student_id = 'c3000000-0000-0000-0000-000000000001') = 'Not enrolled'
+  and (select off_board from public.admin_leaderboard(null, true) where student_id = 'c3000000-0000-0000-0000-000000000002') = 'No AI points yet'
+  and (select full_name = 'Lb Yes' and display_name = 'Lb Y.' and overall_rank is null from public.admin_leaderboard(null, true) where student_id = 'c3000000-0000-0000-0000-000000000002') as pass;
+select 'Y9902 default list leaves out not-enrolled, test and 0-point students' t,
+  not exists (select 1 from public.admin_leaderboard() where not enrolled or is_test or xp <= 0) as pass;
+select 'Y9903 ranks only for students on the board, starting at 1' t,
+  not exists (select 1 from public.admin_leaderboard(null, true) where (overall_rank is null) <> (off_board is not null))
+  and coalesce((select min(overall_rank) from public.admin_leaderboard()), 1) = 1 as pass;
+select pg_temp.as_user('c3000000-0000-0000-0000-000000000002');
+do $$ begin perform * from public.admin_leaderboard(); raise exception 'Y9904 FAIL';
+exception when others then if sqlerrm like 'Y9904%' then raise; end if; raise notice 'Y9904 pass: %', sqlerrm; end $$;
+reset role;
+select 'Y9905 anon cannot call admin_leaderboard' t, not has_function_privilege('anon', 'public.admin_leaderboard(uuid, boolean)', 'execute') as pass;
+-- Studio edits the leaderboard (20261216000002)
+reset role; set role authenticated; select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+select public.admin_adjust_xp('c3000000-0000-0000-0000-000000000002', 40, 'Won the class quiz');
+select 'Y9911 bonus points count in the total and put the student on the board' t,
+  (select bonus = 40 and xp >= 40 and overall_rank is not null from public.admin_leaderboard(null, true) where student_id = 'c3000000-0000-0000-0000-000000000002') as pass;
+select public.admin_set_leaderboard_hidden('c3000000-0000-0000-0000-000000000002', true);
+select 'Y9912 admin hides a student: off the board, reason Hidden' t,
+  (select off_board = 'Hidden' and overall_rank is null from public.admin_leaderboard(null, true) where student_id = 'c3000000-0000-0000-0000-000000000002') as pass;
+select public.admin_set_leaderboard_hidden('c3000000-0000-0000-0000-000000000002', false);
+select public.admin_adjust_xp('c3000000-0000-0000-0000-000000000002', -1000, 'Testing the floor');
+select 'Y9913 total never goes below 0' t,
+  (select xp = 0 from public.admin_leaderboard(null, true) where student_id = 'c3000000-0000-0000-0000-000000000002') as pass;
+select public.admin_delete_xp_adjustment(id) from public.xp_adjustments where student_id = 'c3000000-0000-0000-0000-000000000002';
+select 'Y9914 deleting adjustments restores the points' t,
+  (select bonus = 0 from public.admin_leaderboard(null, true) where student_id = 'c3000000-0000-0000-0000-000000000002') as pass;
+do $$ begin perform public.admin_adjust_xp('c3000000-0000-0000-0000-000000000002', 0, 'zero'); raise exception 'Y9915 FAIL';
+exception when others then if sqlerrm like 'Y9915%' then raise; end if; raise notice 'Y9915 pass: %', sqlerrm; end $$;
+select pg_temp.as_user('c3000000-0000-0000-0000-000000000002');
+do $$ begin perform public.admin_adjust_xp('c3000000-0000-0000-0000-000000000002', 500, 'Give myself points'); raise exception 'Y9916 FAIL';
+exception when others then if sqlerrm like 'Y9916%' then raise; end if; raise notice 'Y9916 pass: %', sqlerrm; end $$;
+do $$ begin perform public.admin_set_leaderboard_hidden('c3000000-0000-0000-0000-000000000001', true); raise exception 'Y9917 FAIL';
+exception when others then if sqlerrm like 'Y9917%' then raise; end if; raise notice 'Y9917 pass: %', sqlerrm; end $$;
+select 'Y9918 students cannot read adjustments' t, (select count(*) from public.xp_adjustments) = 0 as pass;
+reset role;
