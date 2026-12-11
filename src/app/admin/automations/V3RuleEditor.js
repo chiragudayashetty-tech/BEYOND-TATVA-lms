@@ -132,6 +132,7 @@ export default function V3RuleEditor({ rule, catalog, segments, onClose, onSaved
       setNotice("Choose a scheduled event (offer end or a calendar entry) for a before-event rule."); return;
     }
     if (timingMode === "weekly" && draft.days.length === 0) { setNotice("Choose at least one weekday."); return; }
+    if (draft.frequency === "once_per_module" && !draft.module_source) { setNotice("Once per module: choose which module the message is about."); return; }
     let cond_tree, stop_tree;
     try { cond_tree = cleanTree(draft.cond_tree, catalog.fields || []) || {}; stop_tree = cleanTree(draft.stop_tree, catalog.fields || []) || {}; }
     catch (error) { setNotice(error.message); return; }
@@ -246,7 +247,7 @@ export default function V3RuleEditor({ rule, catalog, segments, onClose, onSaved
 
       <section className="space-y-3">
         <h3 className="font-semibold">Limits and mode</h3>
-        <label className="label">Frequency<select className="input" value={draft.frequency} onChange={(event) => set("frequency", event.target.value)}>{(catalog.frequencies || []).map((frequency) => <option key={frequency} value={frequency}>{frequency.replaceAll("_", " ")}</option>)}</select></label>
+        <label className="label">Frequency<select className="input" value={draft.frequency} onChange={(event) => { const v = event.target.value; set("frequency", v); if (v === "once_per_module" && !draft.module_source) set("module_source", CLOCK_MODES.includes(timingMode) ? "current" : "event"); }}>{(catalog.frequencies || []).map((frequency) => <option key={frequency} value={frequency}>{frequency.replaceAll("_", " ")}</option>)}</select></label>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="label">Max sends per person (optional)<input className="input" type="number" min="1" max="32767" value={draft.max_sends} onChange={(event) => set("max_sends", event.target.value)} /></label>
           <label className="label">Minimum gap (minutes)<input className="input" type="number" min="0" max="999999" value={draft.min_gap_minutes} onChange={(event) => set("min_gap_minutes", event.target.value)} /></label>
