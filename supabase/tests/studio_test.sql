@@ -3143,3 +3143,5 @@ insert into public.message_queue (template_key, dedupe, phone, status, media_url
 select 'M004 queued module:thumbnail becomes that module''s picture; with no module it is skipped' t,
   (select media_url from public.message_queue where dedupe = 'thumb-1') = (select thumbnail_url from public.chapters where course_id = 'ai-for-students' and position = 3)
   and (select status = 'skipped' and media_url is null from public.message_queue where dedupe = 'thumb-2') as pass;
+select 'M005 a rule can save module:thumbnail as its header' t,
+  (select pg_get_constraintdef(oid) like '%module:thumbnail%' from pg_constraint where conname = 'automation_rules_media_url_check') as pass;
