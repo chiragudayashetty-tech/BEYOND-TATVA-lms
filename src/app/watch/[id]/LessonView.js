@@ -16,7 +16,7 @@ import { trackSeen } from "@/lib/watch";
 import { track } from "@/lib/track-client";
 
 const tabs = ["Overview", "Notes"];
-export default function LessonView({ course, lesson, hasAccess, video, activities, canSave, userId }) {
+export default function LessonView({ course, lesson, hasAccess, video, activities, canSave, userId, adminPreview }) {
   const [tab, setTab] = useState("Overview");
   const [xp, setXp] = useState(0);
   const [done, setDone] = useState(lesson.done);
@@ -141,7 +141,7 @@ export default function LessonView({ course, lesson, hasAccess, video, activitie
   const moduleQuizzes = activities.quizzes.filter((quiz) => quiz.chapter_id === mod?.id);
   const moduleAssignments = activities.assignments.filter((assignment) => assignment.chapter_id === mod?.id);
   const nextRaw = course.lessons.find((l) => l.n === lesson.n + 1);
-  const next = nextRaw && canWatch(course.modules.find((m) => m.n === nextRaw.module), hasAccess) ? nextRaw : null;
+  const next = nextRaw && (adminPreview || canWatch(course.modules.find((m) => m.n === nextRaw.module), hasAccess)) ? nextRaw : null;
   // What comes after this video: the next lesson, else this module's quiz or assignment, else back to the course.
   const quizDue = moduleQuizzes.find((quiz) => quizOpen(activities.best[quiz.id]));
   const assignmentDue = moduleAssignments.find((a) => !activities.submissions[a.id] || activities.submissions[a.id].status === "returned");
@@ -159,7 +159,7 @@ export default function LessonView({ course, lesson, hasAccess, video, activitie
         <VideoPlayer src={playSrc} title={lesson.title} onAnswer={saveAnswer} onProgress={onProgress} onPauseProgress={onPauseProgress} startAt={startAt} />
         {resumeNote && <div className="mt-2 flex items-center justify-between gap-3 text-xs text-muted"><span>{resumeNote}</span><button type="button" className="min-h-11 px-2 font-medium text-primary underline" onClick={() => { playerRef.current.position = 0; setStartAt(-1); }}>Start over</button></div>}
 
-        {video && mod && (savedHere && localSrc
+        {video && mod && canWatch(mod, hasAccess) && (savedHere && localSrc
           ? <p className="mt-2 text-xs text-muted">Playing the copy saved on this device. No internet data is used.</p>
           : <OfflineDownload userId={userId} lessons={[{ id: lesson.id, n: lesson.n, title: lesson.title, mins: lesson.mins, courseId: course.id, module: mod.n, moduleTitle: mod.title }]} />)}
 
@@ -228,7 +228,7 @@ export default function LessonView({ course, lesson, hasAccess, video, activitie
           {tab === "Overview" && (
             <div className="max-w-2xl space-y-3 text-sm leading-relaxed text-muted">
               <RichText text={lesson.description} />
-              {autoTracked
+              {adminPreview && video ? <p>Admin preview · Watching here does not count toward student progress.</p> : autoTracked
                 ? <p>Your progress saves as you watch. The lesson completes automatically after you watch 90%. Quick questions inside the video earn 10 AI points each, and finishing every video in a module earns 100 AI points.</p>
                 : video ? <p>This video can&apos;t be tracked on its own yet, so the lesson won&apos;t tick itself off. You can still watch it and move on.</p>
                 : <p>The video for this lesson is being uploaded. Check back soon.</p>}
@@ -256,7 +256,7 @@ export default function LessonView({ course, lesson, hasAccess, video, activitie
         </div>
         <div className="max-h-[60vh] overflow-y-auto p-2">
           {course.modules.map((m) => {
-            const open = canWatch(m, hasAccess);
+            const open = adminPreview || canWatch(m, hasAccess);
             return (
               <div key={m.id} className="mb-2">
                 <div className="flex items-center gap-1.5 px-2 py-2 text-xs font-semibold uppercase tracking-wider text-subtle">
