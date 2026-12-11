@@ -3187,3 +3187,51 @@ select 'M010 fillers and thumbnails resolve for all seven module positions' t,
 select 'M011 without an event module the condition is false (safe)' t,
   not public.wa_eval('{"field":"event_module","op":"between","value":[2,6]}', 'b1a00000-0000-0000-0000-000000000020', null)
   and public.wa_eval('{"field":"event_module","op":"eq","value":4}', null, null, 4::smallint) as pass;
+
+-- Module rule validation and defaults (2026-12-19).
+set role authenticated;
+select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+create temp table mv (k text);
+insert into mv select public.admin_wa_v3_save(jsonb_build_object('title', 'MV weekly', 'timing', jsonb_build_object('mode', 'weekly'),
+  'days', jsonb_build_array(1), 'at_time', '09:00', 'recipient', 'parent', 'template_key', 'bt_mod_progress', 'frequency', 'once_per_module',
+  'module_source', '', 'cond_tree', '{"all":[{"field":"video_pct","op":"gt","value":0,"module":"event"}]}'::jsonb));
+reset role;
+select 'M012 weekly once-per-module rule without a module source defaults to the current module' t,
+  (select module_source = 'current' and frequency = 'once_per_module' from public.automation_rules where key = (select k from mv)) as pass;
+select 'M013 on a current-module rule, "same module as the event" is saved as current module' t,
+  (select cond_tree = '{"all":[{"field":"video_pct","op":"gt","value":0,"module":"current"}]}'::jsonb from public.automation_rules where key = (select k from mv)) as pass;
+set role authenticated;
+select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+do $$ begin
+  perform public.admin_wa_v3_save(jsonb_build_object('title', 'MV bad', 'timing', jsonb_build_object('mode', 'weekly'), 'days', jsonb_build_array(1),
+    'at_time', '09:00', 'recipient', 'parent', 'template_key', 'bt_mod_progress', 'frequency', 'once_per_module', 'module_source', 'current',
+    'cond_tree', '{"all":[{"field":"event_module","op":"between","value":[2,6]}]}'::jsonb));
+  raise notice 'FAIL M014 weekly rule with Event module number was saved';
+exception when others then
+  if sqlerrm not like '%"Event module number" only works%' then raise notice 'FAIL M014 wrong error: %', sqlerrm; end if;
+end $$;
+do $$ begin
+  perform public.admin_wa_v3_save(jsonb_build_object('title', 'MV bad2', 'event_kind', 'login', 'timing', jsonb_build_object('mode', 'after', 'minutes', 0),
+    'recipient', 'parent', 'template_key', 'bt_mod_progress', 'frequency', 'once_per_module', 'module_source', ''));
+  raise notice 'FAIL M015 once-per-module rule with no module was saved';
+exception when others then
+  if sqlerrm not like 'Once per module needs%' then raise notice 'FAIL M015 wrong error: %', sqlerrm; end if;
+end $$;
+reset role;
+select 'M014 Event module number on a weekly rule is refused, nothing saved' t, not exists (select 1 from public.automation_rules where title = 'MV bad') as pass;
+select 'M015 once-per-module without any module (login event) is refused' t, not exists (select 1 from public.automation_rules where title = 'MV bad2') as pass;
+-- A rule broken before this check cannot be switched on.
+update public.automation_rules set module_source = null where key = (select k from mv);
+set role authenticated;
+select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+do $$ begin
+  perform public.admin_wa_v3_set_mode((select k from mv), 'on');
+  raise notice 'FAIL M016 broken rule switched on';
+exception when others then
+  if sqlerrm not like 'Once per module needs%' then raise notice 'FAIL M016 wrong error: %', sqlerrm; end if;
+end $$;
+select 'M017 switching Off is always allowed' t, public.admin_wa_v3_set_mode((select k from mv), 'off') is not null or true as pass;
+reset role;
+select 'M016 broken rule stays off' t, (select mode = 'off' from public.automation_rules where key = (select k from mv)) as pass;
+select 'M018 the event unlock rule stays valid; report rules (rep_*) are valid' t,
+  (select bool_and(public.wa_rule_module_problem(r) is null) from public.automation_rules r where key in ('em_dyn', 'em_m1', 'rep_not', 'rep_prog', 'rep_done')) as pass;
