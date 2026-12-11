@@ -2326,7 +2326,7 @@ do $$ begin perform public.wa_v3_catalog(); raise exception 'Z9601 FAIL'; except
 do $$ begin perform public.admin_wa_v3_save('{"title":"x"}'); raise exception 'Z9602 FAIL'; exception when insufficient_privilege then raise notice 'Z9602 pass: save is admin-only'; end $$;
 select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
 select 'Z9603 catalog lists events, fields and templates' t,
-  (select jsonb_array_length(c -> 'events') >= 31 and jsonb_array_length(c -> 'fields') = 32 and c -> 'templates' @> '[{"key":"v3_en"}]' from public.wa_v3_catalog() c) as pass;
+  (select jsonb_array_length(c -> 'events') >= 31 and jsonb_array_length(c -> 'fields') = 33 and c -> 'templates' @> '[{"key":"v3_en"}]' from public.wa_v3_catalog() c) as pass;
 create temp table c2 (k text);
 insert into c2 select public.admin_wa_v3_save(jsonb_build_object('title', 'C2 grade 9', 'event_kind', 'quiz_failed', 'recipient', 'student', 'template_key', 'v3_en',
   'cond_tree', jsonb_build_object('all', jsonb_build_array(jsonb_build_object('field', 'grade', 'op', 'eq', 'value', 9),
@@ -3145,3 +3145,45 @@ select 'M004 queued module:thumbnail becomes that module''s picture; with no mod
   and (select status = 'skipped' and media_url is null from public.message_queue where dedupe = 'thumb-2') as pass;
 select 'M005 a rule can save module:thumbnail as its header' t,
   (select pg_get_constraintdef(oid) like '%module:thumbnail%' from pg_constraint where conname = 'automation_rules_media_url_check') as pass;
+
+-- Event module number condition (2026-12-19): the dynamic unlock rule follows the module that fired, not the current one.
+insert into public.chapters (course_id, title, position)
+  select 'ai-for-students', 'Business & Earn with AI', 6 where not exists (select 1 from public.chapters where course_id = 'ai-for-students' and position = 6);
+update public.chapters set thumbnail_url = 'https://x.test/em' || position || '.png' where course_id = 'ai-for-students';
+insert into public.wa_templates (key, title, campaign, language, category, body, params, header_type, media_url, active) values
+  ('em_dyn', 'Dynamic unlock', 'em_dyn', 'en', 'utility', 'Hi {{1}} {{2}} — {{3}}', array['{student_first}', 'field:module_label', 'field:module_title'], 'image', 'module:thumbnail', true),
+  ('em_m1', 'Module 1 unlock', 'em_m1', 'en', 'utility', 'Hi {{1}}', array['{student_first}'], 'none', null, true);
+update public.automation_rules set mode = 'off' where engine = 'v3';
+insert into public.automation_rules (key, title, engine, event_kind, event_params, recipient, template_key, mode, frequency, module_source, timing, cond_tree) values
+  ('em_dyn', 'Dynamic unlock', 'v3', 'module_unlocked', '{}', 'student', 'em_dyn', 'on', 'once_per_module', 'event', '{"mode":"after","minutes":0}',
+   '{"all":[{"field":"event_module","op":"between","value":[2,6]}]}'),
+  ('em_m1', 'Module 1 unlock', 'v3', 'module_unlocked', '{"module":"1"}', 'student', 'em_m1', 'on', 'once_per_person', null, '{"mode":"after","minutes":0}', '{}');
+update public.automation_rules set mode = 'on' where key in ('em_dyn', 'em_m1');
+select public.wa_v3_tick();
+insert into public.wa_events (kind, ref, student_id, module) values
+  ('module_unlocked', 'em-0', 'b1a00000-0000-0000-0000-000000000020', 0),
+  ('module_unlocked', 'em-1', 'b1a00000-0000-0000-0000-000000000020', 1),
+  ('module_unlocked', 'em-3late', 'b1a00000-0000-0000-0000-000000000020', 3),
+  ('module_unlocked', 'em-6', 'b1a00000-0000-0000-0000-000000000020', 6);
+select public.wa_v3_tick();
+insert into public.wa_events (kind, ref, student_id, module) values ('module_unlocked', 'em-3again', 'b1a00000-0000-0000-0000-000000000020', 3);
+select public.wa_v3_tick();
+select 'M006 event module condition: dynamic rule fires for modules 3 and 6 only, once each; never 0 or 1' t,
+  (select array_agg(module order by module) from public.message_queue where rule_key = 'em_dyn' and student_id = 'b1a00000-0000-0000-0000-000000000020') = array[3, 6]::smallint[] as pass;
+select 'M007 no overlap: the Module 1 rule alone handles Module 1' t,
+  (select array_agg(module) from public.message_queue where rule_key = 'em_m1' and student_id = 'b1a00000-0000-0000-0000-000000000020') = array[1]::smallint[] as pass;
+select 'M008 late Module 3 unlock uses Module 3 fillers and thumbnail, not the current module' t,
+  (select params ->> 1 = 'Module ' || public.wa_module_label(3) and params ->> 2 = (select name from public.wa_module_meta(3))
+     and media_url = 'https://x.test/em3.png'
+   from public.message_queue where rule_key = 'em_dyn' and module = 3 and student_id = 'b1a00000-0000-0000-0000-000000000020') as pass;
+select 'M009 Module 6 message carries Module 6 label and thumbnail' t,
+  (select params ->> 1 = 'Module ' || public.wa_module_label(6) and media_url = 'https://x.test/em6.png'
+   from public.message_queue where rule_key = 'em_dyn' and module = 6) as pass;
+select 'M010 fillers and thumbnails resolve for all seven module positions' t,
+  (select bool_and(public.wa_student_field('module_label@' || p, null, null) is not null
+       and public.wa_student_field('module_title@' || p, null, null) is not null
+       and public.wa_rule_media(r, t, p::smallint) = 'https://x.test/em' || p || '.png')
+   from generate_series(0, 6) p, public.automation_rules r, public.wa_templates t where r.key = 'em_dyn' and t.key = 'em_dyn') as pass;
+select 'M011 without an event module the condition is false (safe)' t,
+  not public.wa_eval('{"field":"event_module","op":"between","value":[2,6]}', 'b1a00000-0000-0000-0000-000000000020', null)
+  and public.wa_eval('{"field":"event_module","op":"eq","value":4}', null, null, 4::smallint) as pass;
