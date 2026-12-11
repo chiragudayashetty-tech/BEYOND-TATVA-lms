@@ -3,6 +3,8 @@
 const DEFAULT_LEAF = { field: "", op: "eq", value: "" };
 
 function optionsFor(field, catalog) {
+  // Module numbers are course positions; show them as students see them ("Module 2 – Part 1").
+  if (["event_module", "current_module"].includes(field.key) && catalog.modules?.length) return catalog.modules.map((m) => ({ value: String(m.position), label: `${m.label}: ${m.title}` }));
   if (Array.isArray(field.options)) return field.options;
   if (field.options === "schools") return (catalog.schools || []).map((school) => ({ value: school.id, label: school.name }));
   if (field.options === "templates") return (catalog.templates || []).map((template) => ({ value: template.key, label: template.title }));
@@ -82,8 +84,13 @@ function Leaf({ node = DEFAULT_LEAF, path, onChange, catalog, operators }) {
     {field?.key === "templates_sent" && <label className="label">Look back (days)<input className="input" type="number" min="1" max="365" value={node.days ?? 30} onChange={(event) => update({ ...node, days: Number(event.target.value) })} /></label>}
     {field && !emptyOp && <div className="grid gap-2 sm:grid-cols-2">
       {node.op === "between" ? <>
+        {options.length ? <>
+          <label className="label">From<select className="input" value={String(node.value?.[0] ?? "")} onChange={(event) => setValue([event.target.value, node.value?.[1] ?? ""])}><option value="">Choose</option>{options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
+          <label className="label">To<select className="input" value={String(node.value?.[1] ?? "")} onChange={(event) => setValue([node.value?.[0] ?? "", event.target.value])}><option value="">Choose</option>{options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
+        </> : <>
         <label className="label">From<input className="input" type="number" value={node.value?.[0] ?? ""} onChange={(event) => setValue([event.target.value, node.value?.[1] ?? ""])} /></label>
         <label className="label">To<input className="input" type="number" value={node.value?.[1] ?? ""} onChange={(event) => setValue([node.value?.[0] ?? "", event.target.value])} /></label>
+        </>}
       </> : field.type === "bool" ? <label className="label">Value<select className="input" value={node.value === undefined ? "" : String(node.value)} onChange={(event) => setValue(event.target.value === "true")}><option value="">Choose</option><option value="true">Yes</option><option value="false">No</option></select></label>
         : options.length ? <label className="label">Value<select className="input" value={node.value ?? ""} onChange={(event) => setValue(event.target.value)}><option value="">Choose</option>{options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
           : <label className="label">Value<input className="input" type={field.type === "number" ? "number" : "text"} value={node.value ?? ""} onChange={(event) => setValue(field.type === "number" ? event.target.value === "" ? "" : Number(event.target.value) : event.target.value)} /></label>}

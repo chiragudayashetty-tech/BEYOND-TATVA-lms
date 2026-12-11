@@ -29,6 +29,7 @@ function cleanTree(node, fields) {
   const leaf = { ...node };
   if (!needsValue) delete leaf.value;
   if (node.op === "between") leaf.value = node.value.map(Number);
+  else if (needsValue && ["event_module", "current_module"].includes(node.field)) leaf.value = Number(node.value);
   return leaf;
 }
 
