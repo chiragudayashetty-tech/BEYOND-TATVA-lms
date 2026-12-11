@@ -24,7 +24,7 @@ function LockScreen({ module: m, price, hasAccess }) {
             {upcoming ? <CalendarClock className="h-6 w-6" /> : <Lock className="h-6 w-6" />}
           </span>
           <div>
-            <div className="text-xs font-semibold uppercase tracking-wider text-white/70">Module {m.n}</div>
+            <div className="text-xs font-semibold uppercase tracking-wider text-white/70">{m.label}</div>
             <h1 className="mt-1 text-2xl font-semibold sm:text-3xl">{m.title}</h1>
             <p className="mt-2 text-sm text-white/70">{upcoming ? (isComingSoon(m) ? "Coming soon" : `Premieres ${fmtPremiere(m.release)}`) : "This module is part of the full course."}</p>
           </div>

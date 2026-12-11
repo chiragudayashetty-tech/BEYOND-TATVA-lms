@@ -10,6 +10,22 @@ export const COURSE_ID = "ai-for-students";
 const lessonPct = (l) => (l.done ? 100 : Math.min(l.progressPct ?? 0, 99));   // 100% only when finished
 const avgPct = (ls) => (ls.length ? Math.round(ls.reduce((a, l) => a + lessonPct(l), 0) / ls.length) : 0);
 
+// Display labels: a module split into parts ("AI Creativity: Part 1", "AI Creativity: Part 2") keeps one
+// module number, so its cards read "Module 2 · Part 1" / "Module 2 · Part 2" and later modules are not
+// pushed up. URLs and the database still use the position (m.n).
+const PART_RE = /:\s*Part\s*(\d+)\s*$/i;
+export function labelModules(modules) {
+  let num = null, prevBase = null;
+  for (const m of modules) {
+    const part = m.title?.match(PART_RE);
+    const base = part ? m.title.replace(PART_RE, "").trim() : null;
+    if (!(part && base === prevBase)) num = num === null ? m.n : num + 1;
+    m.label = part ? `Module ${num} · Part ${part[1]}` : `Module ${num}`;
+    prevBase = base;
+  }
+  return modules;
+}
+
 export function buildCourse(courseRow, chapterRows, lessonRows, done = new Set(), progressRows = []) {
   const progressByLesson = new Map(progressRows.map((row) => [row.lesson_id, row]));
   const modules = chapterRows
@@ -55,6 +71,7 @@ export function buildCourse(courseRow, chapterRows, lessonRows, done = new Set()
         progress: avgPct(lessons),
       };
     });
+  labelModules(modules);
   const lessons = modules.flatMap((m) => m.lessons);
   const continueWatching = lessons
     .filter((lesson) => !lesson.done && lesson.secondsWatched > 0)
@@ -136,12 +153,12 @@ export function nextStep(course, hasAccess, activities = {}, now = Date.now()) {
 // Where the step's button goes and what it says (short, for 13–15 year olds).
 export function stepLink(courseId, step) {
   switch (step?.kind) {
-    case "resume": return { href: `/watch/${courseId}?l=${step.lesson.n}`, label: "Continue watching", title: step.lesson.title, hint: `Module ${step.module.n} · Lesson ${step.lesson.idx} of ${step.module.lessons.length}` };
-    case "lesson": return { href: `/watch/${courseId}?l=${step.lesson.n}`, label: step.started ? "Next lesson" : `Start Module ${step.module.n}`, title: step.lesson.title, hint: `Module ${step.module.n} · Lesson ${step.lesson.idx} of ${step.module.lessons.length}` };
-    case "quiz": return { href: `/quiz/${step.quiz.id}`, label: "Take the quiz", title: step.quiz.title, hint: `You finished the Module ${step.module.n} videos. Now check what you learned.` };
-    case "assignment": return { href: `/assignments/${step.assignment.id}`, label: "Do the assignment", title: step.assignment.title, hint: `Module ${step.module.n} · hand in your work` };
-    case "unlock": return { href: "/unlock", label: "Unlock the course", title: `Module ${step.module.n}: ${step.module.title}`, hint: "You finished the free module. Unlock the rest to keep going." };
-    case "wait": return { href: `/course/${step.module.n}`, label: "See the course", title: `Module ${step.module.n}: ${step.module.title}`, hint: `You're all caught up. This module opens ${fmtPremiere(step.module.release)}.` };
+    case "resume": return { href: `/watch/${courseId}?l=${step.lesson.n}`, label: "Continue watching", title: step.lesson.title, hint: `${step.module.label} · Lesson ${step.lesson.idx} of ${step.module.lessons.length}` };
+    case "lesson": return { href: `/watch/${courseId}?l=${step.lesson.n}`, label: step.started ? "Next lesson" : `Start ${step.module.label}`, title: step.lesson.title, hint: `${step.module.label} · Lesson ${step.lesson.idx} of ${step.module.lessons.length}` };
+    case "quiz": return { href: `/quiz/${step.quiz.id}`, label: "Take the quiz", title: step.quiz.title, hint: `You finished the ${step.module.label} videos. Now check what you learned.` };
+    case "assignment": return { href: `/assignments/${step.assignment.id}`, label: "Do the assignment", title: step.assignment.title, hint: `${step.module.label} · hand in your work` };
+    case "unlock": return { href: "/unlock", label: "Unlock the course", title: `${step.module.label}: ${step.module.title}`, hint: "You finished the free module. Unlock the rest to keep going." };
+    case "wait": return { href: `/course/${step.module.n}`, label: "See the course", title: `${step.module.label}: ${step.module.title}`, hint: `You're all caught up. This module opens ${fmtPremiere(step.module.release)}.` };
     case "done": return { href: "/certificates", label: "See your certificate", title: "You finished the course!", hint: "Every lesson is done. Well done!" };
     default: return null;
   }
