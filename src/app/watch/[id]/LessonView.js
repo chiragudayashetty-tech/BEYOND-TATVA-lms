@@ -136,11 +136,12 @@ export default function LessonView({ course, lesson, hasAccess, video, activitie
     return () => clearTimeout(id);
   }, [notes, saved, noteKey]);
 
-  const prev = course.lessons.find((l) => l.n === lesson.n - 1);
+  const index = course.lessons.findIndex((l) => l.id === lesson.id);
+  const prev = course.lessons[index - 1];
   const mod = course.modules.find((m) => m.n === lesson.module);
   const moduleQuizzes = activities.quizzes.filter((quiz) => quiz.chapter_id === mod?.id);
   const moduleAssignments = activities.assignments.filter((assignment) => assignment.chapter_id === mod?.id);
-  const nextRaw = course.lessons.find((l) => l.n === lesson.n + 1);
+  const nextRaw = course.lessons[index + 1];
   const next = nextRaw && (adminPreview || canWatch(course.modules.find((m) => m.n === nextRaw.module), hasAccess)) ? nextRaw : null;
   // What comes after this video: the next lesson, else this module's quiz or assignment, else back to the course.
   const quizDue = moduleQuizzes.find((quiz) => quizOpen(activities.best[quiz.id]));
@@ -148,7 +149,7 @@ export default function LessonView({ course, lesson, hasAccess, video, activitie
   const lastInModule = !next || next.module !== lesson.module;
   const after = lastInModule && quizDue ? { href: `/quiz/${quizDue.id}`, label: "Take the quiz", text: "Now check what you learned in the module quiz." }
     : lastInModule && assignmentDue ? { href: `/assignments/${assignmentDue.id}`, label: "Do the assignment", text: "Now try the assignment for this module." }
-    : next ? { href: `/watch/${course.id}?l=${next.n}`, label: "Next lesson", text: `Up next: ${next.title}` }
+    : next ? { href: `/watch/${course.id}?lesson=${encodeURIComponent(next.id)}`, label: "Next lesson", text: `Up next: ${next.title}` }
     : nextRaw && !hasAccess ? { href: "/unlock", label: "Unlock the next module", text: "You finished the free module. Unlock the rest to keep going." }
     : { href: "/course", label: "Back to the course", text: "You're all caught up." };
 
@@ -244,7 +245,7 @@ export default function LessonView({ course, lesson, hasAccess, video, activitie
         </div>
 
         <div className="flex justify-between gap-3 border-t border-border pt-5">
-          {prev ? <Link href={`/watch/${course.id}?l=${prev.n}`} className="btn-secondary"><ArrowLeft className="h-4 w-4" /> Previous</Link> : <span />}
+          {prev ? <Link href={`/watch/${course.id}?lesson=${encodeURIComponent(prev.id)}`} className="btn-secondary"><ArrowLeft className="h-4 w-4" /> Previous</Link> : <span />}
           <Link href={after.href} className={done || next ? "btn-primary" : "btn-secondary"}>{after.label} <ArrowRight className="h-4 w-4" /></Link>
         </div>
       </div>
@@ -264,8 +265,8 @@ export default function LessonView({ course, lesson, hasAccess, video, activitie
                   {m.label} · {m.title}
                 </div>
                 {open ? m.lessons.map((l, li) => (
-                  <Link key={l.id} href={`/watch/${course.id}?l=${l.n}`}
-                    className={`flex min-h-11 items-center gap-3 rounded-xl px-2 py-2.5 text-sm transition ${l.n === lesson.n ? "bg-primary-soft text-primary" : "hover:bg-surface-2"}`}>
+                  <Link key={l.id} href={`/watch/${course.id}?lesson=${encodeURIComponent(l.id)}`}
+                    className={`flex min-h-11 items-center gap-3 rounded-xl px-2 py-2.5 text-sm transition ${l.id === lesson.id ? "bg-primary-soft text-primary" : "hover:bg-surface-2"}`}>
                     {l.done ? <CircleCheck className="h-4 w-4 shrink-0 text-success" /> : <PlayCircle className="h-4 w-4 shrink-0 opacity-60" />}
                     <span className="flex-1 font-medium">{li + 1}. {l.title}</span>
                     <span className="text-xs text-muted">{l.mins}m</span>
