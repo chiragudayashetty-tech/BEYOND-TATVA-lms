@@ -45,17 +45,18 @@ function LockScreen({ module: m, price, hasAccess }) {
 export default async function WatchPage({ params, searchParams }) {
   const { id } = await params;
   const { l } = await searchParams;
-  const [{ user, hasAccess }, course, activities] = await Promise.all([getSession(), getCourse(), getActivities()]);
+  const [{ user, profile, hasAccess }, course, activities] = await Promise.all([getSession(), getCourse(), getActivities()]);
   if (id !== course.id || !course.lessons.length) notFound();
   const lesson = course.lessons.find((x) => x.n === Number(l)) ?? course.lessons.find((x) => x.current) ?? course.lessons[0];
   const m = moduleOfLesson(course, lesson);
-  const allowed = canWatch(m, hasAccess);
+  const adminPreview = profile?.role === "admin";
+  const allowed = adminPreview || canWatch(m, hasAccess);
   const video = allowed ? await getLessonVideo(lesson.id) : null;
 
   return (
     <Shell roles={["student", "teacher"]}>
       {allowed
-        ? <LessonView key={lesson.id} course={course} lesson={lesson} hasAccess={hasAccess} video={video} activities={activities} canSave={Boolean(user) && user.id !== "preview"} userId={user?.id} />
+        ? <LessonView key={lesson.id} course={course} lesson={lesson} hasAccess={hasAccess} video={video} activities={activities} adminPreview={adminPreview} canSave={!adminPreview && Boolean(user) && user.id !== "preview"} userId={user?.id} />
         : <LockScreen module={m} price={course.price} hasAccess={hasAccess} />}
     </Shell>
   );

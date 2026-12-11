@@ -25,13 +25,15 @@ export async function generateMetadata({ params }) {
 // One module: thumbnail, lessons, quiz, assignment, downloads and files. Opened by tapping a module on /course.
 export default async function ModulePage({ params }) {
   const { n } = await params;
-  const [{ user, hasAccess }, course, activities, resources] = await Promise.all([getSession(), getCourse(), getActivities(), getModuleResources()]);
+  const [{ user, profile, hasAccess }, course, activities, resources] = await Promise.all([getSession(), getCourse(), getActivities(), getModuleResources()]);
   const m = course.modules.find((x) => String(x.n) === n);
   if (!m) notFound();
   const i = course.modules.indexOf(m);
   const prev = course.modules[i - 1], nextMod = course.modules[i + 1];
   const state = moduleState(m, hasAccess);
   const playable = state !== "upcoming" && state !== "locked";
+  const adminPreview = profile?.role === "admin";
+  const canPlayVideo = playable || adminPreview;
   const quiz = activities.quizzes.find((q) => q.chapter_id === m.id);
   const assignments = activities.assignments.filter((a) => a.chapter_id === m.id);
   const quizDue = state === "done" && quiz && quizOpen(activities.best[quiz.id]);
@@ -41,13 +43,13 @@ export default async function ModulePage({ params }) {
       <Link href="/course" className="btn-ghost -ml-3 mb-2"><ArrowLeft className="h-4 w-4" /> All modules</Link>
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:items-start">
         <div className="space-y-3 lg:sticky lg:top-20">
-          <Thumb module={m} className="aspect-video rounded-2xl" dim={!playable}>
-            {playable && m.lessons.length > 0 && (
+          <Thumb module={m} className="aspect-video rounded-2xl" dim={!canPlayVideo}>
+            {canPlayVideo && m.lessons.length > 0 && (
               <Link href={`/watch/${course.id}?l=${firstLesson(m).n}`} aria-label={`Play module ${m.n}`} className="absolute inset-0 grid place-items-center">
                 <span className="grid h-14 w-14 place-items-center rounded-full bg-white/95 text-[#0f172a] shadow-lg"><PlayCircle className="h-8 w-8" strokeWidth={1.75} /></span>
               </Link>
             )}
-            {!playable && <span className="absolute inset-0 m-auto grid h-12 w-12 place-items-center rounded-full bg-black/55 text-white"><Lock className="h-5 w-5" /></span>}
+            {!canPlayVideo && <span className="absolute inset-0 m-auto grid h-12 w-12 place-items-center rounded-full bg-black/55 text-white"><Lock className="h-5 w-5" /></span>}
           </Thumb>
           <div>
             <div className="flex flex-wrap items-center gap-2">
@@ -65,12 +67,12 @@ export default async function ModulePage({ params }) {
           </div>
           <div className="flex flex-wrap gap-2">
             {quizDue && <Link href={`/quiz/${quiz.id}`} className="btn-primary w-full sm:w-auto"><Sparkles className="h-4 w-4" /> Take the quiz</Link>}
-            {playable && m.lessons.length > 0 && (
+            {canPlayVideo && m.lessons.length > 0 && (
               <Link href={`/watch/${course.id}?l=${firstLesson(m).n}`} className={`${quizDue || state === "done" ? "btn-secondary" : "btn-primary"} w-full sm:w-auto`}>
-                <PlayCircle className="h-4 w-4" /> {state === "done" ? "Watch again" : state === "progress" ? "Continue module" : `Start ${m.label}`}
+                <PlayCircle className="h-4 w-4" /> {adminPreview && !playable ? "Preview video" : state === "done" ? "Watch again" : state === "progress" ? "Continue module" : `Start ${m.label}`}
               </Link>
             )}
-            {state === "locked" && <Link href="/unlock" className="btn-primary w-full sm:w-auto"><KeyRound className="h-4 w-4" /> Unlock module {m.n}</Link>}
+            {!adminPreview && state === "locked" && <Link href="/unlock" className="btn-primary w-full sm:w-auto"><KeyRound className="h-4 w-4" /> Unlock module {m.n}</Link>}
           </div>
         </div>
 
@@ -79,12 +81,12 @@ export default async function ModulePage({ params }) {
           {m.lessons.length === 0 && !quiz && !assignments.length ? <p className="px-1 text-sm text-muted">Lessons coming soon.</p> : (
             <ul className="space-y-1">
               {m.lessons.map((l, li) => {
-                const Row = playable ? Link : "div";
+                const Row = canPlayVideo ? Link : "div";
                 return (
                   <li key={l.id}>
-                    <Row {...(playable ? { href: `/watch/${course.id}?l=${l.n}` } : {})}
-                      className={`flex min-h-11 items-center gap-3 rounded-xl px-3 py-2 text-sm ${playable ? "hover:bg-surface-2" : "text-subtle"} ${l.current ? "bg-primary-soft" : ""}`}>
-                      {l.done ? <CircleCheck className="h-4 w-4 text-success" /> : playable ? <PlayCircle className="h-4 w-4 text-primary" /> : <Lock className="h-3.5 w-3.5" />}
+                    <Row {...(canPlayVideo ? { href: `/watch/${course.id}?l=${l.n}` } : {})}
+                      className={`flex min-h-11 items-center gap-3 rounded-xl px-3 py-2 text-sm ${canPlayVideo ? "hover:bg-surface-2" : "text-subtle"} ${l.current ? "bg-primary-soft" : ""}`}>
+                      {l.done ? <CircleCheck className="h-4 w-4 text-success" /> : canPlayVideo ? <PlayCircle className="h-4 w-4 text-primary" /> : <Lock className="h-3.5 w-3.5" />}
                       <span className="flex-1 font-medium">{li + 1}. {l.title}</span>
                       {l.current && <Badge tone="primary">Up next</Badge>}
                       <span className="text-xs text-muted">{l.mins} min</span>
