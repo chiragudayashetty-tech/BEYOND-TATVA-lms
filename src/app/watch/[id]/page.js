@@ -4,7 +4,7 @@ import { ArrowLeft, CalendarClock, KeyRound, Lock } from "lucide-react";
 import Shell from "@/components/shell/Shell";
 import Countdown from "@/components/Countdown";
 import { Thumb } from "@/components/course";
-import { canWatch, fmtPremiere, isComingSoon, isReleased, moduleOfLesson } from "@/lib/catalog";
+import { canWatch, fmtPremiere, isComingSoon, isReleased, moduleOfLesson, resolveWatchLesson } from "@/lib/catalog";
 import { getActivities, getCourse, getLessonVideo } from "@/lib/data";
 import { getSession } from "@/lib/supabase/server";
 import LessonView from "./LessonView";
@@ -44,10 +44,11 @@ function LockScreen({ module: m, price, hasAccess }) {
 
 export default async function WatchPage({ params, searchParams }) {
   const { id } = await params;
-  const { l } = await searchParams;
+  const { l, lesson: lessonId } = await searchParams;
   const [{ user, profile, hasAccess }, course, activities] = await Promise.all([getSession(), getCourse(), getActivities()]);
   if (id !== course.id || !course.lessons.length) notFound();
-  const lesson = course.lessons.find((x) => x.n === Number(l)) ?? course.lessons.find((x) => x.current) ?? course.lessons[0];
+  const lesson = resolveWatchLesson(course.lessons, lessonId, l);
+  if (!lesson) notFound();
   const m = moduleOfLesson(course, lesson);
   const adminPreview = profile?.role === "admin";
   const allowed = adminPreview || canWatch(m, hasAccess);

@@ -97,6 +97,13 @@ export function buildCourse(courseRow, chapterRows, lessonRows, done = new Set()
   };
 }
 
+export function resolveWatchLesson(lessons, lessonId, legacyPosition) {
+  if (lessonId !== undefined) return lessons.find(lesson => lesson.id === lessonId);
+  if (legacyPosition === undefined) return lessons.find(lesson => lesson.current) ?? lessons[0];
+  const matches = lessons.filter(lesson => String(lesson.n) === legacyPosition);
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
 export const getModule = (course, n) => course.modules.find((m) => m.n === Number(n));
 export const moduleOfLesson = (course, lesson) => course.modules.find((m) => m.n === lesson.module);
 
@@ -154,8 +161,8 @@ export function nextStep(course, hasAccess, activities = {}, now = Date.now()) {
 // Where the step's button goes and what it says (short, for 13–15 year olds).
 export function stepLink(courseId, step) {
   switch (step?.kind) {
-    case "resume": return { href: `/watch/${courseId}?l=${step.lesson.n}`, label: "Continue watching", title: step.lesson.title, hint: `${step.module.label} · Lesson ${step.lesson.idx} of ${step.module.lessons.length}` };
-    case "lesson": return { href: `/watch/${courseId}?l=${step.lesson.n}`, label: step.started ? "Next lesson" : `Start ${step.module.label}`, title: step.lesson.title, hint: `${step.module.label} · Lesson ${step.lesson.idx} of ${step.module.lessons.length}` };
+    case "resume": return { href: `/watch/${courseId}?lesson=${encodeURIComponent(step.lesson.id)}`, label: "Continue watching", title: step.lesson.title, hint: `${step.module.label} · Lesson ${step.lesson.idx} of ${step.module.lessons.length}` };
+    case "lesson": return { href: `/watch/${courseId}?lesson=${encodeURIComponent(step.lesson.id)}`, label: step.started ? "Next lesson" : `Start ${step.module.label}`, title: step.lesson.title, hint: `${step.module.label} · Lesson ${step.lesson.idx} of ${step.module.lessons.length}` };
     case "quiz": return { href: `/quiz/${step.quiz.id}`, label: "Take the quiz", title: step.quiz.title, hint: `You finished the ${step.module.label} videos. Now check what you learned.` };
     case "assignment": return { href: `/assignments/${step.assignment.id}`, label: "Do the assignment", title: step.assignment.title, hint: `${step.module.label} · hand in your work` };
     case "unlock": return { href: "/unlock", label: "Unlock the course", title: `${step.module.label}: ${step.module.title}`, hint: "You finished the free module. Unlock the rest to keep going." };

@@ -45,7 +45,7 @@ export default async function ModulePage({ params }) {
         <div className="space-y-3 lg:sticky lg:top-20">
           <Thumb module={m} className="aspect-video rounded-2xl" dim={!canPlayVideo}>
             {canPlayVideo && m.lessons.length > 0 && (
-              <Link href={`/watch/${course.id}?l=${firstLesson(m).n}`} aria-label={`Play module ${m.n}`} className="absolute inset-0 grid place-items-center">
+              <Link href={`/watch/${course.id}?lesson=${encodeURIComponent(firstLesson(m).id)}`} aria-label={`Play module ${m.n}`} className="absolute inset-0 grid place-items-center">
                 <span className="grid h-14 w-14 place-items-center rounded-full bg-white/95 text-[#0f172a] shadow-lg"><PlayCircle className="h-8 w-8" strokeWidth={1.75} /></span>
               </Link>
             )}
@@ -68,7 +68,7 @@ export default async function ModulePage({ params }) {
           <div className="flex flex-wrap gap-2">
             {quizDue && <Link href={`/quiz/${quiz.id}`} className="btn-primary w-full sm:w-auto"><Sparkles className="h-4 w-4" /> Take the quiz</Link>}
             {canPlayVideo && m.lessons.length > 0 && (
-              <Link href={`/watch/${course.id}?l=${firstLesson(m).n}`} className={`${quizDue || state === "done" ? "btn-secondary" : "btn-primary"} w-full sm:w-auto`}>
+              <Link href={`/watch/${course.id}?lesson=${encodeURIComponent(firstLesson(m).id)}`} className={`${quizDue || state === "done" ? "btn-secondary" : "btn-primary"} w-full sm:w-auto`}>
                 <PlayCircle className="h-4 w-4" /> {adminPreview && !playable ? "Preview video" : state === "done" ? "Watch again" : state === "progress" ? "Continue module" : `Start ${m.label}`}
               </Link>
             )}
@@ -84,7 +84,7 @@ export default async function ModulePage({ params }) {
                 const Row = canPlayVideo ? Link : "div";
                 return (
                   <li key={l.id}>
-                    <Row {...(canPlayVideo ? { href: `/watch/${course.id}?l=${l.n}` } : {})}
+                    <Row {...(canPlayVideo ? { href: `/watch/${course.id}?lesson=${encodeURIComponent(l.id)}` } : {})}
                       className={`flex min-h-11 items-center gap-3 rounded-xl px-3 py-2 text-sm ${canPlayVideo ? "hover:bg-surface-2" : "text-subtle"} ${l.current ? "bg-primary-soft" : ""}`}>
                       {l.done ? <CircleCheck className="h-4 w-4 text-success" /> : canPlayVideo ? <PlayCircle className="h-4 w-4 text-primary" /> : <Lock className="h-3.5 w-3.5" />}
                       <span className="flex-1 font-medium">{li + 1}. {l.title}</span>
