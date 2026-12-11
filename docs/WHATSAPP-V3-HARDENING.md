@@ -150,7 +150,7 @@ Checked against the live database and AiSensy, read-only.
   course guide or Module 1 message for a student registered before 3 Dec.
 - AiSensy language labels disagree with the text for `bt_start` (labelled Kannada, English text) and `bt_m1_watched`.
 
-**Fixed in code, migration `20261217000001_wa_send_what_was_decided.sql` (not applied):** the sender now sends the
+**Fixed in code, migration `20261217000001_wa_send_what_was_decided.sql` (PR #310, applied 2026-12-11):** the sender now sends the
 campaign, values and media `wa_dispatch` decided (before: what it had claimed, so a switched 0% → 95% report went out
 as 0%); the audience preview uses the send-time matcher (live it missed 2 reachable students in 3 audiences); the
 48-hour forecast lists every time of a rule; the queue list caps overdue and upcoming separately and says when it is cut.
