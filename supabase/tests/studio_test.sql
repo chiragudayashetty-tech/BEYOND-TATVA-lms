@@ -3128,7 +3128,7 @@ select 'M001 split module labels: 2 – Part 1, 2 – Part 2, then Module 3' t,
   and public.wa_module_label(6) = '4' as pass;
 select 'M002 module_label@2 and module_title@2 fillers use the new name' t,
   public.wa_student_field('module_label@2', null, null) = 'Module 2 – Part 1'
-  and public.wa_student_field('module_title@2', null, null) = 'AI Image Creation' as pass;
+  and public.wa_student_field('module_title@2', null, null) = 'AI Creativity – AI Image Creation' as pass;
 select 'M003 rules and fillers accept module 6 and above' t,
   (select pg_get_constraintdef(oid) like '%12%' from pg_constraint where conname = 'automation_rules_aud_module_check')
   and public.wa_student_field('module_label@6', null, null) = 'Module 4' as pass;
