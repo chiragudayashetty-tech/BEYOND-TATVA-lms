@@ -103,7 +103,7 @@ function TemplateEditor({ initial, catalog, catalogReady, modules, close }) {
               }}>
                 <option value="">Not about a module</option>
                 <option value="current">Module the message is about</option>
-                {modules.map(m => <option key={m.position} value={String(m.position)}>{`Module ${m.position}: ${m.title}`}</option>)}
+                {modules.map(m => <option key={m.position} value={String(m.position)}>{`${m.label ?? `Module ${m.position}`}: ${m.title}`}</option>)}
               </select></label>
               <label className="label">Filler<select className="input" value={known ? base : "__fixed"} onChange={e => update(e.target.value === "__fixed" ? "" : mode ? withModule(e.target.value, mode) : e.target.value)}>
                 {mode ? <option value="__fixed" disabled>Pick a filler</option> : <option value="__fixed">Fixed text</option>}

@@ -8,7 +8,6 @@ import { RuleContext } from "./RuleContext";
 import V3ConditionBuilder from "./V3ConditionBuilder";
 
 const WEEKDAYS = [[1, "Mon"], [2, "Tue"], [3, "Wed"], [4, "Thu"], [5, "Fri"], [6, "Sat"], [7, "Sun"]];
-const MODULES = [0, 1, 2, 3, 4, 5];
 // Events that have a date in the future (offer ends, calendar entries): the only ones "before" timing can use.
 const BEFORE_KINDS = ["offer_expiry", "doubt_session", "calendar_event", "content_released"];
 const CLOCK_MODES = ["daily", "weekly", "monthly", "check"];
@@ -209,7 +208,7 @@ export default function V3RuleEditor({ rule, catalog, segments, onClose, onSaved
             <input className="input" type="number" min={selectedEvent.param === "pct" ? 10 : 0} max={selectedEvent.param === "pct" ? 100 : 999999} step={selectedEvent.param === "pct" ? 10 : 1}
               value={draft.event_params[selectedEvent.param === "pct" ? "pct" : "value"] || ""} onChange={(event) => setEventParam(selectedEvent.param === "pct" ? "pct" : "value", event.target.value)} required />
           </label>}
-          {selectedEvent?.has_module && <label className="label">Module (optional)<select className="input" value={draft.event_params.module || ""} onChange={(event) => setEventParam("module", event.target.value)}><option value="">Any module</option>{MODULES.map((module) => <option key={module} value={module}>Module {module}</option>)}</select></label>}
+          {selectedEvent?.has_module && <label className="label">Module (optional)<select className="input" value={draft.event_params.module || ""} onChange={(event) => setEventParam("module", event.target.value)}><option value="">Any module</option>{(catalog?.modules || []).map((m) => <option key={m.position} value={m.position}>{m.label}: {m.title}</option>)}</select></label>}
           <label className="label">{timingMode === "before" ? "Remind before (minutes)" : "Wait after event (minutes)"}<input className="input" type="number" min="0" max="999999" value={draft.timing.minutes ?? 0} onChange={(event) => setTiming("minutes", Number(event.target.value))} /></label>
         </>}
         {timingMode === "once" && <label className="label">Date and time (India time)<input className="input" required type="datetime-local" value={istToInput(draft.timing.at)} onChange={(event) => setTiming("at", inputToIst(event.target.value))} /></label>}

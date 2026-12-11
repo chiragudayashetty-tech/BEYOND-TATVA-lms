@@ -1,3 +1,4 @@
+import { labelModules } from "@/lib/catalog";
 import { Suspense } from "react";
 import Overview from "./Overview";
 import Link from "next/link";
@@ -88,7 +89,7 @@ export default async function WhatsAppPage({ searchParams }) {
   const v3Tab = ["auto", "journey", "funnel", "templates", "settings", "calendar"].includes(tab);
   const [
     { data: messages, error: setupError }, { data: allRules, error: rulesError }, { data: schools }, { data: week }, { data: rows, error: historyError }, { data: optin },
-    { data: segments, error: audienceError }, { data: settings, error: settingsError }, { data: modules },
+    { data: segments, error: audienceError }, { data: settings, error: settingsError }, { data: moduleRows },
     { data: fillerCatalog, error: fillerError }, { data: v3Catalog, error: v3CatalogError }, { data: allV3Rules, error: v3RulesError },
     { data: filterFields }, { data: calendarEntries, error: calendarError }, funnel, { data: personLog, error: personError },
   ] = await Promise.all([
@@ -100,7 +101,7 @@ export default async function WhatsAppPage({ searchParams }) {
     tab === "settings" ? supabase.rpc("wa_optin_stats") : none,
     supabase.from("wa_segments").select("*").order("name"),
     supabase.from("wa_settings").select("*").maybeSingle(),
-    supabase.from("chapters").select("id, position, title").eq("course_id", "ai-for-students").gte("position", 0).lte("position", 5).order("position"),
+    supabase.from("chapters").select("id, position, title").eq("course_id", "ai-for-students").gte("position", 0).lte("position", 12).order("position"),
     supabase.rpc("wa_filler_catalog"),
     v3Tab ? supabase.rpc("wa_v3_catalog") : Promise.resolve({ data: null, error: null }),
     ["auto","journey","funnel"].includes(tab) ? supabase.rpc("wa_v3_rules", { p_archived: tab === "funnel" || (tab === "auto" && showArchivedV3) }) : Promise.resolve({ data: v3Tab ? [] : null, error: null }),
@@ -109,11 +110,12 @@ export default async function WhatsAppPage({ searchParams }) {
     tab === "funnel" ? supabase.rpc("wa_v3_funnel") : Promise.resolve(null),
     personPhone ? supabase.rpc("wa_v3_person", { p_query: person }) : Promise.resolve({ data: null, error: null }),
   ]);
+  const modules = labelModules((moduleRows ?? []).map((m) => ({ ...m, n: m.position })));
   const customRules = (allRules ?? []).filter((r) => r.custom).sort((a, b) => (a.updated_at < b.updated_at ? 1 : -1));
   const opt = optin?.[0] ?? { opted_in: 0, opted_out: 0, opted_out_whatsapp: 0 };
   const notReady = Boolean(setupError || audienceError || settingsError);
   const count = (s, key) => (week ?? []).filter((m) => (Array.isArray(s) ? s.includes(m.status) : m.status === s) && (!key || m.template_key === key)).length;
-  const ruleCatalog = { ...v3Catalog, filterFields: filterFields || [] };
+  const ruleCatalog = { ...v3Catalog, filterFields: filterFields || [], modules };
   const v3Rules = (allV3Rules || []).filter((rule) => showArchivedV3 ? Boolean(rule.archived_at) : !rule.archived_at);
   const waitingByRule = new Map((allRules || []).map(rule => [rule.key, rule.waiting?.[0]]));
   const active = (messages ?? []).filter((m) => m.active);

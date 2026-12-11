@@ -3116,3 +3116,21 @@ select 'W005 an overdue backlog cannot hide the next message; the cut is reporte
      and exists (select 1 from jsonb_array_elements(u -> 'queued') x where (x ->> 'overdue')::boolean is false and x ->> 'phone' is not null)
      and jsonb_array_length(u -> 'queued') = 101 from w_up) as pass;
 reset role;
+
+-- Module names in automations (2026-12-19): split parts share a number, fillers read like the student pages.
+create temp table mn_save as select id, position, title from public.chapters where course_id = 'ai-for-students';
+update public.chapters set position = position + 100 where course_id = 'ai-for-students';
+insert into public.chapters (id, course_id, position, title)
+  select gen_random_uuid(), 'ai-for-students', p, t from (values (0,'AI 101'),(1,'AI Study Buddy'),(2,'AI Creativity: Part 1 – AI Image Creation'),
+    (3,'AI Creativity: Part 2 – AI Video'),(4,'AI Life Hacks'),(6,'Business & Earn with AI')) v(p, t);
+select 'M001 split module labels: 2 – Part 1, 2 – Part 2, then Module 3' t,
+  public.wa_module_label(2) = '2 – Part 1' and public.wa_module_label(3) = '2 – Part 2' and public.wa_module_label(4) = '3'
+  and public.wa_module_label(6) = '4' as pass;
+select 'M002 module_label@2 and module_title@2 fillers use the new name' t,
+  public.wa_student_field('module_label@2', null, null) = 'Module 2 – Part 1'
+  and public.wa_student_field('module_title@2', null, null) = 'AI Image Creation' as pass;
+select 'M003 rules and fillers accept module 6 and above' t,
+  (select pg_get_constraintdef(oid) like '%12%' from pg_constraint where conname = 'automation_rules_aud_module_check')
+  and public.wa_student_field('module_label@6', null, null) = 'Module 4' as pass;
+delete from public.chapters where course_id = 'ai-for-students' and position < 100;
+update public.chapters set position = position - 100 where course_id = 'ai-for-students';
