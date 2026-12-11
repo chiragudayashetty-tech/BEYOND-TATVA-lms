@@ -114,7 +114,9 @@ function TemplateEditor({ initial, catalog, catalogReady, modules, close }) {
           </div>;
         })}
         <label className="label">Media type<select className="input" value={draft.header_type} onChange={e => { set("header_type", e.target.value); set("media_url", ""); }}><option value="none">None</option><option value="image">Image</option><option value="document">PDF</option><option value="video">Video</option></select></label>
-        {draft.header_type !== "none" && <MediaPicker value={draft.media_url || ""} onChange={v => set("media_url", v)} />}
+        {draft.header_type === "image" && <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={draft.media_url === "module:thumbnail"} onChange={e => set("media_url", e.target.checked ? "module:thumbnail" : "")} />Send the module&apos;s thumbnail (changes with the module each week)</label>}
+        {draft.header_type === "image" && draft.media_url === "module:thumbnail" && <p className="text-xs text-muted">Each message shows the thumbnail of the module it is about: the event&apos;s module, or the one unlocked this week for the student&apos;s batch. Upload thumbnails in Content.</p>}
+        {draft.header_type !== "none" && draft.media_url !== "module:thumbnail" && <MediaPicker value={draft.media_url || ""} onChange={v => set("media_url", v)} />}
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={draft.active} onChange={e => set("active", e.target.checked)} /> Can be sent</label>
         <div className="rounded-xl bg-surface-2 p-4"><h3 className="font-semibold">Live preview</h3><p className="mt-2 whitespace-pre-wrap break-words">{draft.body.replace(/\{\{(\d+)\}\}/g, (_,n) => example(Number(n))) || "Your message preview appears here."}</p><p className="mt-2 text-xs text-muted">Example values only. Save, then open Preview message to send a test.</p></div>
       </fieldset>

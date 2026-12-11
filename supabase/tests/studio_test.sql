@@ -3134,3 +3134,12 @@ select 'M003 rules and fillers accept module 6 and above' t,
   and public.wa_student_field('module_label@6', null, null) = 'Module 4' as pass;
 delete from public.chapters where course_id = 'ai-for-students' and position < 100;
 update public.chapters set position = position - 100 where course_id = 'ai-for-students';
+
+-- Template header = module thumbnail (2026-12-19).
+update public.chapters set thumbnail_url = 'https://x.test/m' || position || '.png' where course_id = 'ai-for-students' and position between 0 and 6;
+insert into public.message_queue (template_key, dedupe, phone, status, media_url, module)
+  values ('bt_mod_progress', 'thumb-1', '+919888800001', 'queued', 'module:thumbnail', 3),
+         ('bt_mod_progress', 'thumb-2', '+919888800002', 'queued', 'module:thumbnail', null);
+select 'M004 queued module:thumbnail becomes that module''s picture; with no module it is skipped' t,
+  (select media_url from public.message_queue where dedupe = 'thumb-1') = (select thumbnail_url from public.chapters where course_id = 'ai-for-students' and position = 3)
+  and (select status = 'skipped' and media_url is null from public.message_queue where dedupe = 'thumb-2') as pass;
