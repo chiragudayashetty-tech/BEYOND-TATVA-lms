@@ -3,10 +3,11 @@
 import { parseVideo, tracksProgress } from "@/lib/video";
 
 import { useActionState, useState } from "react";
-import { CalendarClock, ChevronDown, CircleCheck, Film, Gift, Plus, Save, Trash2, Video } from "lucide-react";
+import { ArrowDown, ArrowUp, CalendarClock, ChevronDown, CircleCheck, Film, Gift, Plus, Save, Trash2, Video } from "lucide-react";
 import { Badge } from "@/components/ui";
-import { deleteLesson, deleteModule, saveCourse, saveLesson, saveModule } from "../actions";
+import { deleteLesson, deleteModule, moveModule, saveCourse, saveLesson, saveModule } from "../actions";
 import ResourceManager from "./ResourceManager";
+import ThumbnailField from "./ThumbnailField";
 import { DeleteButton } from "../StudioAction";
 
 // "2026-11-01T12:30:00Z" → "2026-11-01T18:00" (IST wall time for datetime-local inputs)
@@ -122,16 +123,18 @@ function ModuleEditor({ m, videos, files, open, onToggle }) {
             <input type="hidden" name="id" value={m.id} />
             <Field label="Module title"><input name="title" className="input" defaultValue={m.title} required /></Field>
             <Field label="Content ready from (IST)" hint="Modules with a week open on each batch's Sunday 10 AM, never before this. 2099 = Coming soon."><input name="release" type="datetime-local" className="input" defaultValue={toIstInput(m.release)} /></Field>
-            <Field label="Week in the course" hint="1–5. Empty = same date for everyone (Module 0)."><input name="week" type="number" min="1" max="52" className="input" defaultValue={m.week ?? ""} /></Field>
+            <Field label="Week in the course" hint="1–12. Empty = same date for everyone (Module 0)."><input name="week" type="number" min="1" max="52" className="input" defaultValue={m.week ?? ""} /></Field>
             <Field label="Week for Batch 1" hint="Only if Batch 1 gets a different order. Empty = same as above."><input name="week1" type="number" min="1" max="52" className="input" defaultValue={m.week1 ?? ""} /></Field>
             <div className="sm:col-span-2"><Field label="Short description"><input name="blurb" className="input" defaultValue={m.blurb} /></Field></div>
-            <Field label="Thumbnail image URL"><input name="thumb" className="input" defaultValue={m.thumb ?? ""} placeholder="https://…" /></Field>
+            <ThumbnailField moduleId={m.id} initial={m.thumb ?? ""} />
             <label className="flex items-center gap-3 self-end rounded-xl border border-border bg-surface px-3 py-2.5 text-sm">
               <input type="checkbox" name="free" defaultChecked={m.free} className="h-4 w-4 accent-[var(--primary)]" />
               Free for everyone with an account
             </label>
             <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
               <button disabled={pending} className="btn-primary px-3 py-2"><Save className="h-4 w-4" /> {pending ? "Saving…" : "Save module"}</button>
+              <button type="button" onClick={() => moveModule(m.id, -1)} className="btn-secondary px-3 py-2" aria-label="Move module up"><ArrowUp className="h-4 w-4" /> Up</button>
+              <button type="button" onClick={() => moveModule(m.id, 1)} className="btn-secondary px-3 py-2" aria-label="Move module down"><ArrowDown className="h-4 w-4" /> Down</button>
               <DeleteButton label={`Module ${m.n} and all ${m.lessons.length} of its lessons`} action={(typed) => deleteModule(m.id, typed)}><Trash2 className="h-4 w-4" /> Delete module</DeleteButton>
               <Status state={state} />
             </div>

@@ -102,7 +102,7 @@ export function SchoolModuleWeek({ schoolId, module, week }) {
       <label className="flex items-center gap-2 text-sm">Week
         <select name="week" defaultValue={week ?? ""} className="input w-24">
           <option value="">Default</option>
-          {[1, 2, 3, 4, 5, 6, 7, 8].map((w) => <option key={w} value={w}>{w}</option>)}
+          {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((w) => <option key={w} value={w}>{w}</option>)}
         </select></label>
       <button className="btn-secondary" disabled={pending}>{pending ? "Saving…" : "Save"}</button>
       {state?.ok && <CircleCheck className="h-4 w-4 text-success" aria-label="Saved" />}

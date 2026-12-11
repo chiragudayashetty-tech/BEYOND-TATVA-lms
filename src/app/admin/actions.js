@@ -123,6 +123,22 @@ export async function saveModule(_, fd) {
   }, { content: true });
 }
 
+// Move a module one place up or down (swaps positions with its neighbour). Positions are the module
+// numbers in URLs, so students' links shift with it.
+export async function moveModule(id, dir) {
+  if (!id || ![-1, 1].includes(dir)) return { ok: false, error: "Pick a module." };
+  return run(async (s) => {
+    const { data: rows, error } = await s.from("chapters").select("id, position").eq("course_id", COURSE_ID).order("position");
+    if (error) return { error };
+    const i = rows.findIndex((r) => r.id === id), j = i + dir;
+    if (i < 0 || j < 0 || j >= rows.length) return { error: null };
+    const a = rows[i], b = rows[j];
+    const r1 = await s.from("chapters").update({ position: b.position }).eq("id", a.id);
+    if (r1.error) return r1;
+    return s.from("chapters").update({ position: a.position }).eq("id", b.id);
+  }, { content: true });
+}
+
 export async function deleteModule(id, typed) {
   return deleteChecked("module", id, typed, (s) => s.from("chapters").delete().eq("id", id), { content: true });
 }
