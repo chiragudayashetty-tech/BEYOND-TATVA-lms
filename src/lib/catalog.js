@@ -13,7 +13,7 @@ const avgPct = (ls) => (ls.length ? Math.round(ls.reduce((a, l) => a + lessonPct
 // Display labels: a module split into parts ("AI Creativity: Part 1", "AI Creativity: Part 2") keeps one
 // module number, so its cards read "Module 2 · Part 1" / "Module 2 · Part 2" and later modules are not
 // pushed up. URLs and the database still use the position (m.n).
-const PART_RE = /:\s*Part\s*(\d+)\s*$/i;
+const PART_RE = /:\s*Part\s*(\d+)\b.*$/i;   // "Name: Part 1" or "Name: Part 1 – Subtitle"
 export function labelModules(modules) {
   let num = null, prevBase = null;
   for (const m of modules) {
@@ -21,6 +21,7 @@ export function labelModules(modules) {
     const base = part ? m.title.replace(PART_RE, "").trim() : null;
     if (!(part && base === prevBase)) num = num === null ? m.n : num + 1;
     m.label = part ? `Module ${num} · Part ${part[1]}` : `Module ${num}`;
+    m.shortLabel = part ? `${num} – Part ${part[1]}` : `${num}`;
     prevBase = base;
   }
   return modules;

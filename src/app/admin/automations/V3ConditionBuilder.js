@@ -1,7 +1,6 @@
 "use client";
 
 const DEFAULT_LEAF = { field: "", op: "eq", value: "" };
-const MODULES = ["0", "1", "2", "3", "4", "5"];
 
 function optionsFor(field, catalog) {
   if (Array.isArray(field.options)) return field.options;
@@ -79,7 +78,7 @@ function Leaf({ node = DEFAULT_LEAF, path, onChange, catalog, operators }) {
         {ops.map((op) => <option key={op} value={op}>{({ eq: "is", neq: "is not", gt: "is greater than", gte: "is at least", lt: "is less than", lte: "is at most", between: "is between", contains: "includes", not_contains: "does not include", empty: "is empty", not_empty: "is not empty" })[op] || op}</option>)}
       </select></label>
     </div>
-    {field?.needs_module && <label className="label">Module<select className="input" value={node.module ?? "event"} onChange={(event) => update({ ...node, module: ["event", "current"].includes(event.target.value) ? event.target.value : Number(event.target.value) })}><option value="event">Same module as the event</option><option value="current">Current module (from the batch schedule)</option>{MODULES.map((module) => <option key={module} value={module}>Module {module}</option>)}</select></label>}
+    {field?.needs_module && <label className="label">Module<select className="input" value={node.module ?? "event"} onChange={(event) => update({ ...node, module: ["event", "current"].includes(event.target.value) ? event.target.value : Number(event.target.value) })}><option value="event">Same module as the event</option><option value="current">Current module (from the batch schedule)</option>{(catalog?.modules || []).map((m) => <option key={m.position} value={m.position}>{m.label}: {m.title}</option>)}</select></label>}
     {field?.key === "templates_sent" && <label className="label">Look back (days)<input className="input" type="number" min="1" max="365" value={node.days ?? 30} onChange={(event) => update({ ...node, days: Number(event.target.value) })} /></label>}
     {field && !emptyOp && <div className="grid gap-2 sm:grid-cols-2">
       {node.op === "between" ? <>

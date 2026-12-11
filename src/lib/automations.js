@@ -28,7 +28,7 @@ export function aisensyBody(msg, apiKey) {
     // AiSensy creates/updates the contact from these, so every LMS lead lands in AiSensy with its school and stage.
     tags: (Array.isArray(msg.tags) ? msg.tags : []).map((t) => String(t).slice(0, 50)).slice(0, 10),
     attributes: Object.fromEntries(Object.entries(msg.attributes ?? {}).map(([k, v]) => [k, String(v ?? "").slice(0, 100)])),
-    ...(msg.media_url ? { media: { url: msg.media_url, filename: msg.media_url.split("/").pop().split("?")[0] || "media" } } : {}),
+    ...(msg.media_url?.startsWith("https://") ? { media: { url: msg.media_url, filename: msg.media_url.split("/").pop().split("?")[0] || "media" } } : {}),
   };
 }
 

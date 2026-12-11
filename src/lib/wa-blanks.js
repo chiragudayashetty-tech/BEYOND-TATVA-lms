@@ -11,7 +11,7 @@ export const BLANKS = [
   ["{stage}", "Stage (Lead / Signed up / Paid)"],
 ];
 // field:<key>@<n> is the same filler for one module, e.g. field:watched@1.
-export const splitModule = (p) => { const m = /^(field:[a-z_]+)@([0-5])$/.exec(p || ""); return m ? [m[1], m[2]] : [p, null]; };
+export const splitModule = (p) => { const m = /^(field:[a-z_]+)@(\d|1[0-2])$/.exec(p || ""); return m ? [m[1], m[2]] : [p, null]; };
 export const blankLabel = (p) => {
   const [base, mod] = splitModule(p);
   const name = BLANKS.find(([v]) => v === base)?.[1];
