@@ -34,7 +34,7 @@ export default async function ProgressPage() {
               <IconTile icon={iconFor(m)} size="sm" />
               <div className="min-w-0 flex-1">
                 <div className="flex justify-between gap-3 text-sm">
-                  <span className="font-medium">Module {m.n}: {m.title}</span>
+                  <span className="font-medium">{m.label}: {m.title}</span>
                   <span className="font-semibold">{m.lessons.filter((l) => l.done).length}/{m.lessons.length}</span>
                 </div>
                 <Progress value={m.progress} tone={m.progress === 100 ? "success" : "primary"} className="mt-2 h-1.5" />

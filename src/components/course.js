@@ -69,7 +69,7 @@ export function ModuleCard({ module: m, hasAccess, compact = false }) {
   return (
     <Link href={`/course/${m.n}`} className="card bt-lift group flex h-full w-full flex-col overflow-hidden">
       <Thumb module={m} className="aspect-video shrink-0" dim={!playable}>
-        <span className="absolute left-2 top-2 rounded-lg bg-black/60 px-2 py-0.5 text-xs font-semibold text-white backdrop-blur">Module {m.n}</span>
+        <span className="absolute left-2 top-2 rounded-lg bg-black/60 px-2 py-0.5 text-xs font-semibold text-white backdrop-blur">{m.label}</span>
         {playable && <span className="absolute inset-0 m-auto grid h-10 w-10 place-items-center rounded-full bg-white/95 text-[#0f172a] opacity-0 shadow-lg transition group-hover:opacity-100"><PlayCircle className="h-6 w-6" strokeWidth={1.75} /></span>}
         {!playable && <span className="absolute inset-0 m-auto grid h-10 w-10 place-items-center rounded-full bg-black/50 text-white backdrop-blur">{state === "locked" ? <Lock className="h-5 w-5" /> : <CalendarClock className="h-5 w-5" />}</span>}
       </Thumb>
@@ -104,7 +104,7 @@ export function PremiereCard({ module: m, hasAccess }) {
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-white/70">
             <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" /> Next premiere · {fmtPremiere(m.release)}
           </div>
-          <h2 className="mt-2 text-xl font-semibold sm:text-2xl">Module {m.n}: {m.title}</h2>
+          <h2 className="mt-2 text-xl font-semibold sm:text-2xl">{m.label}: {m.title}</h2>
           <p className="mt-1 max-w-md text-sm text-white/70">{m.blurb}</p>
         </div>
         <Countdown to={m.release} />
@@ -131,7 +131,7 @@ export function ContinueHero({ course, module: m }) {
         </Thumb>
       </Link>
       <div className="flex flex-col justify-center p-5 sm:p-6">
-        <div className="text-xs font-semibold uppercase tracking-wider text-primary">{started ? "Continue" : "Start here"} · Module {m.n}</div>
+        <div className="text-xs font-semibold uppercase tracking-wider text-primary">{started ? "Continue" : "Start here"} · {m.label}</div>
         <h2 className="mt-2 text-xl font-semibold">{next.title}</h2>
         <p className="mt-1 text-sm text-muted">{m.title} · Lesson {next.idx} of {m.lessons.length}</p>
         <div className="mt-5 flex items-center gap-3 text-sm"><Progress value={m.progress} /><span className="shrink-0 font-semibold">{m.progress}%</span></div>

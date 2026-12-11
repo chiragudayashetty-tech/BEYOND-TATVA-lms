@@ -40,7 +40,7 @@ export default function SearchClient({ initial = "", course }) {
                   {out ? <PlayCircle className="h-5 w-5 text-primary" /> : <CalendarClock className="h-5 w-5 text-subtle" />}
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-sm font-semibold">{l.title}</div>
-                    <div className="text-xs text-muted">Module {l.m.n}: {l.m.title}</div>
+                    <div className="text-xs text-muted">{l.m.label}: {l.m.title}</div>
                   </div>
                   <span className="text-xs text-muted">{l.mins} min</span>
                 </Link>

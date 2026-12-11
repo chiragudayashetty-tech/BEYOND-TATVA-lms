@@ -51,7 +51,7 @@ export default async function ModulePage({ params }) {
           </Thumb>
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-semibold uppercase tracking-wider text-subtle">Module {m.n}</span>
+              <span className="text-xs font-semibold uppercase tracking-wider text-subtle">{m.label}</span>
               <Badge tone={stateLabel[state][0]}>{stateLabel[state][1]}</Badge>
               {m.free && <Badge tone="success"><Gift className="h-3 w-3" /> Free</Badge>}
             </div>
@@ -67,7 +67,7 @@ export default async function ModulePage({ params }) {
             {quizDue && <Link href={`/quiz/${quiz.id}`} className="btn-primary w-full sm:w-auto"><Sparkles className="h-4 w-4" /> Take the quiz</Link>}
             {playable && m.lessons.length > 0 && (
               <Link href={`/watch/${course.id}?l=${firstLesson(m).n}`} className={`${quizDue || state === "done" ? "btn-secondary" : "btn-primary"} w-full sm:w-auto`}>
-                <PlayCircle className="h-4 w-4" /> {state === "done" ? "Watch again" : state === "progress" ? "Continue module" : `Start Module ${m.n}`}
+                <PlayCircle className="h-4 w-4" /> {state === "done" ? "Watch again" : state === "progress" ? "Continue module" : `Start ${m.label}`}
               </Link>
             )}
             {state === "locked" && <Link href="/unlock" className="btn-primary w-full sm:w-auto"><KeyRound className="h-4 w-4" /> Unlock module {m.n}</Link>}
@@ -113,8 +113,8 @@ export default async function ModulePage({ params }) {
       </div>
 
       <nav className="mt-6 grid grid-cols-2 gap-3" aria-label="Other modules">
-        {prev ? <Link href={`/course/${prev.n}`} className="card flex min-h-12 items-center gap-2 p-3 text-sm"><ArrowLeft className="h-4 w-4 shrink-0" /><span className="truncate">Module {prev.n}</span></Link> : <span />}
-        {nextMod && <Link href={`/course/${nextMod.n}`} className="card flex min-h-12 items-center justify-end gap-2 p-3 text-sm"><span className="truncate">Module {nextMod.n}</span><ChevronRight className="h-4 w-4 shrink-0" /></Link>}
+        {prev ? <Link href={`/course/${prev.n}`} className="card flex min-h-12 items-center gap-2 p-3 text-sm"><ArrowLeft className="h-4 w-4 shrink-0" /><span className="truncate">{prev.label}</span></Link> : <span />}
+        {nextMod && <Link href={`/course/${nextMod.n}`} className="card flex min-h-12 items-center justify-end gap-2 p-3 text-sm"><span className="truncate">{nextMod.label}</span><ChevronRight className="h-4 w-4 shrink-0" /></Link>}
       </nav>
     </Shell>
   );

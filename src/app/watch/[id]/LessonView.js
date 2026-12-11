@@ -197,7 +197,7 @@ export default function LessonView({ course, lesson, hasAccess, video, activitie
 
         <div className="mt-5 flex flex-wrap items-start justify-between gap-4">
           <div>
-            <div className="text-sm font-medium text-primary">Module {mod.n} · {mod.title} · Lesson {lesson.idx} of {mod.lessons.length}</div>
+            <div className="text-sm font-medium text-primary">{mod.label} · {mod.title} · Lesson {lesson.idx} of {mod.lessons.length}</div>
             <h1 className="mt-1 text-2xl font-semibold">{lesson.title}</h1>
             <div className="mt-3 flex items-center gap-3">
               <Avatar name="Chirag Shetty" size="h-8 w-8 text-xs" />
@@ -261,7 +261,7 @@ export default function LessonView({ course, lesson, hasAccess, video, activitie
               <div key={m.id} className="mb-2">
                 <div className="flex items-center gap-1.5 px-2 py-2 text-xs font-semibold uppercase tracking-wider text-subtle">
                   {!open && (isReleased(m) ? <Lock className="h-3 w-3" /> : <CalendarClock className="h-3 w-3" />)}
-                  Module {m.n} · {m.title}
+                  {m.label} · {m.title}
                 </div>
                 {open ? m.lessons.map((l, li) => (
                   <Link key={l.id} href={`/watch/${course.id}?l=${l.n}`}

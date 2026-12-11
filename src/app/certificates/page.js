@@ -52,7 +52,7 @@ export default async function CertificatesPage() {
                 {m.progress === 100 ? <Check className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
               </span>
               <div className="min-w-0 flex-1">
-                <div className="text-sm font-semibold">Module {m.n}: {m.title}</div>
+                <div className="text-sm font-semibold">{m.label}: {m.title}</div>
                 <Progress value={m.progress} className="mt-2 h-1.5" />
               </div>
               <span className="text-sm font-semibold">{m.progress}%</span>

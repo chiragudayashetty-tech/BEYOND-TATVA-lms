@@ -105,7 +105,7 @@ export default async function TeacherPage() {
               <li key={m.id} className="flex items-center gap-3">
                 <IconTile icon={iconFor(m)} size="sm" tone={isReleased(m) ? "primary" : "neutral"} />
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm font-semibold">Module {m.n}: {m.title}</div>
+                  <div className="truncate text-sm font-semibold">{m.label}: {m.title}</div>
                   <div className="text-xs text-muted">{isReleased(m) ? `${m.lessons.length} lessons · out` : fmtPremiere(m.release)}</div>
                 </div>
               </li>

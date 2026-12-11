@@ -108,7 +108,7 @@ export default async function StudyKitPage() {
                 <Link href={`/course/${module.n}`} className="flex items-center gap-3 border-b border-border p-3 transition hover:bg-surface-2 sm:p-4">
                   <Thumb module={module} className="aspect-video w-28 shrink-0 rounded-xl sm:w-36" />
                   <div className="min-w-0 flex-1">
-                    <p className="text-xs font-semibold uppercase tracking-wider text-primary">Module {module.n}</p>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-primary">{module.label}</p>
                     <h2 id={`module-${module.n}`} className="line-clamp-2 font-semibold leading-snug">{module.title}</h2>
                     <p className="mt-0.5 text-xs text-muted">{[files.length && plural(files.length, "file"), quizzes.length && (quizzes.length === 1 ? "1 quiz" : `${quizzes.length} quizzes`), assignments.length && plural(assignments.length, "assignment")].filter(Boolean).join(" · ")}</p>
                   </div>
