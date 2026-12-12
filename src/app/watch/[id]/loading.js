@@ -1,5 +1,5 @@
-import { LoadingState } from "@/components/LoadingSkeleton";
+import { LoadingFrame } from "@/components/LoadingFrame";
 
 export default function Loading() {
-  return <LoadingState label="your lesson" />;
+  return <LoadingFrame label="your lesson" />;
 }
