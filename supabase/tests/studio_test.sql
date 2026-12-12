@@ -3235,3 +3235,14 @@ reset role;
 select 'M016 broken rule stays off' t, (select mode = 'off' from public.automation_rules where key = (select k from mv)) as pass;
 select 'M018 the event unlock rule stays valid; report rules (rep_*) are valid' t,
   (select bool_and(public.wa_rule_module_problem(r) is null) from public.automation_rules r where key in ('em_dyn', 'em_m1', 'rep_not', 'rep_prog', 'rep_done')) as pass;
+-- Late joiners: module_unlocked uses the longer of 3 days and the rule's expiry; other events keep 3 days.
+select 'V945 tick: module_unlocked cut-off follows expiry_hours' t,
+  (position('greatest(interval ''3 days'', make_interval(hours => coalesce(r.expiry_hours, 24)))' in pg_get_functiondef('public.wa_v3_tick()'::regprocedure)) > 0
+   and position('else interval ''3 days'' end) then continue' in pg_get_functiondef('public.wa_v3_tick()'::regprocedure)) > 0) as pass;
+select 'V946 "Mark as opted out" is admins only' t,
+  (not has_function_privilege('anon', 'public.admin_wa_mark_optout(text, text)', 'execute')
+   and has_function_privilege('authenticated', 'public.admin_wa_mark_optout(text, text)', 'execute')) as pass;
+select 'V947 918722621464 is recorded as opted out' t,
+  public.automation_dnc('+918722621464') as pass;
+select 'V948 v3 rules skip the old 1-hour "Higher priority message" check' t,
+  position('high.priority>r.priority and r.engine is distinct from ''v3''' in pg_get_functiondef('public.wa_dispatch_v1(uuid)'::regprocedure)) > 0 as pass;
