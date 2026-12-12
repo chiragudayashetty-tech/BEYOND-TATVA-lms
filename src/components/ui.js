@@ -10,7 +10,16 @@ const tones = {
   warning: "bg-warning-soft text-warning",
   danger: "bg-danger-soft text-danger",
   neutral: "bg-surface-2 text-muted",
+  // Studio section colours (see nav.js): overview = brand indigo.
+  overview: "bg-primary-soft text-primary",
+  teach: "bg-teach-soft text-teach",
+  people: "bg-people-soft text-people",
+  grow: "bg-grow-soft text-grow",
 };
+
+// Soft background + text for a tone, and a solid fill for bars and dots.
+export const toneClass = (tone) => tones[tone] ?? tones.neutral;
+export const toneFill = { primary: "bg-primary", overview: "bg-primary", success: "bg-success", warning: "bg-warning", danger: "bg-danger", teach: "bg-teach", people: "bg-people", grow: "bg-grow", neutral: "bg-subtle" };
 
 // A missing icon falls back to Inbox instead of crashing the whole page (Studio Analytics bug, 2026-11-02).
 export function IconTile({ icon: Icon = Inbox, tone = "primary", size = "md" }) {
@@ -58,7 +67,7 @@ export function StatCard({ label, value, hint, icon, tone = "primary" }) {
 }
 
 export function Progress({ value, tone = "primary", className = "h-2" }) {
-  const bar = { primary: "bg-primary", success: "bg-success", warning: "bg-warning", danger: "bg-danger" }[tone];
+  const bar = toneFill[tone] ?? toneFill.primary;
   return (
     <div className={`w-full overflow-hidden rounded-full bg-surface-2 ${className}`} role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}>
       <div className={`h-full origin-left rounded-full ${bar} transition-transform duration-700 ease-out`} style={{ transform: `scaleX(${Math.max(0, Math.min(100, value)) / 100})` }} />

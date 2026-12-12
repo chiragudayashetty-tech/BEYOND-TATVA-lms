@@ -3,11 +3,12 @@
 import SignOutForm from "@/components/SignOutForm";
 import { startNavLoader } from "@/components/TopLoader";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Bell, LogOut, Search, Settings, User } from "lucide-react";
 import ThemeToggle from "@/components/ThemeToggle";
-import { Avatar } from "@/components/ui";
+import { Avatar, toneClass, toneFill } from "@/components/ui";
+import { studioSectionFor } from "@/lib/nav";
 
 function useOutside(ref, close) {
   useEffect(() => {
@@ -25,11 +26,21 @@ export default function TopBar({ name, role, greeting }) {
   useOutside(ref, () => setMenu(null));
   const notifications = [];
   const unread = 0;
+  const pathname = usePathname();
+  // Studio: the current section's colour runs along the top and its name sits on the left (the only cue on a phone).
+  const here = role === "admin" ? studioSectionFor(pathname) : null;
 
   return (
     <header className="sticky top-0 z-30 bg-bg/80 backdrop-blur-md">
+      {here && <div aria-hidden className={`h-1 ${toneFill[here.tone] ?? toneFill.primary}`} />}
       <div className="flex items-center gap-3 px-4 py-3 sm:px-6 lg:px-8">
         <div className="min-w-0 flex-1 lg:flex-none">
+          {here && !greeting && (
+            <>
+              <span className={`chip ${toneClass(here.tone)} text-[10px] font-semibold uppercase tracking-wider`}>{here.section ?? "Studio"}</span>
+              <p className="mt-0.5 truncate font-display text-lg font-semibold leading-tight">{here.label}</p>
+            </>
+          )}
           {greeting && (
             <>
               <p className="text-xs text-muted">{greeting.top}</p>
