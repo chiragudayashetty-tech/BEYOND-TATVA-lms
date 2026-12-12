@@ -117,3 +117,52 @@ Test at 375px and 1280px, check Lighthouse mobile before/after (paste both score
 ### C5 `codex/web-speed`
 - Hero character image and module thumbnails: serve WebP/AVIF at the shown size, `loading="lazy"` below the fold,
   width/height set (no layout shift). Target: LCP < 2.5 s on Lighthouse mobile.
+
+---
+
+## Part D — Onboarding and loading (added 2026-12-12, Chirag)
+
+Same rules as above. UI only: `src/app/onboarding/*.js`, `src/components/*`, `loading.js` files, `globals.css`.
+Don't touch `src/app/api/**` (the lead-match and sign-up routes already save consent). Every animation: transform/opacity
+only, ≤ 400 ms per step, off under `prefers-reduced-motion`, no new dependencies, smooth on a ₹10k Android phone.
+
+### D1 `codex/onboarding-reward`: sign-up feels like a reward, talks like a person
+Files: `src/app/onboarding/OnboardingChat.js`, `LeadMatch.js`, `SignupStart.js`.
+- **Progress you can feel:** keep "Step N of M" but make the bar a row of dots that fill as answers land; each answer
+  pops a small ✓ and "+1" sparkle into the bar. Last step: bar glows full before submit.
+- **Talks like a human:** Loki shows a typing indicator (three dots, 400–900 ms based on message length) before each
+  question. Questions reuse what was just said: "Nice to meet you, Ananya! Which class are you in?",
+  "Udupi's SVVN, great. Who should we WhatsApp about your progress?". Short, warm, no exclamation spam
+  (max one "!" per message), no slang. Keep the Kannada lines; same tone.
+- **Number matches a lead we already know (LeadMatch card):** replace the implied consent ("Tapping Yes means you
+  agree…") with an **explicit consent tick** above the button: "I'm the parent or guardian and I agree to
+  {first name} using Beyond Tatva." The Yes button stays disabled until it's ticked. Same tick on the Edit form.
+  Copy for the card: "We think we know {first name} already, from {school or 'our workshop'}. Is this right?"
+  Students are minors: this is the parent's real consent, so never pre-tick it.
+- **Welcome moment (not cringe):** after the last answer saves and before redirecting, show a full-screen
+  "Entering the AI world" moment of ≤ 2.5 s: the Beyond Tatva mark, the orbit rings expanding outward, a soft
+  lavender light sweep, then "Welcome, {first name}. Module 0 is ready." and the page fades into the dashboard.
+  No confetti rain, no sound, no emoji wall. Tap anywhere skips it. Reduced motion: just the text for 1 s.
+  Shown once per account (localStorage key), never on later logins.
+- Done when: a full sign-up at 375px (student path, parent path, teacher path and the lead-match card) is recorded in
+  the PR as screenshots of each step plus the welcome moment, light and dark.
+
+### D2 `codex/loading-everywhere`: waiting never feels stuck
+- **Every route has a loader.** These Studio pages have no `loading.js` (blank screen while data loads): enrollments,
+  crm, pipeline/lead/[id], pipeline/merged, pipeline/trash, pipeline/duplicates, content, access, quizzes,
+  quizzes/[id], outreach, races, today, reconcile, analytics, analytics/modules, analytics/modules/[id],
+  analytics/students, analytics/students/[id], analytics/live. Add a skeleton shaped like each page
+  (`LoadingSkeleton` + `bt-skeleton` shimmer). Studio skeletons: no facts, just the shape (Chirag works fast there).
+- **Student and sign-up loaders use `FactLoader`.** Make it more alive: after 4 s show a calm second line
+  ("Still loading, almost there…"); after 12 s show "Slow connection? Keep this page open." with a Retry button
+  (`router.refresh()`). The orbit keeps moving the whole time so it never looks frozen.
+- **Fix the facts list** (`src/components/FactLoader.js`); several break project rules:
+  remove the two **streak** lines (streaks were removed by Chirag), the FOMO lines ("Your classmates are learning AI
+  right now. Don't let them get ahead!", "Jobs that use AI are growing fast…"), and any number we can't source
+  ("up to 20% better focus", "2x better"). Replace with true, checkable facts (e.g. AlphaFold protein structures, the
+  origin of "robot", ChatGPT's 2-month growth) and plain study tips with no made-up numbers. Aim for 20 entries;
+  put the source for each fact in a code comment. Add a Kannada version of each line for `lang="kn"`.
+- **Buttons that wait** (save, submit quiz, pay, upload): show a spinner inside the button and keep its width, so
+  nothing jumps. Check every `pending` state in `src/app/**` client components.
+- Done when: throttled to "Slow 3G" in Chrome, every page in the app shows something moving within 150 ms, and the
+  PR lists any page that still shows a blank screen.
