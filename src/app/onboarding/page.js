@@ -18,5 +18,5 @@ export default async function Onboarding({ searchParams }) {
   const paid = Boolean(user.app_metadata?.guest_payment) || await hasPendingPurchase(user.email, provenLoginPhone(user)).catch(() => false);
   // Workshop / website leads on this number: "Is this the student?" (src/lib/lead-match.js).
   const { leads: matches } = await leadMatches(user).catch(() => ({ leads: [] }));
-  return <SignupStart paid={paid} matches={matches} defaultName={user.user_metadata?.full_name ?? ""} next={back} signedInAs={loginLabel(user)} loginPhone={user.phone || ""} />;
+  return <SignupStart accountId={user.id} paid={paid} matches={matches} defaultName={user.user_metadata?.full_name ?? ""} next={back} signedInAs={loginLabel(user)} loginPhone={user.phone || ""} />;
 }

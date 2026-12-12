@@ -1,10 +1,8 @@
 "use client";
 
-import FactLoader from "@/components/FactLoader";
-import { startNavLoader } from "@/components/TopLoader";
+
 import { track } from "@/lib/track-client";
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { ArrowRight, Check, GraduationCap, House, KeyRound, RotateCcw, School, Users } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import AuthShell from "@/components/AuthShell";
@@ -18,8 +16,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const digits = (v) => String(v || "").replace(/\D/g, "").slice(-10);
 const first = (n) => String(n || "").trim().split(/\s+/)[0];
 
-export default function OnboardingChat({ paid, defaultName, next, signedInAs, loginPhone }) {
-  const router = useRouter();
+export default function OnboardingChat({ paid, defaultName, next, signedInAs, loginPhone, onComplete }) {
+  const [withKey, setWithKey] = useState(false);
   const [log, setLog] = useState([]); // { from: "loki" | "me", en, kn? , note? }
   const [typing, setTyping] = useState(false);
   const [ask, setAsk] = useState(null); // current question id
@@ -41,7 +39,7 @@ export default function OnboardingChat({ paid, defaultName, next, signedInAs, lo
   async function say(en, kn, note) {
     setAsk(null);
     setTyping(true);
-    await sleep(Math.min(650, 250 + en.length * 8));
+    await sleep(Math.min(900, 400 + en.length * 8));
     setTyping(false);
     setLog((l) => [...l, { from: "loki", en, kn, note }]);
   }
@@ -86,19 +84,23 @@ export default function OnboardingChat({ paid, defaultName, next, signedInAs, lo
     if (name.length < 2) return setError("Please type the full name.");
     me(name);
     setA((x) => ({ ...x, name }));
-    await say(`Which school${parent ? " does " + first(name) + " go to" : " are you in"}?`, "ಯಾವ ಶಾಲೆ?");
+    await say(parent ? `Which school does ${first(name)} go to?` : `Nice to meet you, ${first(name)}! Which school do you go to?`, parent ? `${first(name)} ಯಾವ ಶಾಲೆಗೆ ಹೋಗುತ್ತಾರೆ?` : `ಪರಿಚಯವಾಗಿ ಸಂತೋಷವಾಯಿತು, ${first(name)}! ನಿಮ್ಮ ಶಾಲೆಯ ಹೆಸರೇನು?`);
     go("school");
   }
 
   async function pickSchool(s) {
-    if (s === "other") return go("schoolOther");
+    if (s === "other") {
+      await say("What is the name of your school?", "ನಿಮ್ಮ ಶಾಲೆಯ ಹೆಸರೇನು?");
+      return go("schoolOther");
+    }
     me(s.name);
     setA((x) => ({ ...x, schoolPick: s.id, school: "" }));
     if (s.has_keys) {
+      setWithKey(true);
       await say(`Got a course key from ${s.name}? Type it here.`, "ಶಾಲೆ ಕೊಟ್ಟ ಕೀ ಇದ್ದರೆ ಇಲ್ಲಿ ಬರೆಯಿರಿ.");
       return go("key");
     }
-    return askParent();
+    return askParent(s.name);
   }
 
   async function sendSchoolOther(e) {
@@ -118,8 +120,8 @@ export default function OnboardingChat({ paid, defaultName, next, signedInAs, lo
     askParent();
   }
 
-  async function askParent() {
-    await say(parent ? "Your name, please?" : "What's your parent's or guardian's name?", parent ? "ನಿಮ್ಮ ಹೆಸರು?" : "ಪೋಷಕರ ಹೆಸರು?");
+  async function askParent(school) {
+    await say((school ? school + ", got it. " : "") + (parent ? "What name should we use for you?" : "Which parent or guardian should we contact about your progress?"), (school ? school + ". " : "") + (parent ? "ನಿಮ್ಮ ಹೆಸರೇನು?" : "ನಿಮ್ಮ ಪ್ರಗತಿಯ ಬಗ್ಗೆ ಯಾವ ಪೋಷಕರಿಗೆ ತಿಳಿಸಬೇಕು?"));
     go("gName", parent ? defaultName : "");
   }
 
@@ -147,7 +149,7 @@ export default function OnboardingChat({ paid, defaultName, next, signedInAs, lo
 
   async function sendStudentPhone(e) {
     e?.preventDefault();
-    const p = digits(field);
+    const p = e ? digits(field) : "";
     if (p && !/^[6-9]\d{9}$/.test(p)) return setError("Enter a 10-digit WhatsApp number, or tap Skip.");
     const own = p && p !== a.gPhone ? p : "";
     me(own ? `+91 ${own}` : "Skip");
@@ -166,12 +168,13 @@ export default function OnboardingChat({ paid, defaultName, next, signedInAs, lo
     if (name.length < 2 || !code) return setError("Enter your name and teacher code.");
     me(`${name} · ${code.toUpperCase()}`);
     setA((x) => ({ ...x, name, code }));
-    await say("Please read and accept the teacher terms.", "ಶಿಕ್ಷಕರ ನಿಯಮಗಳನ್ನು ಓದಿ ಒಪ್ಪಿಕೊಳ್ಳಿ.");
+    await say(`Thanks, ${first(name)}. Please read and accept the teacher terms.`, "ಶಿಕ್ಷಕರ ನಿಯಮಗಳನ್ನು ಓದಿ ಒಪ್ಪಿಕೊಳ್ಳಿ.");
     go("terms");
   }
 
   async function finish() {
     setBusy(true);
+    await sleep(300);
     setError("");
     const supabase = createClient();
     const { error } = await supabase.rpc("complete_onboarding", teacher
@@ -193,7 +196,7 @@ export default function OnboardingChat({ paid, defaultName, next, signedInAs, lo
       return setError(error.message);
     }
     track("onboarding_completed", { role: teacher ? "teacher" : "student", grade: teacher ? null : Number(a.grade) || null, $set: { role: teacher ? "teacher" : "student", grade: teacher ? null : Number(a.grade) || null } });
-    let to = next ?? "/dashboard";
+    let to = next ?? (teacher ? "/teacher" : "/dashboard");
     if (!teacher) {
       await supabase.rpc("claim_purchases"); // paid on /pay or the website before signing up? unlock now
       // Account opened on /pay without a code yet: unlock the payment it was opened for.
@@ -211,29 +214,26 @@ export default function OnboardingChat({ paid, defaultName, next, signedInAs, lo
         }
       } catch {}
     }
-    startNavLoader();
-    router.replace(to);
-    router.refresh();
-    setTimeout(() => { if (window.location.pathname.startsWith("/onboarding")) window.location.assign(to); }, 8000);
+    onComplete(a.name, to, teacher);
   }
 
   function restart() {
-    setLog([]); setA({}); setError(""); started.current = false;
+    setWithKey(false); setLog([]); setA({}); setError(""); started.current = false;
     (async () => { await say("Let's start again. Who's signing up?", "ಮತ್ತೆ ಆರಂಭಿಸೋಣ. ಯಾರು ಸೈನ್ ಅಪ್ ಮಾಡುತ್ತಿದ್ದೀರಿ?"); go("who"); })();
   }
 
-  const steps = teacher ? ["who", "tName", "terms"] : ["who", "grade", "name", "school", "gName", "phone", "sPhone", "consent"];
-  const at = Math.max(0, steps.indexOf(ask === "schoolOther" || ask === "key" ? "school" : ask));
+  const steps = teacher ? ["who", "tName", "terms"] : ["who", "grade", "name", "school", ...(withKey ? ["key"] : []), "gName", "phone", "sPhone", "consent"];
 
   // One question at a time in one box (like the website): only Loki's newest lines, then the answer controls.
   const lastMe = log.map((m) => m.from).lastIndexOf("me");
   const current = log.slice(lastMe + 1);
   const answered = lastMe >= 0 ? log[lastMe].en : "";
-  const step = Math.min(at + 1, steps.length);
+  const filled = Math.min(log.filter((m) => m.from === "me").length, steps.length);
+  const step = Math.min(filled + 1, steps.length);
 
   return (
     <>
-      {busy && <FactLoader title="Setting up your course…" />}
+      
       <AuthShell headline={<>Almost there.<br /><span className="text-[#ffe27a]">Your course is one minute away.</span></>}>
           {paid && (
             <div role="status" className="mb-4 rounded-xl bg-success-soft p-3 text-sm text-success">
@@ -245,10 +245,11 @@ export default function OnboardingChat({ paid, defaultName, next, signedInAs, lo
             <div className="px-5 pt-5 sm:px-6">
               <div className="flex items-center justify-between text-xs font-semibold text-muted">
                 <span>Step {step} of {steps.length} <span lang="kn" className="font-normal">· ಹಂತ {step}/{steps.length}</span></span>
-                {log.length > 2 && !busy && <button type="button" onClick={restart} className="flex items-center gap-1 rounded-full px-2 py-1 hover:bg-surface-2"><RotateCcw className="h-3.5 w-3.5" /> Start again</button>}
+                {log.length > 2 && !typing && !busy && <button type="button" onClick={restart} className="flex items-center gap-1 rounded-full px-2 py-1 hover:bg-surface-2"><RotateCcw className="h-3.5 w-3.5" /> Start again</button>}
               </div>
-              <div className="bt-progress mt-3" aria-hidden="true">
-                <i style={{ transform: `scaleX(${Math.max(0.06, (step - (ask ? 1 : 0)) / steps.length)})` }} />
+              <div className="mt-3 flex h-6 items-center gap-1.5" aria-hidden="true">
+                {steps.map((id, i) => <span key={id} className={`grid size-4 place-items-center rounded-full ${i < filled ? "bg-primary text-white" : "bg-border"} ${filled === steps.length ? "ring-2 ring-primary/30" : ""}`}>{i < filled && <Check className="size-3" />}</span>)}
+                {filled > 0 && <span key={filled} className="bt-answer-reward text-xs font-bold text-primary">+1</span>}
               </div>
             </div>
 
@@ -268,13 +269,14 @@ export default function OnboardingChat({ paid, defaultName, next, signedInAs, lo
                   ) : m.note ? <p key={i} className="rounded-lg bg-warning-soft px-3 py-2 text-sm"><span className="font-semibold">{m.en}</span> {m.note}</p> : null)}
                   {typing && (
                     <div className="flex gap-1 py-2" aria-label="Loki is typing">
-                      {[0, 1, 2].map((d) => <span key={d} className="h-2 w-2 animate-bounce rounded-full bg-muted" style={{ animationDelay: `${d * 0.15}s` }} />)}
+                      {[0, 1, 2].map((d) => <span key={d} className="h-2 w-2 bt-typing-dot rounded-full bg-muted" style={{ animationDelay: `${d * 0.15}s` }} />)}
                     </div>
                   )}
                 </div>
               </div>
 
               <div className="mt-5">
+            {busy && <p role="status" className="text-sm text-muted">Setting up your course…</p>}
             {error && <p role="alert" className="mb-3 animate-[chat-in_.2s] rounded-xl bg-danger-soft p-3 text-sm text-danger">{error}</p>}
             {ask === "who" && (
               <div className="grid gap-2">
@@ -346,7 +348,7 @@ export default function OnboardingChat({ paid, defaultName, next, signedInAs, lo
             {ask === "consent" && (
               <div className="grid gap-2">
                 <p className="text-center text-xs text-muted">Tapping &quot;Yes, I agree&quot; confirms that the parent or guardian has read and accepts our <a href="/terms" target="_blank" rel="noopener noreferrer" className="font-medium text-primary underline">Terms</a> and <a href="/privacy" target="_blank" rel="noopener noreferrer" className="font-medium text-primary underline">Privacy policy</a>, and agrees that we track the student&apos;s learning progress in the course.</p>
-                <button type="button" disabled={busy} onClick={() => { me("Yes, I agree ✅"); finish(); }} className="btn-primary bt-cta w-full py-3.5 text-base"><Check className="h-5 w-5" /> Yes, I agree · Start the course</button>
+                <button type="button" disabled={busy} onClick={() => { if (!error) me("Yes, I agree"); finish(); }} className="btn-primary bt-cta w-full py-3.5 text-base"><Check className="h-5 w-5" /> Yes, I agree · Start the course</button>
                 <p lang="kn" className="text-center text-xs text-muted">ಹೌದು, ಒಪ್ಪುತ್ತೇನೆ · ಕೋರ್ಸ್ ಆರಂಭಿಸಿ</p>
               </div>
             )}
@@ -362,7 +364,7 @@ export default function OnboardingChat({ paid, defaultName, next, signedInAs, lo
             {ask === "terms" && (
               <div className="space-y-3">
                 <div className="max-h-48 overflow-y-auto rounded-xl border border-border p-3 text-sm"><TermsList /></div>
-                <button type="button" disabled={busy} onClick={() => { me("I agree"); finish(); }} className="btn-primary w-full py-3">I agree to the teacher terms</button>
+                <button type="button" disabled={busy} onClick={() => { if (!error) me("I agree"); finish(); }} className="btn-primary w-full py-3">I agree to the teacher terms</button>
               </div>
             )}
             {!ask && !busy && error && <button type="button" onClick={finish} className="btn-primary w-full">Try again</button>}

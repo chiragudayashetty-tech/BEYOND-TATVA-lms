@@ -319,3 +319,18 @@ html:not(.in-app) .app-only { display: none !important; }
 @keyframes bt-bar-in { from { transform: scaleY(0); } }
 .bt-active-bar { animation: bt-bar-in .25s var(--ease-out); }
 @media (prefers-reduced-motion: reduce) { .bt-active-bar { animation: none; } }
+
+@keyframes bt-reward { from { opacity: 1; transform: translateY(3px) scale(.85); } to { opacity: 0; transform: translateY(-6px) scale(1); } }
+@keyframes bt-type { to { opacity: .45; transform: translateY(-3px); } }
+@keyframes bt-welcome-ring { from { opacity: .7; transform: scale(.75); } to { opacity: 0; transform: scale(1.6); } }
+.bt-answer-reward { animation: bt-reward .4s ease-out forwards; }
+.bt-typing-dot { animation: bt-type .35s ease-in-out infinite alternate; }
+.bt-welcome-mark::before, .bt-welcome-mark::after { content: ""; position: absolute; inset: 0; border: 2px solid var(--primary); border-radius: 50%; opacity: 0; animation: bt-welcome-ring .4s ease-out 2; }
+.bt-welcome-mark::after { animation-delay: .2s; }
+.bt-welcome { overflow: hidden; animation: chat-in .3s ease-out; }
+.bt-welcome::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(110deg, transparent 30%, var(--surface) 50%, transparent 70%); animation: bt-welcome-sweep .4s ease-out forwards; }
+@keyframes bt-welcome-sweep { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) {
+  .bt-answer-reward, .bt-welcome-mark, .bt-welcome::before { display: none; }
+  .bt-typing-dot, .bt-welcome { animation: none; }
+}
