@@ -4,7 +4,7 @@ import { useActionState, useState, useTransition } from "react";
 import Link from "next/link";
 import { ChartLine, ChevronDown, Plus, Trash2, X } from "lucide-react";
 import FormStatus from "@/components/FormStatus";
-import { Badge } from "@/components/ui";
+import { Badge, SectionDot } from "@/components/ui";
 import { deleteQuestion, deleteQuiz, saveQuestion, saveQuiz } from "../actions";
 import { DeleteButton } from "../StudioAction";
 
@@ -81,7 +81,7 @@ function ModuleQuiz({ module: m, quiz, questions, stats, open, onToggle }) {
     <div className="card overflow-hidden">
       <button onClick={onToggle} className="flex w-full items-center gap-3 p-4 text-left hover:bg-surface-2">
         <div className="min-w-0 flex-1">
-          <div className="text-xs font-semibold uppercase tracking-wider text-teach"><span aria-hidden="true" className="mr-2 inline-block size-2 rounded-full bg-teach align-middle" />Module {m.n}</div>
+          <div className="text-xs font-semibold uppercase tracking-wider text-teach"><SectionDot tone="teach" />Module {m.n}</div>
           <div className="font-semibold">{m.title}</div>
           <div className="mt-1 flex flex-wrap gap-2 text-xs text-muted">
             {quiz ? <>

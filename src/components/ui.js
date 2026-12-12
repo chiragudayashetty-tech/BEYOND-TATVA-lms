@@ -27,6 +27,11 @@ export function IconTile({ icon: Icon = Inbox, tone = "primary", size = "md" }) 
   return <span className={`grid shrink-0 place-items-center rounded-2xl ${s} ${tones[tone]}`}><Icon /></span>;
 }
 
+// Small coloured dot before a heading: the page's Studio section colour (nav.js tones).
+export function SectionDot({ tone = "teach" }) {
+  return <span aria-hidden="true" className={`mr-2 inline-block size-2 rounded-full align-middle ${toneFill[tone] ?? toneFill.primary}`} />;
+}
+
 export function Badge({ tone = "neutral", children }) {
   return <span className={`chip ${tones[tone]}`}>{children}</span>;
 }
