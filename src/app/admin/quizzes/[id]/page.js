@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ChartColumn, Check, CircleCheck, Repeat2, Users, X } from "lucide-react";
 import Shell from "@/components/shell/Shell";
-import { Badge, Card, Empty, PageTitle, Progress, StatCard } from "@/components/ui";
+import { Badge, Card, Empty, PageTitle, Progress, StatCard, SectionDot } from "@/components/ui";
 import { QUIZ_TRIES, XP_RULES } from "@/lib/catalog";
 import { adminPage } from "@/lib/supabase/server";
 import { fetchAll } from "@/lib/fetch-all";
@@ -64,7 +64,7 @@ export default async function QuizResultsPage({ params }) {
       </div>
 
       {attempts.length === 0 ? <div className="mt-6"><Empty title="Nobody has taken this quiz yet" body="Results show here as soon as the first student submits." /></div> : <>
-        <Card title={<> <span aria-hidden="true" className="mr-2 inline-block size-2 rounded-full bg-teach align-middle" />Question by question</>} className="mt-6">
+        <Card title={<><SectionDot tone="teach" />Question by question</>} className="mt-6">
           <ol className="space-y-4">
             {perQuestion.map((q, i) => (
               <li key={q.id}>
@@ -82,7 +82,7 @@ export default async function QuizResultsPage({ params }) {
           </ol>
         </Card>
 
-        <Card title={<> <span aria-hidden="true" className="mr-2 inline-block size-2 rounded-full bg-teach align-middle" />Students ({students.length})</>} className="mt-6" pad={false}>
+        <Card title={<><SectionDot tone="teach" />Students ({students.length})</>} className="mt-6" pad={false}>
           <ul className="divide-y divide-border">
             {everyone.map((s) => (
               <li key={s.id}>

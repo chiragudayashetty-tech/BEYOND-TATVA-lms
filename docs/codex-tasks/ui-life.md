@@ -13,6 +13,7 @@ Foundation is on `main` (Claude, PR `claude/studio-colours`, built on top of the
   e.g. Reconciliation, show plain "Studio" in indigo).
 - From the lavender redesign (#307), already everywhere: page content rises in (`bt-page`), `bt-lift` = hover lift for
   cards that are links (never on static cards), animated progress bars and rings.
+- `SectionDot tone="…"` (ui.js): the small coloured dot before a heading. Use it, never copy the span.
 - Section map: Teach = Content, Quizzes, Assignments · Students and payments = Payments, Schools & people,
   School keys, Races and batches (Reconciliation page too) · Grow = Pipeline, Outreach, Analytics, Live tracking, WhatsApp.
 

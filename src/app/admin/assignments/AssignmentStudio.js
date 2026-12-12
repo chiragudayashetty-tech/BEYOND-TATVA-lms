@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useActionState, useState } from "react";
 import { ChevronDown, ClipboardCheck, ExternalLink, FileText, Plus, RotateCcw, Trash2 } from "lucide-react";
 import FormStatus from "@/components/FormStatus";
-import { Badge, Card, Empty } from "@/components/ui";
+import { Badge, Card, Empty, SectionDot } from "@/components/ui";
 import { deleteAssignment, gradeSubmission, saveAssignment } from "../actions";
 import { DeleteButton } from "../StudioAction";
 
@@ -92,7 +92,7 @@ export default function AssignmentStudio({ modules, assignments, submissions }) 
 
   return (
     <div className="grid gap-6 xl:grid-cols-[1.2fr_1fr]">
-      <Card title={<> <span aria-hidden="true" className="mr-2 inline-block size-2 rounded-full bg-teach align-middle" />To mark <Badge tone="teach">{toMark.length}</Badge></>} pad={false} action={done.length > 0 && (
+      <Card title={<><SectionDot tone="teach" />To mark <Badge tone="teach">{toMark.length}</Badge></>} pad={false} action={done.length > 0 && (
         <button onClick={() => setShowDone(!showDone)} className="text-sm font-medium text-primary">{showDone ? "Hide" : "Show"} marked ({done.length})</button>
       )}>
         {toMark.length === 0 && !showDone
@@ -108,7 +108,7 @@ export default function AssignmentStudio({ modules, assignments, submissions }) 
             <div key={m.id} className="card overflow-hidden">
               <button onClick={() => setOpen(isOpen ? null : m.id)} className="flex w-full items-center gap-3 p-4 text-left hover:bg-surface-2">
                 <div className="min-w-0 flex-1">
-                  <div className="text-xs font-semibold uppercase tracking-wider text-teach"><span aria-hidden="true" className="mr-2 inline-block size-2 rounded-full bg-teach align-middle" />Module {m.n}</div>
+                  <div className="text-xs font-semibold uppercase tracking-wider text-teach"><SectionDot tone="teach" />Module {m.n}</div>
                   <div className="font-semibold">{m.title}</div>
                   <div className="text-xs text-muted">{list.length ? `${list.length} assignment${list.length > 1 ? "s" : ""} · ${list.filter((a) => a.published).length} published` : "No assignments"}</div>
                 </div>
