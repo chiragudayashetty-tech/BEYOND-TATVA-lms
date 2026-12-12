@@ -49,6 +49,10 @@ Check `docs/PROJECT.md` → "Removed features" before building. Example: the wor
 in School outreach is a sales status and stays.
 
 ## Conventions
+- **Audience and brand (Chirag 2026-12-12): Class 8–10 only.** Beyond Tatva starts with Class 8, 9 and 10 students and
+  their parents in Karnataka (Udupi first). Always write **"Class 8–10"** (or "Class 8 to 10" / "Class 8, 9 and 10"),
+  never "Grades", "Grade 8" or "8th standard"; Kannada: "8–10ನೇ ತರಗತಿ". Don't add or suggest any other class or age
+  (no Class 6–7, 11–12, college or adults) unless Chirag asks. Applies to UI copy, metadata, SEO, WhatsApp texts and docs.
 - Next.js 16 (see the note above), React 19, Tailwind 4, Supabase with RLS on every table.
 - UI: reuse `src/components/ui.js` (Card, Badge, StatCard, Empty, PageTitle) and existing classes
   (`card`, `btn-primary`, `btn-secondary`, `input`, `label`). Mobile first: test at 375px width.

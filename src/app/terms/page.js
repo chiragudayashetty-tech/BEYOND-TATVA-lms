@@ -31,7 +31,7 @@ export default function TermsPage() {
     >
       <Section id="accept" n={1} title="Who these terms are with">
         <UL>
-          <li>&quot;<strong>We</strong>&quot; is Beyond Tatva, run by Chirag Shetty (sole proprietor), Udupi, Karnataka. &quot;<strong>You</strong>&quot; means the parent or guardian who accepts these terms. &quot;<strong>Student</strong>&quot; means the child (Grades 8 to 10) using the course. A teacher or school staff member using a teacher code is also bound by the <em>teacher terms</em> shown at sign-up.</li>
+          <li>&quot;<strong>We</strong>&quot; is Beyond Tatva, run by Chirag Shetty (sole proprietor), Udupi, Karnataka. &quot;<strong>You</strong>&quot; means the parent or guardian who accepts these terms. &quot;<strong>Student</strong>&quot; means the child (Class 8 to 10) using the course. A teacher or school staff member using a teacher code is also bound by the <em>teacher terms</em> shown at sign-up.</li>
           <li>A person under 18 cannot make a binding contract in India. So <strong>the parent or guardian is the contracting party</strong> and is responsible for the student&apos;s use. If the student ticks the box, they confirm that their parent or guardian knows and agrees.</li>
           <li><strong>Tapping &quot;Yes, I agree&quot;, paying, or using the service is your confirmation</strong> that you are the student&apos;s parent or guardian (or have their permission), that you have read and accept these terms and our privacy policy, and that you consent to the student&apos;s data being used, including tracking learning progress, as the privacy policy explains.</li>
           <li>If you do not agree, please do not use the service. Module 0 is free so you can look before you decide.</li>

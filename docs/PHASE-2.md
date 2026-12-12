@@ -86,7 +86,7 @@ limit before choosing, a clear error for too-big files, and a progress state on 
   `20261102000006`), so this task likely needs no migration. If you do need one (e.g. an index or helper), add a
   **new** migration with tests per `AGENTS.md`; editing `src/app/admin/actions.js` is allowed with "SECURITY:" in the title.
 - 7. **Claude: `claude/school-bulk-enroll-db`, then Codex: `codex/school-bulk-enroll` (UI only).** Studio → School keys: "Upload class list" (CSV: student name,
-  grade 8–10, parent WhatsApp; optional section). Migration: table `school_rosters` (school_id, class name, grade,
+  class 8–10, parent WhatsApp; optional section). Migration: table `school_rosters` (school_id, class name, grade,
   student_name, parent_phone normalised with `public.normalize_phone`, access_key code, redeemed_by, created_at);
   function `admin_bulk_enroll(p_school uuid, p_course text, p_label text, p_rows jsonb)` (admins only, max 200 rows,
   validates every row and returns per-row errors without inserting anything if any row is bad) that creates one
@@ -113,7 +113,7 @@ limit before choosing, a clear error for too-big files, and a progress state on 
   - Public `/w/[slug]` (works signed out): `supabase.rpc("get_workshop", { p_slug })` → `{ title, starts_at, venue,
     slug, seats_left, open }` or `null` (show "Workshop not found"). Form calls `rpc("register_workshop", { p_slug,
     p_student_name, p_grade, p_parent_name, p_parent_phone, p_consent })` → `"registered"` or `"already"`; errors
-    come back as friendly messages (show `error.message`). Grades 8–10 only. Consent tick text: "I am the parent or
+    come back as friendly messages (show `error.message`). Class 8–10 only. Consent tick text: "I am the parent or
     guardian and agree to Beyond Tatva contacting me on WhatsApp about this workshop."
   - Studio `/admin/workshops` (admin only): plain table reads/writes on `workshops` (create/edit/publish) and
     `workshop_registrations` (list, `attended_at` tick, CSV export). RLS already limits both to admins.

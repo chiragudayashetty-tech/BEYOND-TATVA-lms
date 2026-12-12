@@ -67,7 +67,7 @@ export default async function LeaderboardPage({ searchParams }) {
         {rows.length === 0 ? <Empty title="No students here" body={all ? "No students match these filters." : "No one has AI points yet. Tick “Show students off the board” to see everyone."} /> :
         <div className="overflow-x-auto"><table className="w-full min-w-[1100px] text-left text-sm">
           <thead className="bg-surface-2 text-xs text-muted"><tr>
-            {["Overall", "School rank", "Student", "Students see", "School", "Grade", "In-video", "Quizzes", "Modules", "Assignments", "Bonus", "Total", "Status", ""].map((h, i) =>
+            {["Overall", "School rank", "Student", "Students see", "School", "Class", "In-video", "Quizzes", "Modules", "Assignments", "Bonus", "Total", "Status", ""].map((h, i) =>
               <th key={h} className={`${cell} ${i >= 6 && i <= 11 ? "text-right" : ""}`}>{h}</th>)}
           </tr></thead>
           <tbody className="divide-y divide-border">{rows.map((row) => <tr key={row.student_id} className="hover:bg-surface-2/60">

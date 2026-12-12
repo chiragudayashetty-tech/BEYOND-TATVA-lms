@@ -74,7 +74,7 @@ export default function DuplicateGroups({ groups }) {
                       <Detail label="Parent" value={account.parent} />
                       <Detail label="Parent phone" value={account.parent_phone} />
                       <Detail label="Student phone" value={account.student_phone} />
-                      <Detail label="Grade" value={account.grade} />
+                      <Detail label="Class" value={account.grade} />
                       <Detail label="School" value={account.school} />
                       <Detail label="Signed up" value={date(account.signed_up_at)} />
                       <Detail label="Last sign-in" value={date(account.last_sign_in_at)} />

@@ -18,7 +18,7 @@ const FACTS = [
   "🏆 Every quiz you finish keeps your streak alive. Don't break the chain!",
   "🎮 Fun fact: An AI beat the world champion at Go, a game with more moves than atoms in the universe.",
   "✍️ Study tip: Write 3 things you learned after every lesson. Takes 1 minute, lasts for weeks.",
-  "⚡ Jobs that use AI are growing fast. Starting in Grade 8 puts you years ahead.",
+  "⚡ Jobs that use AI are growing fast. Starting in Class 8 puts you years ahead.",
 ];
 
 // inline: fills its box instead of covering the screen. title: replaces "Loading <label>…".

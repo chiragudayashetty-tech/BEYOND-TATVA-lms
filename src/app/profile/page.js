@@ -65,7 +65,7 @@ export default async function ProfilePage({ searchParams }) {
             <p className="text-sm text-muted">{loginWith}</p>
             <div className="mt-3 flex gap-2">
               <Badge tone="primary"><span className="capitalize">{profile.role}</span></Badge>
-              {profile.grade && <Badge>Grade {profile.grade}</Badge>}
+              {profile.grade && <Badge>Class {profile.grade}</Badge>}
             </div>
           </div>
           {student && (

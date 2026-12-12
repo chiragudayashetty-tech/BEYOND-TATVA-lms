@@ -108,7 +108,7 @@ export default async function LiveTrackingPage({ searchParams }) {
       </div>
 
       <Card title="LMS users by grade" className="mb-5">
-        {ph.grades.length ? <Table head={["Grade", "Role", "Active", "Paid"]} rows={ph.grades.map((g) => [g.grade, g.role, g.people, g.paid])} /> : <Empty title="No signed-in students yet" />}
+        {ph.grades.length ? <Table head={["Class", "Role", "Active", "Paid"]} rows={ph.grades.map((g) => [g.grade, g.role, g.people, g.paid])} /> : <Empty title="No signed-in students yet" />}
       </Card>
 
       <Card title="Where students get stuck" className="mb-5">
