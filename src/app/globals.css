@@ -21,6 +21,13 @@
   --danger: #e11d48;
   --danger-soft: #fdecf0;
   --accent: #facc15;
+  /* Studio section colours (sidebar, top bar, Studio home). Text colours pass 4.5:1 on white and on their -soft. */
+  --teach: #6d28d9;
+  --teach-soft: #f3edff;
+  --people: #047857;
+  --people-soft: #e3f6ee;
+  --grow: #c2410c;
+  --grow-soft: #fff0e6;
   color-scheme: light;
 }
 
@@ -42,6 +49,12 @@
   --danger: #fb7185;
   --danger-soft: #2e1720;
   --accent: #facc15;
+  --teach: #b79cfb;
+  --teach-soft: #251b3f;
+  --people: #4ade9f;
+  --people-soft: #10291f;
+  --grow: #fb9a5b;
+  --grow-soft: #2e1c10;
   color-scheme: dark;
 }
 
@@ -63,6 +76,12 @@
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
   --color-accent: var(--accent);
+  --color-teach: var(--teach);
+  --color-teach-soft: var(--teach-soft);
+  --color-people: var(--people);
+  --color-people-soft: var(--people-soft);
+  --color-grow: var(--grow);
+  --color-grow-soft: var(--grow-soft);
   --font-sans: var(--font-inter);
   --font-display: var(--font-poppins);
 }
@@ -295,3 +314,8 @@ html:not(.in-app) .app-only { display: none !important; }
 .dark .bt-hero { background: radial-gradient(18rem 12rem at 100% 0%, rgb(255 255 255 / .1), transparent 70%), linear-gradient(135deg, #5b4fd6, #3f37b8 60%, #322b96); }
 .dark .bt-auth-bg { background: radial-gradient(60rem 30rem at 85% 110%, rgb(109 103 240 / .12), transparent 70%), var(--bg); }
 @media (prefers-reduced-motion: reduce) { .bt-icon-spin { animation: none; } }
+
+/* Studio sidebar: the active link's colour bar slides in (2026-12-11). */
+@keyframes bt-bar-in { from { transform: scaleY(0); } }
+.bt-active-bar { animation: bt-bar-in .25s var(--ease-out); }
+@media (prefers-reduced-motion: reduce) { .bt-active-bar { animation: none; } }

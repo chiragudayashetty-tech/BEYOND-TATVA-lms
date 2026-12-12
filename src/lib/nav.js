@@ -33,32 +33,47 @@ export const nav = {
   },
   // Studio: only accounts on the studio_admins allowlist ever get this role.
   admin: {
-    // `group` starts a new headed section in the sidebar, so 13 links read as 4 short lists.
+    // Studio is colour-coded: every link has a `section` and a `tone` (its section's colour). The sidebar starts a
+    // headed list whenever `section` changes; the top bar shows the current section in its colour.
     main: [
-      { href: "/admin/today", label: "Today", icon: "CalendarCheck" },
-      { href: "/admin", label: "Studio home", icon: "LayoutDashboard" },
-      { href: "/admin/content", label: "Content", icon: "Clapperboard", group: "Teach" },
-      { href: "/admin/quizzes", label: "Quizzes", icon: "ListChecks" },
-      { href: "/admin/assignments", label: "Assignments", icon: "ClipboardCheck" },
-      { href: "/admin/enrollments", label: "Payments", icon: "UserCheck", group: "Students and payments" },
-      { href: "/admin/people", label: "Schools & people", icon: "Users" },
-      { href: "/admin/access", label: "School keys", icon: "KeyRound" },
-      { href: "/admin/pipeline", label: "Pipeline", icon: "Contact", group: "Grow" },
-      { href: "/admin/outreach", label: "School outreach", icon: "School" },
-      { href: "/admin/analytics", label: "Analytics", icon: "ChartLine" },
-      { href: "/admin/analytics/live", label: "Live tracking", icon: "Activity" },
-      { href: "/admin/automations", label: "WhatsApp", icon: "Workflow" },
+      { href: "/admin/today", label: "Today", icon: "CalendarCheck", tone: "overview" },
+      { href: "/admin", label: "Studio home", icon: "LayoutDashboard", tone: "overview" },
+      { href: "/admin/content", label: "Content", icon: "Clapperboard", section: "Teach", tone: "teach" },
+      { href: "/admin/quizzes", label: "Quizzes", icon: "ListChecks", section: "Teach", tone: "teach" },
+      { href: "/admin/assignments", label: "Assignments", icon: "ClipboardCheck", section: "Teach", tone: "teach" },
+      { href: "/admin/enrollments", label: "Payments", icon: "UserCheck", section: "Students and payments", tone: "people" },
+      { href: "/admin/people", label: "Schools & people", icon: "Users", section: "Students and payments", tone: "people" },
+      { href: "/admin/access", label: "School keys", icon: "KeyRound", section: "Students and payments", tone: "people" },
+      { href: "/admin/races", label: "Races and batches", icon: "Flag", section: "Students and payments", tone: "people" },
+      { href: "/admin/pipeline", label: "Pipeline", icon: "Contact", section: "Grow", tone: "grow" },
+      { href: "/admin/outreach", label: "School outreach", icon: "School", section: "Grow", tone: "grow" },
+      { href: "/admin/analytics", label: "Analytics", icon: "ChartLine", section: "Grow", tone: "grow" },
+      { href: "/admin/analytics/live", label: "Live tracking", icon: "Activity", section: "Grow", tone: "grow" },
+      { href: "/admin/automations", label: "WhatsApp", icon: "Workflow", section: "Grow", tone: "grow" },
     ],
     more: [
       { href: "/browse", label: "Student view", icon: "GraduationCap" },
       { href: "/course", label: "Course page", icon: "BookOpen" },
     ],
     mobile: [
-      { href: "/admin/today", label: "Today", icon: "CalendarCheck" },
-      { href: "/admin", label: "Studio", icon: "LayoutDashboard" },
-      { href: "/admin/assignments", label: "Review", icon: "ClipboardCheck" },
-      { href: "/admin/enrollments", label: "Enrolled", icon: "UserCheck" },
+      { href: "/admin/today", label: "Today", icon: "CalendarCheck", tone: "overview" },
+      { href: "/admin", label: "Studio", icon: "LayoutDashboard", tone: "overview" },
+      { href: "/admin/assignments", label: "Review", icon: "ClipboardCheck", tone: "teach" },
+      { href: "/admin/enrollments", label: "Enrolled", icon: "UserCheck", tone: "people" },
       { href: "/profile", label: "Profile", icon: "User" },
     ],
   },
 };
+
+// The Studio link (with its section and tone) a path belongs to: the longest matching href wins, so
+// /admin/analytics/live is "Live tracking" and /admin/quizzes/123 is "Quizzes". Other /admin pages
+// (e.g. Reconciliation, not in the sidebar) fall back to plain "Studio".
+export function studioSectionFor(pathname = "") {
+  let best = null;
+  for (const item of nav.admin.main) {
+    const hit = pathname === item.href || (item.href !== "/admin" && pathname.startsWith(`${item.href}/`));
+    if (hit && (!best || item.href.length > best.href.length)) best = item;
+  }
+  if (!best && pathname.startsWith("/admin")) return { href: pathname, label: "Studio", tone: "overview" };
+  return best;
+}

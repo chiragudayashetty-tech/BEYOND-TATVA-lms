@@ -11,19 +11,27 @@ import { StudioLink } from "@/components/shell/NavLinks";
 
 export const metadata = { title: "Studio · Beyond Tatva" };
 
-const sections = [
-  { href: "/admin/content", icon: Clapperboard, title: "Content", body: "Course, modules, lessons, videos and premiere dates" },
-  { href: "/admin/quizzes", icon: ListChecks, title: "Quizzes", body: "One quiz per module: questions, pass mark, and each student's results" },
-  { href: "/admin/assignments", icon: ClipboardCheck, title: "Assignments", body: "Set work per module and mark what students hand in" },
-  { href: "/admin/enrollments", icon: UserCheck, title: "Payments", body: "Who paid, how (UPI, card…), unlocks, refunds" },
-  { href: "/admin/people", icon: School, title: "Schools and people", body: "Schools, join codes, classes, teachers and students" },
-  { href: "/admin/access", icon: KeyRound, title: "School keys", body: "Make access keys for a school and upload a class list" },
-  { href: "/admin/pipeline", icon: Contact, title: "Pipeline", body: "Leads to paid: who signed in, watched Module 0 and bought" },
-  { href: "/admin/outreach", icon: School, title: "School outreach", body: "Schools to approach: calls, visits and the next follow-up" },
-  { href: "/admin/races", icon: Flag, title: "Races and batches", body: "After a workshop: school batch start date and class competition" },
-  { href: "/admin/analytics", icon: ChartLine, title: "Analytics", body: "Funnel, each module (started, finished, stopped), students and schools" },
-  { href: "/admin/automations", icon: Workflow, title: "WhatsApp", body: "Messages through AiSensy: auto-send, history, failed" },
+// Studio home's map of every section, in the same colours as the sidebar (nav.js tones).
+const groups = [
+  { title: "Teach", tone: "teach", items: [
+    { href: "/admin/content", icon: Clapperboard, title: "Content", body: "Course, modules, lessons, videos and premiere dates" },
+    { href: "/admin/quizzes", icon: ListChecks, title: "Quizzes", body: "One quiz per module: questions, pass mark, and each student's results" },
+    { href: "/admin/assignments", icon: ClipboardCheck, title: "Assignments", body: "Set work per module and mark what students hand in" },
+  ] },
+  { title: "Students and payments", tone: "people", items: [
+    { href: "/admin/enrollments", icon: UserCheck, title: "Payments", body: "Who paid, how (UPI, card…), unlocks, refunds" },
+    { href: "/admin/people", icon: GraduationCap, title: "Schools and people", body: "Schools, join codes, classes, teachers and students" },
+    { href: "/admin/access", icon: KeyRound, title: "School keys", body: "Make access keys for a school and upload a class list" },
+    { href: "/admin/races", icon: Flag, title: "Races and batches", body: "After a workshop: school batch start date and class competition" },
+  ] },
+  { title: "Grow", tone: "grow", items: [
+    { href: "/admin/pipeline", icon: Contact, title: "Pipeline", body: "Leads to paid: who signed in, watched Module 0 and bought" },
+    { href: "/admin/outreach", icon: School, title: "School outreach", body: "Schools to approach: calls, visits and the next follow-up" },
+    { href: "/admin/analytics", icon: ChartLine, title: "Analytics", body: "Funnel, each module (started, finished, stopped), students and schools" },
+    { href: "/admin/automations", icon: Workflow, title: "WhatsApp", body: "Messages through AiSensy: auto-send, history, failed" },
+  ] },
 ];
+const dot = { teach: "bg-teach", people: "bg-people", grow: "bg-grow" };
 
 export default async function AdminPage() {
   // Everything at once, side by side with the admin check: one database round trip instead of three.
@@ -50,10 +58,34 @@ export default async function AdminPage() {
       <PriceEditor price={course.price} listPrice={course.listPrice} />
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-        <StatCard label="Students" value={stats.students ?? 0} hint={`${stats.teachers ?? 0} teachers`} icon={Users} />
-        <StatCard label="Full access" value={stats.unlocked ?? 0} hint={`${stats.enrollments_claimed ?? 0} paid · ${stats.keys_used ?? 0} keys`} icon={KeyRound} tone="success" />
-        <StatCard label="Lessons completed" value={stats.lessons_completed ?? 0} hint="All students, all time" icon={CheckCircle2} tone="warning" />
-        <StatCard label="To mark" value={stats.to_review ?? 0} hint={`${stats.enrollments_pending ?? 0} paid, not signed in yet`} icon={ClipboardCheck} />
+        <StatCard label="Students" value={stats.students ?? 0} hint={`${stats.teachers ?? 0} teachers`} icon={Users} tone="people" />
+        <StatCard label="Full access" value={stats.unlocked ?? 0} hint={`${stats.enrollments_claimed ?? 0} paid · ${stats.keys_used ?? 0} keys`} icon={KeyRound} tone="people" />
+        <StatCard label="Lessons completed" value={stats.lessons_completed ?? 0} hint="All students, all time" icon={CheckCircle2} tone="teach" />
+        <StatCard label="To mark" value={stats.to_review ?? 0} hint={`${stats.enrollments_pending ?? 0} paid, not signed in yet`} icon={ClipboardCheck} tone="teach" />
+      </div>
+
+      <div className="mt-6 grid gap-6 lg:grid-cols-3 [&>*]:min-w-0">
+        {groups.map((g) => (
+          <section key={g.title}>
+            <h2 className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted">
+              <span className={`h-2 w-2 rounded-full ${dot[g.tone]}`} />{g.title}
+            </h2>
+            <ul className="space-y-2">
+              {g.items.map((x) => (
+                <li key={x.href}>
+                  <StudioLink href={x.href} className="card bt-lift flex items-center gap-3 p-3">
+                    <IconTile icon={x.icon} size="sm" tone={g.tone} />
+                    <div className="min-w-0 flex-1">
+                      <div className="text-sm font-semibold">{x.title}</div>
+                      <div className="truncate text-xs text-muted">{x.body}</div>
+                    </div>
+                    <ArrowRight className="h-4 w-4 shrink-0 text-subtle" />
+                  </StudioLink>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
       </div>
 
       <div className="mt-6 grid gap-6 xl:grid-cols-[1.3fr_1fr] [&>*]:min-w-0">
@@ -63,7 +95,7 @@ export default async function AdminPage() {
               const out = isReleased(m);
               return (
                 <li key={m.id} className="flex flex-wrap items-center gap-3 py-3 first:pt-0 last:pb-0">
-                  <IconTile icon={iconFor(m)} tone={out ? "primary" : "neutral"} />
+                  <IconTile icon={iconFor(m)} tone={out ? "teach" : "neutral"} />
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-sm font-semibold">Module {m.n}: {m.title}</div>
                     <div className="text-xs text-muted">{m.lessons.length} lessons · {fmtPremiere(m.release)}</div>
@@ -82,7 +114,7 @@ export default async function AdminPage() {
           </Card>}
           {next && (
             <div className="card flex items-center gap-4 p-5">
-              <IconTile icon={CalendarClock} />
+              <IconTile icon={CalendarClock} tone="teach" />
               <div>
                 <div className="text-sm text-muted">Next premiere</div>
                 <div className="font-semibold">Module {next.n}: {next.title}</div>
@@ -91,26 +123,12 @@ export default async function AdminPage() {
             </div>
           )}
           <div className="card flex items-center gap-4 p-5">
-            <IconTile icon={Film} tone="warning" />
+            <IconTile icon={Film} tone="teach" />
             <div>
               <div className="text-sm text-muted">Lessons with a video</div>
               <div className="font-semibold">{isPreview ? "Sign in to see" : `${withVideo ?? 0} of ${course.lessonCount}`}</div>
             </div>
           </div>
-          <ul className="card divide-y divide-border overflow-hidden">
-            {sections.map((x) => (
-              <li key={x.href}>
-                <StudioLink href={x.href} className="flex items-center gap-3 p-4 transition hover:bg-surface-2">
-                  <IconTile icon={x.icon} size="sm" tone="neutral" />
-                  <div className="min-w-0 flex-1">
-                    <div className="text-sm font-semibold">{x.title}</div>
-                    <div className="truncate text-xs text-muted">{x.body}</div>
-                  </div>
-                  <ArrowRight className="h-4 w-4 text-subtle" />
-                </StudioLink>
-              </li>
-            ))}
-          </ul>
         </div>
       </div>
     </Shell>
