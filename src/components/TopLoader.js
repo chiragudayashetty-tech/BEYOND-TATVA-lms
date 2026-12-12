@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import PendingButtonFeedback from "./PendingButtonFeedback";
 import { usePathname } from "next/navigation";
 
 // Code that moves to another page with router.push/replace calls this, so the loader shows there too.
@@ -52,7 +53,7 @@ export default function TopLoader() {
     return () => { clearTimeout(finish); clearTimeout(hide); };
   }, [pathname]);
 
-  return <><div aria-hidden="true" className={`pointer-events-none fixed inset-x-0 top-0 z-[60] h-[3px] transition-opacity duration-300 ${visible ? "opacity-100" : "opacity-0"}`}>
-    <div className="bt-bar h-full rounded-r-full transition-[width] duration-200 ease-out" style={{ width: `${width}%` }} />
+  return <><PendingButtonFeedback /><div aria-hidden="true" className={`pointer-events-none fixed inset-x-0 top-0 z-[60] h-[3px] transition-opacity duration-300 ${visible ? "opacity-100" : "opacity-0"}`}>
+    <div className="bt-bar h-full rounded-r-full origin-left transition-transform duration-200 ease-out" style={{ transform: `scaleX(${width / 100})` }} />
   </div></>;
 }

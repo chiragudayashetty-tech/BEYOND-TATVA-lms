@@ -244,7 +244,7 @@ html:not(.in-app) .app-only { display: none !important; }
 
 /* Loading skeleton waits 150 ms before appearing, then fades in: quick pages show no loader at all. */
 @keyframes bt-loading-in { from { opacity: 0; } }
-.bt-loading-in { animation: bt-loading-in 0.25s ease-out 0.15s both; }
+.bt-loading-in { animation: bt-loading-in .1s ease-out; }
 @media (prefers-reduced-motion: reduce) { .bt-loading-in { animation: none; } }
 
 /* ---- Auth / onboarding / checkout frame (components/AuthShell.js, 2026-12-09) ----
@@ -334,3 +334,10 @@ html:not(.in-app) .app-only { display: none !important; }
   .bt-answer-reward, .bt-welcome-mark, .bt-welcome::before { display: none; }
   .bt-typing-dot, .bt-welcome { animation: none; }
 }
+
+.bt-pending-relative { position: relative; }
+:is(button, label).bt-pending-button { inline-size: var(--bt-button-width); max-inline-size: 100%; color: transparent; }
+:is(button, label).bt-pending-button > * { opacity: 0; }
+:is(button, label).bt-pending-button::after { content: ""; position: absolute; inset: 0; margin: auto; width: 1em; height: 1em; border: 2px solid var(--primary); border-right-color: transparent; border-radius: 50%; animation: bt-spin .4s linear infinite; }
+button.btn-primary.bt-pending-button::after { border-color: white; border-right-color: transparent; }
+@media (prefers-reduced-motion: reduce) { :is(button, label).bt-pending-button::after { animation: none; } }
