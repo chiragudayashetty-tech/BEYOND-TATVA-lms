@@ -143,11 +143,14 @@ Checked against the live database and AiSensy, read-only.
 3. Offers: no-repeat groups `student_offer` / `parent_offer` set; price → *Course price now* on all four. The two student
    offers are switched off (offers go to parents only).
 
-**Still open (rule/template edits, need Chirag's OK):**
-- "Free — M0 Video Reminder" sends "You've watched 4 of Module 0": the value has no `%` (filler `module_video@0`).
-- "Conversion — M0 Watched Parent" uses video % > 89 while every other rule uses ≥ 90.
-- Audiences "Enrolled" (after 3 Dec) and "Logged In" (after 5 Dec) leave out earlier students: no payment receipt,
-  course guide or Module 1 message for a student registered before 3 Dec.
+**Rule/template edits done 2026-12-11/12 (Chirag):**
+- "Free — M0 Video Reminder": `{{2}}` filler `module_video@0` → `watched_pct@0`, so it reads "watched 65% of Module 0".
+- "Conversion — M0 Watched Parent": video % > 89 → ≥ 90, like every other rule.
+- Audiences "Enrolled" and "Logged In": date cutoffs removed (cover all students; event rules only act on new events).
+
+**Still open:**
+- Student offer rules `v3_d31f4a34d6` / `v3_b7d3053575` are On; a student without an own number gets them on the
+  parent's number in English (parent may also get the Kannada offer). Chirag to keep or switch Off.
 - AiSensy language labels disagree with the text for `bt_start` (labelled Kannada, English text) and `bt_m1_watched`.
 
 **Fixed in code, migration `20261217000001_wa_send_what_was_decided.sql` (PR #310, applied 2026-12-11):** the sender now sends the
