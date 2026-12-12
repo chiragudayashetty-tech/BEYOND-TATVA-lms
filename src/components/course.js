@@ -123,7 +123,7 @@ export function ContinueHero({ course, module: m }) {
   const started = m.progress > 0;
   return (
     <div className="card grid overflow-hidden sm:grid-cols-[1.1fr_1fr]">
-      <Link href={`/watch/${course.id}?l=${next.n}`} className="group relative block">
+      <Link href={`/watch/${course.id}?lesson=${encodeURIComponent(next.id)}`} className="group relative block">
         <Thumb module={m} className="aspect-video h-full sm:aspect-auto">
           <span className="absolute inset-0 bg-black/20 transition group-hover:bg-black/30" />
           <span className="absolute inset-0 m-auto grid h-14 w-14 place-items-center rounded-full bg-white text-[#0f172a] shadow-lg transition group-hover:scale-105"><PlayCircle className="h-7 w-7" strokeWidth={1.75} /></span>
@@ -135,7 +135,7 @@ export function ContinueHero({ course, module: m }) {
         <p className="mt-1 text-sm text-muted">{m.title} · Lesson {next.idx} of {m.lessons.length}</p>
         <div className="mt-5 flex items-center gap-3 text-sm"><Progress value={m.progress} /><span className="shrink-0 font-semibold">{m.progress}%</span></div>
         <div className="mt-5 flex flex-wrap gap-2">
-          <Link href={`/watch/${course.id}?l=${next.n}`} className="btn-primary w-full sm:w-auto">{started ? "Resume lesson" : "Start lesson"}</Link>
+          <Link href={`/watch/${course.id}?lesson=${encodeURIComponent(next.id)}`} className="btn-primary w-full sm:w-auto">{started ? "Resume lesson" : "Start lesson"}</Link>
           <Link href="/course" className="btn-secondary">All modules</Link>
         </div>
       </div>

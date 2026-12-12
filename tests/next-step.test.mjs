@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildCourse, nextStep, stepLink } from "../src/lib/catalog.js";
+import { buildCourse, nextStep, resolveWatchLesson, stepLink } from "../src/lib/catalog.js";
 
 const NOW = new Date("2026-11-10T12:00:00Z").getTime();
 const course = { id: "c", title: "C", price_inr: 499 };
@@ -27,7 +27,7 @@ test("a new student starts with the first lesson", () => {
 test("a half-watched lesson comes first", () => {
   const s = step(build(["a"], [{ lesson_id: "b", seconds_watched: 120, updated_at: "2026-11-09T00:00:00Z" }]), false);
   assert.equal(s.kind, "resume"); assert.equal(s.lesson.id, "b");
-  assert.equal(stepLink("c", s).href, "/watch/c?l=2");
+  assert.equal(stepLink("c", s).href, "/watch/c?lesson=b");
 });
 
 test("after the videos comes the quiz, then the next module or unlock", () => {
@@ -62,4 +62,12 @@ test("a failed quiz is offered again only while a try is left", () => {
   const c = build(["a", "b"]);
   assert.equal(step(c, false, { quizzes: [quiz], best: { q0: { passed: false, tries: 1 } } }).kind, "quiz");
   assert.equal(step(c, false, { quizzes: [quiz], best: { q0: { passed: false, tries: 2 } } }).kind, "unlock");
+});
+
+test("watch links select the exact lesson across modules with repeated positions", () => {
+  const rows = [{ id: "intro", n: 1 }, { id: "module-two-part-one", n: 1 }, { id: "unique", n: 4 }];
+  assert.equal(resolveWatchLesson(rows, "module-two-part-one"), rows[1]);
+  assert.equal(resolveWatchLesson(rows, undefined, "1"), undefined);
+  assert.equal(resolveWatchLesson(rows, undefined, "4"), rows[2]);
+  assert.equal(resolveWatchLesson(rows, "deleted"), undefined);
 });
