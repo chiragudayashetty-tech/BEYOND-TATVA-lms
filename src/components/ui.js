@@ -62,7 +62,7 @@ export function StatCard({ label, value, hint, icon, tone = "primary" }) {
   return (
     <div className="card bt-lift flex items-start justify-between gap-3 p-4 sm:p-5">
       <div className="min-w-0">
-        <div className="text-xs text-muted sm:text-sm">{label}</div>
+        <div className="text-xs text-muted sm:text-sm">{icon && tone === "people" && <span className="sm:hidden"><SectionDot tone={tone} /></span>}{label}</div>
         <div className="mt-1 font-display text-2xl font-semibold tracking-tight sm:mt-1.5 sm:text-3xl">{value}</div>
         {hint && <div className="mt-1 line-clamp-2 text-xs text-muted sm:line-clamp-1">{hint}</div>}
       </div>
@@ -158,15 +158,15 @@ export function PageTitle({ title, subtitle, children }) {
   );
 }
 
-export function Avatar({ name = "", size = "h-9 w-9 text-sm" }) {
+export function Avatar({ name = "", tone = "primary", size = "h-9 w-9 text-sm" }) {
   const initials = name.split(" ").map((p) => p[0]).filter(Boolean).slice(0, 2).join("").toUpperCase();
-  return <span className={`grid shrink-0 place-items-center rounded-full bg-primary-soft font-semibold text-primary ${size}`}>{initials || "?"}</span>;
+  return <span className={`grid shrink-0 place-items-center rounded-full font-semibold ${toneClass(tone)} ${size}`}>{initials || "?"}</span>;
 }
 
-export function Empty({ icon, title, body, action }) {
+export function Empty({ icon, tone = "neutral", title, body, action }) {
   return (
     <div className="card flex flex-col items-center px-6 py-12 text-center">
-      <IconTile icon={icon} tone="neutral" size="lg" />
+      <IconTile icon={icon} tone={tone} size="lg" />
       <h3 className="mt-4 font-semibold">{title}</h3>
       <p className="mt-1 max-w-sm text-sm text-muted">{body}</p>
       {action && <div className="mt-5">{action}</div>}
