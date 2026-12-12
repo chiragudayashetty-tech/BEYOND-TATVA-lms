@@ -1,7 +1,7 @@
 import { KeyRound } from "lucide-react";
 import PersonLink from "../PersonLink";
 import Shell from "@/components/shell/Shell";
-import { Badge, Card, Empty, PageTitle } from "@/components/ui";
+import { Badge, Card, Empty, SectionDot, PageTitle } from "@/components/ui";
 import { COURSE_ID } from "@/lib/catalog";
 import { adminPage, isPreview } from "@/lib/supabase/server";
 import { fetchAll } from "@/lib/fetch-all";
@@ -30,18 +30,18 @@ export default async function AccessPage() {
     <Shell roles={["admin"]}>
       <PageTitle title="School keys" subtitle="For school deals: one key per student. A student signs in, opens Unlock and enters the key to open every paid module. Each key works once." />
       <div className="grid gap-6 xl:grid-cols-[1fr_1.2fr]">
-        <Card title="Create keys">
+        <Card title={<><SectionDot tone="people" />Create keys</>}>
           <KeyGenerator courseId={COURSE_ID} preview={isPreview} />
           <RosterUpload schools={schools ?? []} courseId={COURSE_ID} preview={isPreview} />
         </Card>
 
         <div className="space-y-4">
           {batches.length === 0 ? (
-            <Empty icon={KeyRound} title="No keys yet" body="Create a batch for a school's class, then download the CSV and share one key with each student." />
+            <Empty tone="people" icon={KeyRound} title="No keys yet" body="Create a batch for a school's class, then download the CSV and share one key with each student." />
           ) : batches.map(([label, list]) => {
             const used = list.filter((k) => k.redeemed_by).length;
             return (
-              <Card key={label} title={label} action={<Badge tone={used === list.length ? "success" : "primary"}>{used} / {list.length} used</Badge>} pad={false}>
+              <Card key={label} title={<><SectionDot tone="people" />{label}</>} action={<Badge tone={used === list.length ? "success" : "people"}>{used} / {list.length} used</Badge>} pad={false}>
                 <div className="max-h-80 overflow-y-auto">
                   <table className="w-full text-sm">
                     <tbody>

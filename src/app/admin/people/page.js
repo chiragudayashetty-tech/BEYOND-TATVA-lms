@@ -1,7 +1,7 @@
 import { School, Users } from "lucide-react";
 import Link from "next/link";
 import Shell from "@/components/shell/Shell";
-import { Avatar, Badge, Card, Empty, PageTitle } from "@/components/ui";
+import { Avatar, Badge, Card, Empty, SectionDot, PageTitle } from "@/components/ui";
 import { adminPage } from "@/lib/supabase/server";
 import { fetchAll } from "@/lib/fetch-all";
 import { GrantButton, MoveAccess, NewClass, NewSchool, SignupSchoolToggle, StudentDataButtons, TeacherRevoke } from "./PeopleForms";
@@ -35,7 +35,7 @@ export default async function PeoplePage() {
       </PageTitle>
 
       <div className="grid gap-6 xl:grid-cols-2">
-        <Card title="Schools">
+        <Card title={<><SectionDot tone="people" />Schools</>}>
           <NewSchool />
           <ul className="mt-5 divide-y divide-border">
             {(schools ?? []).map((s) => (
@@ -57,7 +57,7 @@ export default async function PeoplePage() {
           </ul>
         </Card>
 
-        <Card title="Classes">
+        <Card title={<><SectionDot tone="people" />Classes</>}>
           {schools?.length ? <NewClass schools={schools} teachers={teachers} /> : <p className="text-sm text-muted">Add a school first.</p>}
           <ul className="mt-5 divide-y divide-border">
             {(classes ?? []).map((c) => (
@@ -70,9 +70,9 @@ export default async function PeoplePage() {
         </Card>
       </div>
 
-      <Card title={`Students (${students.length})`} className="mt-6" pad={false}>
+      <Card title={<><SectionDot tone="people" />{`Students (${students.length})`}</>} className="mt-6" pad={false}>
         {students.length === 0 ? (
-          <div className="p-5"><Empty icon={Users} title="No students yet" body="Students show up here as soon as they sign up." /></div>
+          <div className="p-5"><Empty tone="people" icon={Users} title="No students yet" body="Students show up here as soon as they sign up." /></div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[760px] text-sm">
@@ -82,7 +82,7 @@ export default async function PeoplePage() {
               <tbody>
                 {students.map((s) => (
                   <tr key={s.id} className="border-b border-border last:border-0">
-                    <td className="px-5 py-3"><div className="flex items-center gap-3"><Avatar name={s.full_name} size="h-8 w-8 text-xs" /><div><Link href={`/admin/analytics/students/${s.id}`} className="font-medium hover:text-primary hover:underline">{s.full_name}</Link><div className="text-xs text-muted">Grade {s.grade}{s.is_test && <> · <Badge tone="warning">Test</Badge></>}</div></div></div></td>
+                    <td className="px-5 py-3"><div className="flex items-center gap-3"><Avatar tone="people" name={s.full_name} size="h-8 w-8 text-xs" /><div><Link href={`/admin/analytics/students/${s.id}`} className="font-medium hover:text-primary hover:underline">{s.full_name}</Link><div className="text-xs text-muted">Grade {s.grade}{s.is_test && <> · <Badge tone="warning">Test</Badge></>}</div></div></div></td>
                     <td className="px-5 py-3 text-muted">{schoolName[s.school_id] ?? s.school_name ?? "–"}{!s.school_id && <div className="text-xs">Individual</div>}</td>
                     <td className="px-5 py-3"><div className="text-xs text-muted">{s.guardian_phone ?? "–"}</div>{s.guardian_consent_at ? <Badge tone="success">Consent ({s.consent_by ?? "parent"})</Badge> : <Badge tone="warning">No consent</Badge>}{s.signed_up_by === "parent" && <div className="text-[11px] text-subtle">Set up by parent</div>}</td>
                     <td className="px-5 py-3">{accessBy[s.id] ? <Badge tone="success">Full · {accessBy[s.id]}</Badge> : <GrantButton studentId={s.id} name={s.full_name} />}</td>
@@ -96,17 +96,17 @@ export default async function PeoplePage() {
       </Card>
 
       <div className="mt-6">
-        <Card title="Move access between accounts">
+        <Card title={<><SectionDot tone="people" />Move access between accounts</>}>
           <p className="mb-4 text-sm text-muted">If a student signed up twice, move their access (and payments) to the account they actually use.</p>
           {students.length ? <MoveAccess students={students.map((s) => ({ id: s.id, full_name: s.full_name, access: accessBy[s.id] ?? null }))} /> : <p className="text-sm text-muted">No students yet.</p>}
         </Card>
       </div>
 
-      <Card title={`Teachers (${(people ?? []).filter((p) => p.role === "teacher").length})`} className="mt-6">
+      <Card title={<><SectionDot tone="people" />{`Teachers (${(people ?? []).filter((p) => p.role === "teacher").length})`}</>} className="mt-6">
         <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {(people ?? []).filter((p) => p.role === "teacher").map((p) => (
             <li key={p.id} className="flex items-center gap-3 rounded-xl border border-border p-3">
-              <Avatar name={p.full_name} size="h-8 w-8 text-xs" />
+              <Avatar tone="people" name={p.full_name} size="h-8 w-8 text-xs" />
               <div className="min-w-0 flex-1 truncate text-sm font-medium">{p.full_name}</div>
               {p.teacher_revoked_at ? <Badge tone="danger">Revoked</Badge> : p.teacher_terms_at ? <Badge tone="success">Terms accepted</Badge> : <Badge tone="warning">Terms pending</Badge>}
               <TeacherRevoke teacherId={p.id} name={p.full_name} revoked={Boolean(p.teacher_revoked_at)} />

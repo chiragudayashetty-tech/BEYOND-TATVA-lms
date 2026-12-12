@@ -1,6 +1,6 @@
 import { Flag } from "lucide-react";
 import Shell from "@/components/shell/Shell";
-import { Badge, Card, Empty, PageTitle } from "@/components/ui";
+import { Badge, Card, Empty, SectionDot, PageTitle } from "@/components/ui";
 import { adminPage } from "@/lib/supabase/server";
 import { getStudioCourse } from "@/lib/data";
 import { batchCalendar } from "@/lib/batch-calendar";
@@ -9,6 +9,13 @@ import { EndRaceButton, LiveRefresh, SchoolBatchRow, SchoolModuleWeek, SchoolSig
 export const metadata = { title: "Class races · Admin · Beyond Tatva" };
 
 const when = (d) => new Date(d).toLocaleString("en-IN", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
+function RaceTimeLeft({ start, end, now }) {
+  const duration = Date.parse(end) - Date.parse(start);
+  if (!(duration > 0)) return null;
+  const percent = Math.max(0, Math.min(100, Math.round(100 * (Date.parse(end) - now) / duration)));
+  return <progress aria-label="Race time remaining" value={percent} max={100} className="h-1 w-full appearance-none overflow-hidden rounded-full bg-surface-2 text-people [&::-moz-progress-bar]:bg-people [&::-webkit-progress-bar]:bg-surface-2 [&::-webkit-progress-value]:bg-people" />;
+}
+
 const TONE = { live: "success", upcoming: "primary", ended: "neutral" };
 const LABEL = { live: "Live", upcoming: "Upcoming", ended: "Ended (result shown 3 days)" };
 
@@ -17,6 +24,7 @@ export default async function RacesPage() {
     const [{ data: races, error }, { data: results }, { data: schools }, { data: batches }, course] = await Promise.all([supabase.rpc("admin_races"), supabase.rpc("admin_race_results"), supabase.rpc("admin_schools"), supabase.rpc("admin_school_batches"), getStudioCourse()]);
     return { races, error, results, schools, batches, course };
   });
+  const now = new Date().getTime();
   const bySchool = Object.groupBy(results ?? [], (x) => x.school_id);
   const paid = (course?.modules ?? []).filter((m) => m.week).sort((a, b) => a.week - b.week);
   const calendar = batchCalendar(course?.modules ?? [], course?.batch1Start, batches);
@@ -25,7 +33,7 @@ export default async function RacesPage() {
     <Shell roles={["admin"]}>
       {races?.some((r) => r.status === "live") && <LiveRefresh />}
       <PageTitle title="Races and batches" subtitle="After a workshop: set the school&apos;s batch start and start a class race. Its students see which class leads on Module 0 watched and on enrolments." />
-      <Card title={`Running batches (${calendar.length})`} className="mb-6" pad={false}
+      <Card title={<><SectionDot tone="people" />{`Running batches (${calendar.length})`}</>} className="mb-6" pad={false}
         action={<span className="text-xs text-muted">Red = a module with no lessons opens within 7 days or is already open</span>}>
         {calendar.length ? (
           <div className="divide-y divide-border">
@@ -43,11 +51,11 @@ export default async function RacesPage() {
               </div>
             ))}
           </div>
-        ) : <div className="p-5"><Empty title="No batches running" body="Set a school's batch start below." /></div>}
+        ) : <div className="p-5"><Empty tone="people" title="No batches running" body="Set a school's batch start below." /></div>}
       </Card>
       <div className="grid gap-6 xl:grid-cols-[1fr_1.2fr]">
-        <Card title="Start a race"><StartRaceForm schools={schools ?? []} /></Card>
-        <Card title="Races" pad={false}>
+        <Card title={<><SectionDot tone="people" />Start a race</>}><StartRaceForm schools={schools ?? []} /></Card>
+        <Card title={<><SectionDot tone="people" />Races</>} pad={false}>
           {error && <p role="alert" className="m-5 text-sm text-danger">Races could not load. Try again.</p>}
           {races?.length ? (
             <ul className="divide-y divide-border">
@@ -58,14 +66,15 @@ export default async function RacesPage() {
                     <p className="text-sm text-muted">{when(r.starts_at)} → {when(r.ends_at)} · {r.grades?.length ? `Class ${r.grades.join(", ")}` : "All classes"}</p>
                   </div>
                   <EndRaceButton schoolId={r.school_id} live={r.status === "live"} />
+                  {r.status === "live" && <RaceTimeLeft start={r.starts_at} end={r.ends_at} now={now} />}
                   <RaceResults rows={bySchool[r.school_id]} live={r.status === "live"} />
                 </li>
               ))}
             </ul>
-          ) : !error && <div className="p-5"><Empty icon={Flag} title="No races yet" body="Start one for the school you just ran a workshop at." /></div>}
+          ) : !error && <div className="p-5"><Empty tone="people" icon={Flag} title="No races yet" body="Start one for the school you just ran a workshop at." /></div>}
         </Card>
       </div>
-      <Card title="School batches" className="mt-6" pad={false}
+      <Card title={<><SectionDot tone="people" />School batches</>} className="mt-6" pad={false}
         action={<span className="text-xs text-muted">Module 1 opens at this time (IST), then one module every week</span>}>
         <p className="px-5 pt-4 text-sm text-muted">One school = one batch. Every student of the school gets the same dates, however late they join. Clear the date to go back to weekly batches by join date.</p>
         {batches?.length ? <div className="divide-y divide-border">{batches.map((s) => (
@@ -80,12 +89,12 @@ export default async function RacesPage() {
             )}
           </div>
         ))}</div>
-          : <div className="p-5"><Empty title="No schools yet" body="Add a school in Schools and people." /></div>}
+          : <div className="p-5"><Empty tone="people" title="No schools yet" body="Add a school in Schools and people." /></div>}
       </Card>
-      <Card title="Sign-up school list" className="mt-6" pad={false}
+      <Card title={<><SectionDot tone="people" />Sign-up school list</>} className="mt-6" pad={false}
         action={<span className="text-xs text-muted">Place 1 = top. Empty = A–Z after the placed ones. Same order on the website chat.</span>}>
         {batches?.length ? <div className="divide-y divide-border">{[...batches].sort((a, b) => (a.signup_order ?? 1e9) - (b.signup_order ?? 1e9) || a.name.localeCompare(b.name)).map((s) => <SchoolSignupRow key={s.id} school={s} />)}</div>
-          : <div className="p-5"><Empty title="No schools yet" body="Add a school in Schools and people." /></div>}
+          : <div className="p-5"><Empty tone="people" title="No schools yet" body="Add a school in Schools and people." /></div>}
       </Card>
     </Shell>
   );

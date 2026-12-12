@@ -1,5 +1,5 @@
 import PersonLink from "../PersonLink";
-import { UserCheck } from "lucide-react";
+import { Clock, IndianRupee, RotateCcw, Unlock, UserCheck } from "lucide-react";
 import Shell from "@/components/shell/Shell";
 import { Badge, Card, Empty, PageTitle, StatCard } from "@/components/ui";
 import { adminPage } from "@/lib/supabase/server";
@@ -63,10 +63,10 @@ export default async function PaymentsPage({ searchParams }) {
       </PageTitle>
       {more && <MoreNotice shown={show} href={`/admin/enrollments?${range ? `month=${range.month}&` : ""}show=${show * 2}`} what="payments" />}
       <div className="mb-6 grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <StatCard label="Collected" value={money(collected)} hint={range ? "this month, not refunded" : "not refunded"} tone="success" />
-        <StatCard label="Unlocked" value={count("claimed")} />
-        <StatCard label="Waiting for sign-in" value={count("pending")} />
-        <StatCard label="Refunded" value={count("revoked")} />
+        <StatCard tone="people" icon={IndianRupee} label="Collected" value={money(collected)} hint={range ? "this month, not refunded" : "not refunded"} />
+        <StatCard tone="people" icon={Unlock} label="Unlocked" value={count("claimed")} />
+        <StatCard tone="people" icon={Clock} label="Waiting for sign-in" value={count("pending")} />
+        <StatCard tone="people" icon={RotateCcw} label="Refunded" value={count("revoked")} />
       </div>
       <div className="grid gap-6 xl:grid-cols-[1fr_1.6fr]">
         <div className="space-y-6">
@@ -77,7 +77,7 @@ export default async function PaymentsPage({ searchParams }) {
         <Card title={`${range ? "This month" : "All payments"} (${list.length})`} action={<DownloadCsv month={range?.month} rows={list} />} pad={false}>
           {missing > 0 && <div className="flex flex-wrap items-center gap-3 border-t border-border px-5 py-3 text-sm text-muted">{missing} older website payment{missing === 1 ? "" : "s"} without UPI / card details. <FetchDetailsButton /></div>}
           {list.length === 0 ? (
-            <div className="p-5"><Empty icon={UserCheck} title="No payments yet" body="Website payments appear here on their own. Add UPI, cash or school payments on the left." /></div>
+            <div className="p-5"><Empty tone="people" icon={UserCheck} title="No payments yet" body="Website payments appear here on their own. Add UPI, cash or school payments on the left." /></div>
           ) : (
             <ul className="divide-y divide-border border-t border-border">
               {list.map((r) => {
