@@ -29,7 +29,7 @@ export default function DeleteAccountPage() {
           </div>
 
           <h2 className="font-semibold">What we delete</h2>
-          <p className="text-muted">Your login, your profile (name, grade, school, parent or guardian&apos;s phone number), your course progress, quiz answers, assignments and uploaded files, and your certificates.</p>
+          <p className="text-muted">Your login, your profile (name, class, school, parent or guardian&apos;s phone number), your course progress, quiz answers, assignments and uploaded files, and your certificates.</p>
 
           <h2 className="font-semibold">What we keep</h2>
           <p className="text-muted">Payment and invoice records, for as long as Indian tax law asks us to keep them (they are no longer linked to a profile). Encrypted backups hold older copies for up to 30 days, then they are destroyed. We also delete the parent&apos;s enquiry record (name, phone and notes) when you ask. Nothing else.</p>

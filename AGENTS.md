@@ -49,6 +49,13 @@ Check `docs/PROJECT.md` → "Removed features" before building. Example: the wor
 in School outreach is a sales status and stays.
 
 ## Conventions
+- **Audience and brand (Chirag 2026-12-12):** Beyond Tatva is **AI help for school students, especially younger ones**
+  (Udupi and Karnataka first). The brand is never tied to particular classes: brand lines (titles, taglines, footers,
+  link previews, About, share texts, store listing) say "school students", not class numbers. Only the **current course**
+  (AI Superpowers) is made for **Class 8–10**; say so where the course itself is described ("Our first course is for
+  Class 8–10", sign-up class picker, course FAQ) and add "Courses for younger students are coming soon" where it helps.
+  Write "Class", never "Grades" or "8th standard"; Kannada: "ತರಗತಿ" / "ಶಾಲಾ ವಿದ್ಯಾರ್ಥಿಗಳಿಗೆ". Never promise a course for other
+  classes as available until Chirag launches it.
 - Next.js 16 (see the note above), React 19, Tailwind 4, Supabase with RLS on every table.
 - UI: reuse `src/components/ui.js` (Card, Badge, StatCard, Empty, PageTitle) and existing classes
   (`card`, `btn-primary`, `btn-secondary`, `input`, `label`). Mobile first: test at 375px width.

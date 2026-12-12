@@ -66,11 +66,11 @@ export function NewClass({ schools, teachers }) {
           {schools.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
         </select>
       </label>
-      <label><span className="label">Class name</span><input name="name" className="input" placeholder="Grade 9 · A" required /></label>
-      <label><span className="label">Grade</span>
+      <label><span className="label">Class name</span><input name="name" className="input" placeholder="Class 9 · A" required /></label>
+      <label><span className="label">Class</span>
         <select name="grade" className="input" required defaultValue="">
-          <option value="" disabled>Grade</option>
-          {[8, 9, 10].map((g) => <option key={g} value={g}>Grade {g}</option>)}
+          <option value="" disabled>Class</option>
+          {[8, 9, 10].map((g) => <option key={g} value={g}>Class {g}</option>)}
         </select>
       </label>
       <label><span className="label">Teacher (optional)</span>

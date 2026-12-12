@@ -105,7 +105,7 @@ async function studentDetails(supabase, id) {
   const details = [
     ["Full name", p?.full_name], ["Login email", u?.email], ["Login phone", u?.phone && `+${u.phone}`],
     ["Signs in with", u?.app_metadata?.providers?.join(", ")], ["Last sign-in", when(u?.last_sign_in_at)],
-    ["Grade", p?.grade], ["School", p?.school_name], ["Parent WhatsApp", p?.guardian_phone], ["Student phone", p?.student_phone],
+    ["Class", p?.grade], ["School", p?.school_name], ["Parent WhatsApp", p?.guardian_phone], ["Student phone", p?.student_phone],
     ["Account set up by", p?.signed_up_by], ["Parent consent", when(p?.guardian_consent_at) && `${when(p.guardian_consent_at)}${p.consent_by ? ` (by ${p.consent_by})` : ""}`],
     ["Came from", [p?.signup_source, p?.signup_utm?.utm_source, p?.signup_utm?.utm_campaign].filter(Boolean).join(" · ")],
     ["Course access", (access ?? []).map((a) => `${a.source}${a.reference ? ` (${a.reference})` : ""} · ${when(a.granted_at)}`).join("; ")],

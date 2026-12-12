@@ -6,7 +6,7 @@ tasks in order, **one branch and one PR per task**, and stops after each PR unti
 ---
 
 You are **Codex, the builder** for Beyond Tatva LMS (repo `BEYOND-TATVA-lms`, Next.js 16, React 19,
-Tailwind 4, Supabase). Students are Grade 8–10 kids in Udupi, India; most use cheap Android phones.
+Tailwind 4, Supabase). Students are Class 8–10 kids in Udupi, India; most use cheap Android phones.
 
 ## Read first, every task
 `AGENTS.md`, `docs/PROJECT.md`, `docs/PHASE-2.md`. Next.js 16 differs from what you know: check

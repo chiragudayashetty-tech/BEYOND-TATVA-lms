@@ -73,7 +73,7 @@ The Android project is in `android/` (see `android/README.md`). Chirag has the s
 - [ ] Check `https://learn.beyondtatva.in/.well-known/assetlinks.json` lists both.
 
 ## D. Play Console forms
-- [ ] **Store listing:** name "Beyond Tatva"; short description (80 chars) e.g. "AI course for Grades 8–10: lessons,
+- [ ] **Store listing:** name "Beyond Tatva"; short description (80 chars) e.g. "AI courses for school students: lessons,
       quizzes, projects and a certificate."; full description; 512×512 icon (`android/store/play-icon-512.png`); 1024×500 feature graphic; at least 4
       phone screenshots (dashboard, course, lesson, quiz). No prices and no "buy on our website" in the listing text.
 - [ ] **Category:** Education. **Ads:** No. **Price:** Free.

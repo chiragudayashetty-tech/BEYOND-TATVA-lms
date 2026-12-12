@@ -6,7 +6,7 @@ import { Badge, Empty } from "@/components/ui";
 import { downloadCsv } from "@/lib/csv";
 
 const fields = [
-  ["full_name", "Student"], ["school", "School"], ["grade", "Grade"], ["score", "Score"],
+  ["full_name", "Student"], ["school", "School"], ["grade", "Class"], ["score", "Score"],
   ["lessons_completed", "Lessons"], ["quiz_avg_best_pct", "Quiz avg"], ["quizzes_passed", "Quizzes passed"],
   ["resources_opened", "PDFs opened"], ["assignments_submitted", "Assignments"], ["watched_pct", "Watched"], ["last_active", "Last active"], ["paid", "Paid"],
 ];

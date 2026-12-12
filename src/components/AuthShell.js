@@ -5,7 +5,7 @@ import { Award, LineChart, MessageCircle, Sparkles } from "lucide-react";
 // floating shapes, a brand panel on wide screens and one centred card. Only transform/opacity animate
 // (GPU-composited, no blur filters), so it stays smooth on low-end Android phones; reduced motion turns it off.
 const POINTS = [
-  [Sparkles, "Learn AI step by step", "Short lessons made for Class 8–10"],
+  [Sparkles, "Learn AI step by step", "Short lessons made for school students"],
   [LineChart, "See your progress", "Every lesson you finish is saved"],
   [Award, "Earn a certificate", "When you finish the course"],
   [MessageCircle, "Help on WhatsApp", "Ask us when you get stuck"],

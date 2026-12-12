@@ -137,7 +137,7 @@ Kannada (`bt_welcome_kn`):
 
 | Field | Value |
 |---|---|
-| Audience name | Grade 9 – St Mary's – not enrolled |
+| Audience name | Class 9 – St Mary's – not enrolled |
 | Recipient | Parent |
 | School | St Mary's |
 | Class | 9 |

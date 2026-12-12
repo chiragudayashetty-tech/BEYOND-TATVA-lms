@@ -3246,3 +3246,5 @@ select 'V947 918722621464 is recorded as opted out' t,
   public.automation_dnc('+918722621464') as pass;
 select 'V948 v3 rules skip the old 1-hour "Higher priority message" check' t,
   position('high.priority>r.priority and r.engine is distinct from ''v3''' in pg_get_functiondef('public.wa_dispatch_v1(uuid)'::regprocedure)) > 0 as pass;
+select 'K801 course text says Class 8–10, never Grades' t,
+  not exists (select 1 from public.courses where coalesce(description, '') || coalesce(tagline, '') || coalesce(grade, '') like '%Grade%') as pass;

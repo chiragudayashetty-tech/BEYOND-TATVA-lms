@@ -10,7 +10,7 @@ const fakeCode = () => `BT-${Math.random().toString(16).slice(2, 6).toUpperCase(
 // Creates one-time access keys for a school's students and lets the admin copy or download them.
 export default function KeyGenerator({ courseId, preview }) {
   const [count, setCount] = useState(30);
-  const [label, setLabel] = useState("St. Mary's · Grade 9 A");
+  const [label, setLabel] = useState("St. Mary's · Class 9 A");
   const [codes, setCodes] = useState([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
