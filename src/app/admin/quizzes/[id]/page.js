@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Check, X } from "lucide-react";
+import { ArrowLeft, ChartColumn, Check, CircleCheck, Repeat2, Users, X } from "lucide-react";
 import Shell from "@/components/shell/Shell";
 import { Badge, Card, Empty, PageTitle, Progress, StatCard } from "@/components/ui";
 import { QUIZ_TRIES, XP_RULES } from "@/lib/catalog";
@@ -57,14 +57,14 @@ export default async function QuizResultsPage({ params }) {
       <PageTitle title={quiz.title} subtitle={`Results. Students get ${QUIZ_TRIES} tries; AI points are ${XP_RULES.quizAnswer} for each right answer, on the average of their tries. Pass mark ${quiz.pass_percent}%.`} />
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-        <StatCard label="Students who tried" value={students.length} hint={`${realTries.length} tries in total${everyone.length > students.length ? ` · ${everyone.length - students.length} test account${everyone.length - students.length === 1 ? "" : "s"} not counted` : ""}`} />
-        <StatCard label="Average score" value={allScores.length ? `${Math.round(allScores.reduce((a, b) => a + b, 0) / allScores.length)}%` : "–"} hint="Across every try" />
-        <StatCard label="Passed" value={`${students.filter((s) => s.passed).length}/${students.length}`} hint="On either try" />
-        <StatCard label="Used both tries" value={students.filter((s) => s.tries.length >= QUIZ_TRIES).length} hint="Cannot try again" />
+        <StatCard tone="teach" icon={Users} label="Students who tried" value={students.length} hint={`${realTries.length} tries in total${everyone.length > students.length ? ` · ${everyone.length - students.length} test account${everyone.length - students.length === 1 ? "" : "s"} not counted` : ""}`} />
+        <StatCard tone="teach" icon={ChartColumn} label="Average score" value={allScores.length ? `${Math.round(allScores.reduce((a, b) => a + b, 0) / allScores.length)}%` : "–"} hint="Across every try" />
+        <StatCard tone="teach" icon={CircleCheck} label="Passed" value={`${students.filter((s) => s.passed).length}/${students.length}`} hint="On either try" />
+        <StatCard tone="teach" icon={Repeat2} label="Used both tries" value={students.filter((s) => s.tries.length >= QUIZ_TRIES).length} hint="Cannot try again" />
       </div>
 
       {attempts.length === 0 ? <div className="mt-6"><Empty title="Nobody has taken this quiz yet" body="Results show here as soon as the first student submits." /></div> : <>
-        <Card title="Question by question" className="mt-6">
+        <Card title={<> <span aria-hidden="true" className="mr-2 inline-block size-2 rounded-full bg-teach align-middle" />Question by question</>} className="mt-6">
           <ol className="space-y-4">
             {perQuestion.map((q, i) => (
               <li key={q.id}>
@@ -72,7 +72,7 @@ export default async function QuizResultsPage({ params }) {
                   <p className="font-medium">{i + 1}. {q.prompt}</p>
                   <span className="shrink-0 font-semibold">{pct(q.right, q.answered)}% right</span>
                 </div>
-                <Progress value={pct(q.right, q.answered)} tone={pct(q.right, q.answered) >= 60 ? "success" : "primary"} className="mt-2 h-1.5" />
+                <Progress value={pct(q.right, q.answered)} tone={pct(q.right, q.answered) >= 60 ? "success" : "teach"} className="mt-2 h-1.5" />
                 <p className="mt-1.5 text-xs text-muted">
                   Answer: {q.options[q.correct_index]}
                   {q.trap && <> · Most common mistake: “{q.trap.text}” ({q.trap.n})</>}
@@ -82,7 +82,7 @@ export default async function QuizResultsPage({ params }) {
           </ol>
         </Card>
 
-        <Card title={`Students (${students.length})`} className="mt-6" pad={false}>
+        <Card title={<> <span aria-hidden="true" className="mr-2 inline-block size-2 rounded-full bg-teach align-middle" />Students ({students.length})</>} className="mt-6" pad={false}>
           <ul className="divide-y divide-border">
             {everyone.map((s) => (
               <li key={s.id}>

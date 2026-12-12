@@ -81,7 +81,7 @@ function ModuleQuiz({ module: m, quiz, questions, stats, open, onToggle }) {
     <div className="card overflow-hidden">
       <button onClick={onToggle} className="flex w-full items-center gap-3 p-4 text-left hover:bg-surface-2">
         <div className="min-w-0 flex-1">
-          <div className="text-xs font-semibold uppercase tracking-wider text-subtle">Module {m.n}</div>
+          <div className="text-xs font-semibold uppercase tracking-wider text-teach"><span aria-hidden="true" className="mr-2 inline-block size-2 rounded-full bg-teach align-middle" />Module {m.n}</div>
           <div className="font-semibold">{m.title}</div>
           <div className="mt-1 flex flex-wrap gap-2 text-xs text-muted">
             {quiz ? <>

@@ -40,7 +40,7 @@ function CourseForm({ course }) {
   const [state, action, pending] = useActionState(saveCourse, null);
   return (
     <form action={action} className="card space-y-4 p-5">
-      <div className="flex items-center justify-between"><h2 className="font-semibold">Course details</h2><Status state={state} /></div>
+      <div className="flex items-center justify-between"><h2 className="font-semibold"><span aria-hidden="true" className="mr-2 inline-block size-2 rounded-full bg-teach align-middle" />Course details</h2><Status state={state} /></div>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Title"><input name="title" className="input" defaultValue={course.title} required /></Field>
         <Field label="Price (₹, one time)" hint="What parents pay. Updates the website and both checkouts within a few seconds."><input name="price" type="number" min={1} max={100000} required className="input" defaultValue={course.price} /></Field>
@@ -101,7 +101,7 @@ function ModuleEditor({ m, videos, files, open, onToggle }) {
   return (
     <li className="card overflow-hidden">
       <button onClick={onToggle} className="flex w-full items-center gap-3 p-4 text-left transition hover:bg-surface-2">
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-primary-soft text-sm font-semibold text-primary">{m.n}</span>
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-teach-soft text-sm font-semibold text-teach">{m.n}</span>
         <div className="min-w-0 flex-1">
           <div className="truncate font-semibold">{m.title}</div>
           <div className="flex flex-wrap items-center gap-x-3 text-xs text-muted">
@@ -143,7 +143,7 @@ function ModuleEditor({ m, videos, files, open, onToggle }) {
           <ResourceManager chapterId={m.id} files={files} />
 
           <div>
-            <div className="mb-2 text-sm font-semibold">Lessons</div>
+            <div className="mb-2 text-sm font-semibold"><span aria-hidden="true" className="mr-2 inline-block size-2 rounded-full bg-teach align-middle" />Lessons</div>
             <div className="space-y-2">
               {m.lessons.map((l) => <LessonForm key={l.id} lesson={l} video={videos[l.id]} />)}
               {adding
@@ -184,7 +184,7 @@ export default function ContentEditor({ course, videos, resources = {} }) {
       <div className="space-y-4">
         <CourseForm course={course} />
         <div className="card p-5 text-sm">
-          <h2 className="font-semibold">About videos</h2>
+          <h2 className="font-semibold"><span aria-hidden="true" className="mr-2 inline-block size-2 rounded-full bg-teach align-middle" />About videos</h2>
           <p className="mt-2 text-muted">Paste a link into each lesson. YouTube (unlisted), .mp4 and Bunny Stream videos track watch time and complete the lesson automatically at 90%. Google Drive and Vimeo videos play without progress tracking.</p>
           <p className="mt-2 text-muted">Google Drive: set sharing to &quot;Anyone with the link&quot;. Drive limits how many people can stream a file, so use it for testing, not launch.</p>
           <p className="mt-2 text-muted">Unlisted YouTube and Drive links can be shared outside the app. For paid modules, Bunny Stream with signed links is the safer choice.</p>
