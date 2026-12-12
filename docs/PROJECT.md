@@ -289,6 +289,7 @@ Full feature audit, flaws and next fixes: **`docs/AUDIT-2026-11-15.md`**.
 - Interactive video editor (questions on the video timeline): later.
 
 **Codex (builder: UI tasks, small PRs)**
+- **2026-12-12:** `20261220000001_brand_class_8_10` **applied to live after Chirag's "apply"** (course `grade` text now "Class 8–10"; do not apply again). D1 onboarding (#330) merged; D2 loaders (#331) sent back: rebase + interesting sourced facts (list in the review).
 - **2026-12-11: colour + life pass, tasks in `docs/codex-tasks/ui-life.md`** (Studio pages A1–A5, student app B1–B4, website C1–C5, onboarding reward + loaders D1–D2 added 2026-12-12). Foundation built by Claude at Chirag's request on top of the lavender redesign: Studio section colours (Teach violet, Students and payments green, Grow orange; tokens `teach`/`people`/`grow` in `globals.css`, tones in `ui.js`), navy Studio sidebar, top bar colour strip + section label (`studioSectionFor` in `nav.js`), colour-grouped Studio home, Races and batches in the sidebar. Website: workshop photos may show students' faces; no testimonials section (Chirag, 2026-12-11).
 - Earlier list (PWA install prompt, in-app browser warning, Profile edit + Help page, loading skeletons) is **done**. No open Codex task: wait for Claude to write the next one.
 
