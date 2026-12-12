@@ -3244,3 +3244,5 @@ select 'V946 "Mark as opted out" is admins only' t,
    and has_function_privilege('authenticated', 'public.admin_wa_mark_optout(text, text)', 'execute')) as pass;
 select 'V947 918722621464 is recorded as opted out' t,
   public.automation_dnc('+918722621464') as pass;
+select 'V948 v3 rules skip the old 1-hour "Higher priority message" check' t,
+  position('high.priority>r.priority and r.engine is distinct from ''v3''' in pg_get_functiondef('public.wa_dispatch_v1(uuid)'::regprocedure)) > 0 as pass;
