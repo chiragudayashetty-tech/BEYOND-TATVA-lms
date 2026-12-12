@@ -11,11 +11,16 @@ hand in assignments. Chirag runs everything from **Studio** (`/admin`).
 - Database/auth: Supabase project `fpubcjcqpsjnafnmkkzo` (ap-south-1 Mumbai)
 - Studio admins: `studio_admins` table (exact emails or `@beyondtatva.in`), edited only in the Supabase dashboard.
 
-## WhatsApp audit fixes (2026-12-10, branch `claude/busy-bell-dut7a5`, migrations not applied)
+## WhatsApp audit fixes (2026-12-10, PR #310, both migrations applied to live 2026-12-11 00:40 IST after "apply")
 - `20261217000001_wa_send_what_was_decided`: `wa_dispatch` returns the final campaign/values/media and the sender uses
   them; audience preview uses `wa_in_audience`; `wa_upcoming` lists every scheduled time and reports a cut queue list.
 - `20261217000002_wa_live_only_changes`: repo record of 3 migrations applied live without a file (idempotent).
 - Live status and open rule/template edits: `docs/WHATSAPP-V3-HARDENING.md` §6.
+- Verified after applying: only the server can run the new functions; preview matches `wa_in_audience` in all 6
+  audiences; no rule touched by the migrations; payment receipt still per purchase; engine error empty.
+- Note: the two student offer rules (`v3_d31f4a34d6`, `v3_b7d3053575`) were switched **On** in Studio at 00:35 IST on
+  2026-12-11 (not by the migrations). They were Off since 8 Dec ("offers go to parents only"). Chirag to confirm.
+- Not yet seen: first live send with the fix (sender run after 08:00 IST).
 
 ## Built and live
 | Area | Notes |
