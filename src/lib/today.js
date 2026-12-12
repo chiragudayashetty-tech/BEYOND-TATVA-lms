@@ -63,7 +63,7 @@ export function waLink(phone, { name, student } = {}) {
   const first = (s) => String(s ?? "").trim().split(/\s+/)[0];
   const text = student
     ? `Namaskara! This is Chirag from Beyond Tatva, about ${first(student)}'s AI course. Is this a good time to talk?`
-    : `Namaskara${first(name) ? ` ${first(name)}` : ""}! This is Chirag from Beyond Tatva (AI course for Class 8–10). Is this a good time to talk?`;
+    : `Namaskara${first(name) ? ` ${first(name)}` : ""}! This is Chirag from Beyond Tatva (AI courses for school students). Is this a good time to talk?`;
   return `https://wa.me/91${m}?text=${encodeURIComponent(text)}`;
 }
 

@@ -35,7 +35,7 @@ export default async function Home({ searchParams }) {
         <div className="mb-8 flex justify-center"><Logo /></div>
         <div className="card p-6 text-center shadow-xl shadow-black/5 sm:p-8">
           <h1 className="text-2xl font-semibold">Welcome to Beyond Tatva</h1>
-          <p className="mt-2 text-muted">Your AI course for Class 8–10. Sign in to keep learning.</p>
+          <p className="mt-2 text-muted">Your AI course. Sign in to keep learning.</p>
           <Link href="/login" className="btn-primary mt-6 w-full py-3"><LogIn className="h-4 w-4" /> Sign in</Link>
 
           <div className="mt-6 space-y-3 text-left">

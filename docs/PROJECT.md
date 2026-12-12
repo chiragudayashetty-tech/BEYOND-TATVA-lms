@@ -2,7 +2,7 @@
 
 _Maintained by Claude (lead). Last updated: 2026-12-02. If this file and the code disagree, the code on `main` wins: tell Claude._
 
-AI course for **Class 8–10 only** (brand rule, Chirag 2026-12-12: always "Class 8–10", never "Grades"; no other classes) in Udupi. **Payments happen only in this LMS** (Razorpay on `/unlock`, live). The website
+AI help for **school students, especially younger ones** (brand rule, Chirag 2026-12-12: brand lines never name classes; the current course, AI Superpowers, is for Class 8–10; write "Class", never "Grades") in Udupi. **Payments happen only in this LMS** (Razorpay on `/unlock`, live). The website
 (beyondtatva.in, separate repo `BEYOND-TATVA-web`) markets and sends people here; it takes no money. Students sign in, watch weekly modules, take quizzes and
 hand in assignments. Chirag runs everything from **Studio** (`/admin`).
 

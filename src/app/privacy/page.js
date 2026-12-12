@@ -23,7 +23,7 @@ export default function PrivacyPage() {
       other={<Link href="/terms" className="font-medium text-primary">Terms and conditions</Link>}
       intro={
         <>
-          <P>Beyond Tatva teaches AI skills to students in Class 8 to 10. Most of our students are children, so we collect as little as we can, keep it safe, and never sell it. This page explains exactly what we do, in plain words. <strong>Parents and guardians: please read it with your child.</strong></P>
+          <P>Beyond Tatva teaches AI skills to school students. Most of our students are children, so we collect as little as we can, keep it safe, and never sell it. This page explains exactly what we do, in plain words. <strong>Parents and guardians: please read it with your child.</strong></P>
           <Callout><strong>In short:</strong> we keep a child&apos;s name, class, school and a parent&apos;s phone number so the course works. We track learning progress openly (it is not spying). We never sell data, never show ads to students, and never let one student see another student&apos;s information. A parent can ask us to show, correct or delete everything at any time.</Callout>
         </>
       }
