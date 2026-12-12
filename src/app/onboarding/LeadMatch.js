@@ -13,13 +13,22 @@ import { track } from "@/lib/track-client";
 const post = (body) => fetch("/api/lead-match", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })
   .then((x) => x.json()).catch(() => ({ error: "No internet connection. Try again." }));
 
-export default function LeadMatch({ matches, paid, next, onSomeoneElse }) {
+export default function LeadMatch({ matches, paid, next, onComplete, onSomeoneElse }) {
   const [form, setForm] = useState(null); // { m, all } — all: Edit (every field), else only the missing ones
   const [v, setV] = useState({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
+  const [consent, setConsent] = useState(null);
+  function tick(m, name) {
+    return <label className="mt-3 flex min-h-11 items-center gap-3 text-sm">
+      <input type="checkbox" checked={consent === m.id} onChange={(e) => setConsent(e.target.checked ? m.id : null)} className="size-5 shrink-0 accent-primary" />
+      <span>I&apos;m the parent or guardian and I agree to {name.trim().split(/\s+/)[0]} using Beyond Tatva.</span>
+    </label>;
+  }
+
   async function save(m, edits = {}) {
+    if (consent !== m.id || busy) return;
     setBusy(true);
     setError("");
     const res = await post({ action: "use", lead_id: m.id, who: "parent", edits });
@@ -28,7 +37,7 @@ export default function LeadMatch({ matches, paid, next, onSomeoneElse }) {
     const supabase = createClient();
     await supabase.rpc("claim_purchases");
     await fetch("/api/guest-unlock", { method: "POST" }).catch(() => {});
-    window.location.assign(next ?? "/dashboard");
+    onComplete(edits.name || m.name, next ?? "/dashboard");
   }
 
   function yes(m) {
@@ -36,6 +45,7 @@ export default function LeadMatch({ matches, paid, next, onSomeoneElse }) {
     open(m, false);
   }
   function open(m, all) {
+    setConsent(null);
     setV({ name: all ? m.name : "", grade: m.grade ? String(m.grade) : "", school: m.school || "", parent: m.parent || "" });
     setForm({ m, all });
     setError("");
@@ -68,21 +78,22 @@ export default function LeadMatch({ matches, paid, next, onSomeoneElse }) {
                 <div className="mt-4 space-y-3">
                   {matches.map((m) => (
                     <div key={m.id} className="rounded-2xl border-2 border-border p-4">
-                      <p className="text-lg font-bold">{m.name}</p>
+                      <p className="text-lg font-bold">We think we know {m.name.split(" ")[0]} already, from {m.school || "our workshop"}. Is this right?</p>
+                      <p className="text-sm font-semibold">{m.name}</p>
                       <p className="text-sm text-muted">{[m.grade && `Class ${m.grade}`, m.school].filter(Boolean).join(" · ")}</p>
-                      <button type="button" disabled={busy} onClick={() => yes(m)} className="btn-primary mt-3 min-h-12 w-full text-base">Yes, that&apos;s {matches.length > 1 ? m.name.split(" ")[0] : "right"}</button>
+                      {tick(m, m.name)}
+                      <button type="button" disabled={busy || consent !== m.id} onClick={() => yes(m)} className="btn-primary mt-3 min-h-12 w-full text-base">Yes, that&apos;s {matches.length > 1 ? m.name.split(" ")[0] : "right"}</button>
                       <button type="button" disabled={busy} onClick={() => open(m, true)} className="mt-1 min-h-11 w-full text-sm text-muted underline">Edit details</button>
                     </div>
                   ))}
                 </div>
-                <p className="mt-3 text-xs text-muted">Tapping Yes means you, the parent, agree to your child using Beyond Tatva.</p>
                 <button type="button" disabled={busy} onClick={onSomeoneElse} className="mt-2 min-h-11 w-full text-sm font-medium text-primary">No, it&apos;s another child</button>
               </>
             ) : (
               <form onSubmit={submit} className="space-y-3">
                 <h1 className="text-xl font-bold">{form.all ? "Check the details" : `Almost done, ${form.m.name.split(" ")[0]}`}</h1>
                 {show("name") && <label className="block"><span className="label">Child&apos;s full name</span>
-                  <input className="input" value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} autoComplete="off" /></label>}
+                  <input className="input" value={v.name} onChange={(e) => { setConsent(null); setV({ ...v, name: e.target.value }); }} autoComplete="off" /></label>}
                 {show("grade") && <div><span className="label">Class</span>
                   <div className="grid grid-cols-3 gap-2">{["8", "9", "10"].map((g) => (
                     <button key={g} type="button" onClick={() => setV({ ...v, grade: g })} className={`min-h-12 rounded-xl border-2 text-lg font-bold ${v.grade === g ? "border-primary bg-primary-soft" : "border-border"}`}>{g}</button>
@@ -91,9 +102,9 @@ export default function LeadMatch({ matches, paid, next, onSomeoneElse }) {
                   <input className="input" value={v.school} onChange={(e) => setV({ ...v, school: e.target.value })} placeholder="School name, town" autoComplete="off" /></label>}
                 {form.all && <label className="block"><span className="label">Parent&apos;s name</span>
                   <input className="input" value={v.parent} onChange={(e) => setV({ ...v, parent: e.target.value })} placeholder={form.m.parent ? "" : "Leave empty to keep it"} autoComplete="name" /></label>}
-                <button disabled={busy} className="btn-primary min-h-12 w-full text-base">Save and open the course</button>
-                <p className="text-xs text-muted">Saving means you, the parent, agree to your child using Beyond Tatva.</p>
-                <button type="button" onClick={() => setForm(null)} className="min-h-11 w-full text-sm text-muted">Back</button>
+                {tick(form.m, v.name.trim() || form.m.name)}
+                <button disabled={busy || consent !== form.m.id} className="btn-primary min-h-12 w-full text-base">Save and open the course</button>
+                <button type="button" onClick={() => { setConsent(null); setForm(null); }} className="min-h-11 w-full text-sm text-muted">Back</button>
               </form>
             )}
             {error && <p role="alert" className="mt-3 rounded-xl bg-danger-soft p-3 text-sm text-danger">{error}</p>}
